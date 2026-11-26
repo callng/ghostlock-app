@@ -1249,6 +1249,20 @@ Shizuku `remove=true` 后，客户端等待 binder-disconnected 回调及其所�
 
 当前 Android native owner 是 `:plugin:packages:diagnose`，不是 App。该 module 的 package-owned CMake 从 `plugin/native-source/common` 编译私有 Diagnose DSO；release AAR、release runtime closure 与 JNA AAR 由唯一 `packageGlPlugin` producer 组合为 ARM64 `.glplugin.zip`，App 只通过 generated-assets consumer 把同一 archive 放入 debug/release APK。43499-Glued、43284-Glued、98260 的历史 native chunk 继续作为 source-only candidate 保留，不进入 Diagnose package 或 App production graph。
 
+仓库另有独立 included build `build-logic`，提供 `com.ghostlock.plugin-package` convention plugin。它面向后继 format-2 package module：消费该 module 已准备好的单 target package directory，以唯一 v2 schema检查 manifest字段形状，并验证目录安全、逐文件 size/SHA-256 与最终 ZIP bytes，再产出普通 `.glplugin.zip`及 `glPluginElements` artifact。本批只完成schema/file/archive assembly；当前`:plugin:core`继续唯一拥有manifest跨字段semantic与semantic root。真实DEX defined-class/protected namespace/entry class及ELF bytes验证本批尚未实现，归后继Host admission/loader目标，不是当前owner。build logic不复制core权威，也不编译或持有插件DEX/DSO，不进入任何runtime namespace。当前Diagnose仍使用下图既有format-1 inline producer；本批没有把v2 convention应用到Diagnose，也没有改变App builtin consumer。
+
+```mermaid
+flowchart LR
+  MODULE["future format-2 plugin module<br/>owns code/native/resource producers"] --> PREPARED["module build/intermediates<br/>one prepared thin package directory"]
+  SCHEMA["approved plugin-package-v2 schema"] --> CONVENTION["build-logic<br/>com.ghostlock.plugin-package"]
+  PREPARED --> CONVENTION
+  CONVENTION --> V2ZIP["module build/outputs/glplugin<br/>*.glplugin.zip"]
+  V2ZIP --> ELEMENTS["glPluginElements"]
+  V2ZIP -. "manifest semantic / root" .-> CORE[":plugin:core current authority"]
+  V2ZIP -. "future DEX / ELF byte admission" .-> HOST["future Host verifier<br/>not implemented"]
+  CONVENTION -. no production edge .-> DIAGNOSE["Diagnose format-1 inline producer"]
+```
+
 root `nativeBuildAndroid` 依赖唯一 Diagnose `.glplugin.zip` verifier与debug/release两个APK boundary task；后两者通过AGP APK artifact edge拉起对应variant构建。它证明该静态plugin package／APK隔离边界及其依赖构建，不证明RunHost DCL、App／Shizuku进程行为、真机加载或攻击成功。
 
 ```mermaid

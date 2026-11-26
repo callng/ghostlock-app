@@ -4,7 +4,7 @@
 
 > **时间视点**：当前有效活跃计划按依赖顺序全部完成后的合并目标。当前工作树事实见[当前状态全局 UML](full-process-uml.md#global-current-view)。
 >
-> **状态边界（2026-11-26）**：本图投影 [P-BACKEND-X-002/决策04](../../tools/engineering/openspec/changes/plugin-architecture/design.md#record-plugin-sdk-v2) 及 `plugin-sdk-v2-exact-design` 当前待批调用链增量，不声称 v2 SDK、Host Object Store/UI exchange、plugin Compose UI、backend-bound provider、Custom Executor、KMP App 或真实攻击 backend 已实现/获批/通过门禁。当前 `diagnostic-v1`/Host Diagnose UI 仍只能由当前图表达；目标增量获批前不得据此改 production。决策03与 gl-9lz 旧 exact design 只作沿革，不再作为本时间视点的目标 authority。
+> **状态边界（2026-11-26）**：本图投影 [P-BACKEND-X-002/决策04](../../tools/engineering/openspec/changes/plugin-architecture/design.md#record-plugin-sdk-v2) 及已获用户认可的 `plugin-sdk-v2-exact-design` 调用链增量。`:plugin:api` corrective ABI、`:plugin:ui-api`、`:plugin:testkit` 与 format-2 thin package convention 已进入当前工作树；它们只完成 SDK/build owner，不代表 Host Object Store/UI exchange、dynamic Compose loader、backend-bound provider、Custom Executor、KMP App 或真实攻击 backend 已实现或通过门禁。当前 `diagnostic-v1`/Host Diagnose UI 仍只能由当前图表达；决策03与 gl-9lz 旧 exact design 只作沿革，不再作为本时间视点的目标 authority。
 
 ## 1. 最终目标组件与 owner
 
