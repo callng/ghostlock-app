@@ -4,7 +4,7 @@
 
 > **时间视点**：当前工作树；只描述源码中已经存在的结构与行为。活跃计划完成后的目标见[活跃计划最终目标全局 UML](active-plan-target-uml.md#global-active-plan-target-view)。两份图回答不同问题，不互相替代。
 >
-> **当前截面（2026-11-26）**：`BXP3-B1` production source 已进入工作树，但完整 V1、AVD 与具名 ARM64 真机门尚未全部关闭；SDK-v2 当前已有未接 Host 的 `:plugin:core` manifest/identity source，以及 `:plugin:api` Java 17 runtime ABI、值/handle/lifecycle/report/raw-memory contracts 与 ABI 基线。下图因此表示“已存在但仍在验证中的实现”，不表示 BXP3-B1 或 SDK-v2 已完成。当前唯一 backend package 仍是 APK builtin、ARM64、单 component 的 `DIAGNOSE`；provider、外部导入、Custom、真实攻击 backend、额外 ABI、Desktop app 与统一 KMP i18n 尚未实现。
+> **当前截面（2026-11-26）**：`BXP3-B1` production source 已进入工作树，但完整 V1、AVD 与具名 ARM64 真机门尚未全部关闭；SDK-v2 当前已有未接 Host 的 `:plugin:core` manifest/identity source、`:plugin:api` Java 17 runtime ABI、`:plugin:ui-api` Compose ABI，以及只用于合同验证的 `:plugin:testkit` fixtures。下图因此表示“已存在但仍在验证中的实现”，不表示 BXP3-B1、Host-v2 或 SDK-v2 production integration 已完成。当前唯一 backend package 仍是 APK builtin、ARM64、单 component 的 `DIAGNOSE`；provider、外部导入、Custom、真实攻击 backend、额外 ABI、Desktop app 与统一 KMP i18n 尚未实现。
 >
 > **本页优先级**：§0 是当前全局 authority。后续 A0–A6、旧 D7 及历次局部图继续保留沿革和子系统细节；其中旧标题即使含“current authority”，也不得覆盖 §0 的 2026-11-26 当前截面。
 
@@ -31,12 +31,16 @@ flowchart TB
     COREV2[":plugin:core jvmSharedMain\nstrict v2 model / JCS root / semantic validation\nAndroid + Desktop JVM; no Host consumer"]
     APIV2["v2 identity / public PluginValueWire / handles / lifecycle / reports\nVerifiedWebBundleRef + raw-memory typed cleanup\ncommitted ABI dump; no Android / Kotlin / Compose / JNA"]
     UIAPIV2[":plugin:ui-api jvmSharedMain\nAndroid + Desktop Compose ABI\nrole sessions / observable status / preparation + exchange / WebUI bridge"]
+    TESTKIT[":plugin:testkit jvmSharedMain\nmetadata/archive / lifecycle / publication+rebind / classloader / Compose fixtures\nSDK conformance only; no production Host"]
     DIAG[":plugin:packages:diagnose\nKotlin + JNA + private native source"]
     ZIP["verified builtin\n.glplugin.zip\nARM64 / one BACKEND component"]
     DIAG --> ZIP
     API -. compileOnly ABI .-> DIAG
     API --- APIV2
     APIV2 --> UIAPIV2
+    APIV2 --> TESTKIT
+    UIAPIV2 --> TESTKIT
+    COREV2 -. test-only manifest proof .-> TESTKIT
     SCHEMA -. generated resource .-> COREV2
   end
 
@@ -103,7 +107,7 @@ flowchart TB
 - Binder endpoint在所有prepare出口逆序关闭decode PFD；validated duplicate由同一holder一次性转移，ordinary artifacts只由staging关闭，archive只由loader关闭。
 - RunHost 先重验 archive、manifest、API/ABI/domain，再加载 entry；插件 Kotlin 独占 JNA/native load、call、close。
 - 当前 `PluginBackendFlow` 仍是 Host `Flow` 适配器；是否让旧 Host `Flow/SequentialFlow` 退出是尚未批准的设计差异，不在本当前图中预先实施。
-- `:plugin:core` 的 v2 source 已能在 Android/Desktop JVM 解析和校验 manifest 2.0、计算 exact semantic root；`:plugin:api` 已定义独立的 v2 Java 17 runtime ABI、公开唯一 `PluginValueWire`/scoped handle resolver、完整 `VerifiedWebBundleRef`、handle/lifecycle/report contracts 与 raw-memory typed adapter。既有 `FREE_UNKNOWN` 在首次 parent close 以 aggregate cleanup failure保留且不重试；`:plugin:ui-api` 已提供 Android/Desktop 共享 Compose ABI，包括四角色 session、Compose-observable nested status、provider/Tool lease surface、scoped preparation restore/select、用户 Artifact exchange、统一 strings/state 与 Custom WebUI bridge。两份 committed ABI dump分别锁定 runtime/UI 公开面。这三个模块都尚未接入 catalog/verifier/loader 或 production Host services；这不代表 Host-v2、testkit、真实插件或设备行为已实现。
+- `:plugin:core` 的 v2 source 已能在 Android/Desktop JVM 解析和校验 manifest 2.0、计算 exact semantic root；`:plugin:api` 已定义独立的 v2 Java 17 runtime ABI、公开唯一 `PluginValueWire`/scoped handle resolver、完整 `VerifiedWebBundleRef`、handle/lifecycle/report contracts 与 raw-memory typed adapter。既有 `FREE_UNKNOWN` 在首次 parent close 以 aggregate cleanup failure保留且不重试；`:plugin:ui-api` 已提供 Android/Desktop 共享 Compose ABI，包括四角色 session、Compose-observable nested status、provider/Tool lease surface、scoped preparation restore/select、用户 Artifact exchange、统一 strings/state 与 Custom WebUI bridge。两份 committed ABI dump分别锁定 runtime/UI 公开面。`:plugin:testkit` 复用这两份 API，提供四角色 manifest/ZIP-shape（payload仍为非可执行占位字节）、逆序与 one-shot lifecycle、atomic publication、caller-scoped fresh-handle rebind、protected payload/native ownership 与无平台 Compose fixtures；它的 store/close harness 仅是合同测试模型，不是第二套 Host implementation，也不能证明 production Object Store、loader、可执行 DEX/JAR 或 UI integration。上述 SDK 模块均尚未接入 catalog/verifier/loader 或 production Host services；这不代表 Host-v2、真实插件或设备行为已实现。
 
 ### 0.2 catalog 与一次运行状态
 
