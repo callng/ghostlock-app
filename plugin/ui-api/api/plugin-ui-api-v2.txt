@@ -1,0 +1,805 @@
+# GhostLock plugin UI API v2 public JVM ABI
+
+TYPE com.ghostlock.plugin.ui.v2.ArtifactSelectionRequest class public final
+  FIELD public static final int $stable=8
+  CTOR public ArtifactSelectionRequest(java.lang.String,java.lang.String,com.ghostlock.plugin.api.v2.TargetVariant,java.util.List<java.lang.String>)
+  METHOD public final java.lang.String component1()
+  METHOD public final java.lang.String component2()
+  METHOD public final com.ghostlock.plugin.api.v2.TargetVariant component3()
+  METHOD public final java.util.List<java.lang.String> component4()
+  METHOD public final com.ghostlock.plugin.ui.v2.ArtifactSelectionRequest copy(java.lang.String,java.lang.String,com.ghostlock.plugin.api.v2.TargetVariant,java.util.List<java.lang.String>)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final java.util.List<java.lang.String> getAllowedExtensions()
+  METHOD public final java.lang.String getKindId()
+  METHOD public final java.lang.String getSelectionSlotId()
+  METHOD public final com.ghostlock.plugin.api.v2.TargetVariant getTarget()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR selectionSlotId:kotlin.String,kindId:kotlin.String,target:com.ghostlock.plugin.api.v2.TargetVariant?,allowedExtensions:kotlin.collections.List<kotlin.String>
+  KOTLIN_PROPERTY allowedExtensions:kotlin.collections.List<kotlin.String>
+  KOTLIN_PROPERTY kindId:kotlin.String
+  KOTLIN_PROPERTY selectionSlotId:kotlin.String
+  KOTLIN_PROPERTY target:com.ghostlock.plugin.api.v2.TargetVariant?
+  KOTLIN_FUNCTION component1():kotlin.String
+  KOTLIN_FUNCTION component2():kotlin.String
+  KOTLIN_FUNCTION component3():com.ghostlock.plugin.api.v2.TargetVariant?
+  KOTLIN_FUNCTION component4():kotlin.collections.List<kotlin.String>
+  KOTLIN_FUNCTION copy(selectionSlotId:kotlin.String,kindId:kotlin.String,target:com.ghostlock.plugin.api.v2.TargetVariant?,allowedExtensions:kotlin.collections.List<kotlin.String>):com.ghostlock.plugin.ui.v2.ArtifactSelectionRequest
+  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
+  KOTLIN_FUNCTION hashCode():kotlin.Int
+  KOTLIN_FUNCTION toString():kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.ArtifactSelectionResult class public final
+  FIELD public static final int $stable=8
+  CTOR public ArtifactSelectionResult(com.ghostlock.plugin.ui.v2.ObjectSelectionState,com.ghostlock.plugin.api.v2.PluginArtifactHandle)
+  METHOD public final com.ghostlock.plugin.ui.v2.ObjectSelectionState component1()
+  METHOD public final com.ghostlock.plugin.api.v2.PluginArtifactHandle component2()
+  METHOD public final com.ghostlock.plugin.ui.v2.ArtifactSelectionResult copy(com.ghostlock.plugin.ui.v2.ObjectSelectionState,com.ghostlock.plugin.api.v2.PluginArtifactHandle)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final com.ghostlock.plugin.api.v2.PluginArtifactHandle getArtifact()
+  METHOD public final com.ghostlock.plugin.ui.v2.ObjectSelectionState getState()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR state:com.ghostlock.plugin.ui.v2.ObjectSelectionState,artifact:com.ghostlock.plugin.api.v2.PluginArtifactHandle?
+  KOTLIN_PROPERTY artifact:com.ghostlock.plugin.api.v2.PluginArtifactHandle?
+  KOTLIN_PROPERTY state:com.ghostlock.plugin.ui.v2.ObjectSelectionState
+  KOTLIN_FUNCTION component1():com.ghostlock.plugin.ui.v2.ObjectSelectionState
+  KOTLIN_FUNCTION component2():com.ghostlock.plugin.api.v2.PluginArtifactHandle?
+  KOTLIN_FUNCTION copy(state:com.ghostlock.plugin.ui.v2.ObjectSelectionState,artifact:com.ghostlock.plugin.api.v2.PluginArtifactHandle?):com.ghostlock.plugin.ui.v2.ArtifactSelectionResult
+  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
+  KOTLIN_FUNCTION hashCode():kotlin.Int
+  KOTLIN_FUNCTION toString():kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.BackendProviderUiContext class public final
+  FIELD public static final int $stable=8
+  CTOR public BackendProviderUiContext(com.ghostlock.plugin.api.v2.PluginSessionIdentity,com.ghostlock.plugin.api.v2.StableComponentRef,java.lang.String,java.lang.String,com.ghostlock.plugin.api.v2.ContractVersion,com.ghostlock.plugin.ui.v2.PluginStrings,com.ghostlock.plugin.ui.v2.UiStatusSink,com.ghostlock.plugin.ui.v2.PluginUiStateStore,com.ghostlock.plugin.ui.v2.PreparationController,com.ghostlock.plugin.ui.v2.ToolUiDirectory,com.ghostlock.plugin.ui.v2.UserArtifactExchange)
+  METHOD public final com.ghostlock.plugin.api.v2.PluginSessionIdentity component1()
+  METHOD public final com.ghostlock.plugin.ui.v2.ToolUiDirectory component10()
+  METHOD public final com.ghostlock.plugin.ui.v2.UserArtifactExchange component11()
+  METHOD public final com.ghostlock.plugin.api.v2.StableComponentRef component2()
+  METHOD public final java.lang.String component3()
+  METHOD public final java.lang.String component4()
+  METHOD public final com.ghostlock.plugin.api.v2.ContractVersion component5()
+  METHOD public final com.ghostlock.plugin.ui.v2.PluginStrings component6()
+  METHOD public final com.ghostlock.plugin.ui.v2.UiStatusSink component7()
+  METHOD public final com.ghostlock.plugin.ui.v2.PluginUiStateStore component8()
+  METHOD public final com.ghostlock.plugin.ui.v2.PreparationController component9()
+  METHOD public final com.ghostlock.plugin.ui.v2.BackendProviderUiContext copy(com.ghostlock.plugin.api.v2.PluginSessionIdentity,com.ghostlock.plugin.api.v2.StableComponentRef,java.lang.String,java.lang.String,com.ghostlock.plugin.api.v2.ContractVersion,com.ghostlock.plugin.ui.v2.PluginStrings,com.ghostlock.plugin.ui.v2.UiStatusSink,com.ghostlock.plugin.ui.v2.PluginUiStateStore,com.ghostlock.plugin.ui.v2.PreparationController,com.ghostlock.plugin.ui.v2.ToolUiDirectory,com.ghostlock.plugin.ui.v2.UserArtifactExchange)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final java.lang.String getContractId()
+  METHOD public final com.ghostlock.plugin.api.v2.ContractVersion getContractVersion()
+  METHOD public final com.ghostlock.plugin.api.v2.PluginSessionIdentity getIdentity()
+  METHOD public final com.ghostlock.plugin.ui.v2.UserArtifactExchange getObjects()
+  METHOD public final com.ghostlock.plugin.api.v2.StableComponentRef getParent()
+  METHOD public final com.ghostlock.plugin.ui.v2.PreparationController getPreparation()
+  METHOD public final java.lang.String getSlotId()
+  METHOD public final com.ghostlock.plugin.ui.v2.PluginUiStateStore getState()
+  METHOD public final com.ghostlock.plugin.ui.v2.UiStatusSink getStatus()
+  METHOD public final com.ghostlock.plugin.ui.v2.PluginStrings getStrings()
+  METHOD public final com.ghostlock.plugin.ui.v2.ToolUiDirectory getTools()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR identity:com.ghostlock.plugin.api.v2.PluginSessionIdentity,parent:com.ghostlock.plugin.api.v2.StableComponentRef,slotId:kotlin.String,contractId:kotlin.String,contractVersion:com.ghostlock.plugin.api.v2.ContractVersion,strings:com.ghostlock.plugin.ui.v2.PluginStrings,status:com.ghostlock.plugin.ui.v2.UiStatusSink,state:com.ghostlock.plugin.ui.v2.PluginUiStateStore,preparation:com.ghostlock.plugin.ui.v2.PreparationController,tools:com.ghostlock.plugin.ui.v2.ToolUiDirectory,objects:com.ghostlock.plugin.ui.v2.UserArtifactExchange
+  KOTLIN_PROPERTY contractId:kotlin.String
+  KOTLIN_PROPERTY contractVersion:com.ghostlock.plugin.api.v2.ContractVersion
+  KOTLIN_PROPERTY identity:com.ghostlock.plugin.api.v2.PluginSessionIdentity
+  KOTLIN_PROPERTY objects:com.ghostlock.plugin.ui.v2.UserArtifactExchange
+  KOTLIN_PROPERTY parent:com.ghostlock.plugin.api.v2.StableComponentRef
+  KOTLIN_PROPERTY preparation:com.ghostlock.plugin.ui.v2.PreparationController
+  KOTLIN_PROPERTY slotId:kotlin.String
+  KOTLIN_PROPERTY state:com.ghostlock.plugin.ui.v2.PluginUiStateStore
+  KOTLIN_PROPERTY status:com.ghostlock.plugin.ui.v2.UiStatusSink
+  KOTLIN_PROPERTY strings:com.ghostlock.plugin.ui.v2.PluginStrings
+  KOTLIN_PROPERTY tools:com.ghostlock.plugin.ui.v2.ToolUiDirectory
+  KOTLIN_FUNCTION component1():com.ghostlock.plugin.api.v2.PluginSessionIdentity
+  KOTLIN_FUNCTION component10():com.ghostlock.plugin.ui.v2.ToolUiDirectory
+  KOTLIN_FUNCTION component11():com.ghostlock.plugin.ui.v2.UserArtifactExchange
+  KOTLIN_FUNCTION component2():com.ghostlock.plugin.api.v2.StableComponentRef
+  KOTLIN_FUNCTION component3():kotlin.String
+  KOTLIN_FUNCTION component4():kotlin.String
+  KOTLIN_FUNCTION component5():com.ghostlock.plugin.api.v2.ContractVersion
+  KOTLIN_FUNCTION component6():com.ghostlock.plugin.ui.v2.PluginStrings
+  KOTLIN_FUNCTION component7():com.ghostlock.plugin.ui.v2.UiStatusSink
+  KOTLIN_FUNCTION component8():com.ghostlock.plugin.ui.v2.PluginUiStateStore
+  KOTLIN_FUNCTION component9():com.ghostlock.plugin.ui.v2.PreparationController
+  KOTLIN_FUNCTION copy(identity:com.ghostlock.plugin.api.v2.PluginSessionIdentity,parent:com.ghostlock.plugin.api.v2.StableComponentRef,slotId:kotlin.String,contractId:kotlin.String,contractVersion:com.ghostlock.plugin.api.v2.ContractVersion,strings:com.ghostlock.plugin.ui.v2.PluginStrings,status:com.ghostlock.plugin.ui.v2.UiStatusSink,state:com.ghostlock.plugin.ui.v2.PluginUiStateStore,preparation:com.ghostlock.plugin.ui.v2.PreparationController,tools:com.ghostlock.plugin.ui.v2.ToolUiDirectory,objects:com.ghostlock.plugin.ui.v2.UserArtifactExchange):com.ghostlock.plugin.ui.v2.BackendProviderUiContext
+  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
+  KOTLIN_FUNCTION hashCode():kotlin.Int
+  KOTLIN_FUNCTION toString():kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.BackendProviderUiDirectory interface public abstract
+  METHOD public abstract java.util.List<com.ghostlock.plugin.ui.v2.ProviderUiDescriptor> candidates(java.lang.String)
+  METHOD public abstract com.ghostlock.plugin.ui.v2.BackendProviderUiHandle current(java.lang.String)
+  METHOD public abstract void release(java.lang.String)
+  METHOD public abstract com.ghostlock.plugin.ui.v2.BackendProviderUiHandle select(java.lang.String,com.ghostlock.plugin.api.v2.ExactComponentRef)
+  KOTLIN_FUNCTION candidates(slotId:kotlin.String):kotlin.collections.List<com.ghostlock.plugin.ui.v2.ProviderUiDescriptor>
+  KOTLIN_FUNCTION current(slotId:kotlin.String):com.ghostlock.plugin.ui.v2.BackendProviderUiHandle?
+  KOTLIN_FUNCTION release(slotId:kotlin.String):kotlin.Unit
+  KOTLIN_FUNCTION select(slotId:kotlin.String,provider:com.ghostlock.plugin.api.v2.ExactComponentRef):com.ghostlock.plugin.ui.v2.BackendProviderUiHandle
+
+TYPE com.ghostlock.plugin.ui.v2.BackendProviderUiEntryPoint interface public abstract
+  METHOD public abstract com.ghostlock.plugin.ui.v2.BackendProviderUiSession create(com.ghostlock.plugin.ui.v2.BackendProviderUiContext)
+  KOTLIN_FUNCTION create(context:com.ghostlock.plugin.ui.v2.BackendProviderUiContext):com.ghostlock.plugin.ui.v2.BackendProviderUiSession
+
+TYPE com.ghostlock.plugin.ui.v2.BackendProviderUiHandle interface public abstract
+  METHOD public abstract void Content(androidx.compose.runtime.Composer,int)
+  METHOD public abstract com.ghostlock.plugin.ui.v2.ProviderUiSnapshot freeze(long)
+  METHOD public abstract com.ghostlock.plugin.ui.v2.ProviderUiDescriptor getDescriptor()
+  METHOD public abstract com.ghostlock.plugin.ui.v2.UiStatus status(androidx.compose.runtime.Composer,int)
+  KOTLIN_PROPERTY descriptor:com.ghostlock.plugin.ui.v2.ProviderUiDescriptor
+  KOTLIN_FUNCTION Content():kotlin.Unit
+  KOTLIN_FUNCTION freeze(expectedRevision:kotlin.Long):com.ghostlock.plugin.ui.v2.ProviderUiSnapshot
+  KOTLIN_FUNCTION status():com.ghostlock.plugin.ui.v2.UiStatus
+
+TYPE com.ghostlock.plugin.ui.v2.BackendProviderUiSession interface public abstract
+  METHOD public abstract void Content(androidx.compose.runtime.Composer,int)
+  METHOD public abstract void close()
+  METHOD public abstract com.ghostlock.plugin.ui.v2.ProviderUiSnapshot freeze(long)
+  KOTLIN_FUNCTION Content():kotlin.Unit
+  KOTLIN_FUNCTION close():kotlin.Unit
+  KOTLIN_FUNCTION freeze(expectedRevision:kotlin.Long):com.ghostlock.plugin.ui.v2.ProviderUiSnapshot
+
+TYPE com.ghostlock.plugin.ui.v2.BackendUiContext class public final
+  FIELD public static final int $stable=8
+  CTOR public BackendUiContext(com.ghostlock.plugin.api.v2.PluginSessionIdentity,com.ghostlock.plugin.ui.v2.PluginStrings,com.ghostlock.plugin.ui.v2.UiStatusSink,com.ghostlock.plugin.ui.v2.PluginUiStateStore,com.ghostlock.plugin.ui.v2.PreparationController,com.ghostlock.plugin.ui.v2.BackendProviderUiDirectory,com.ghostlock.plugin.ui.v2.UserArtifactExchange)
+  METHOD public final com.ghostlock.plugin.api.v2.PluginSessionIdentity component1()
+  METHOD public final com.ghostlock.plugin.ui.v2.PluginStrings component2()
+  METHOD public final com.ghostlock.plugin.ui.v2.UiStatusSink component3()
+  METHOD public final com.ghostlock.plugin.ui.v2.PluginUiStateStore component4()
+  METHOD public final com.ghostlock.plugin.ui.v2.PreparationController component5()
+  METHOD public final com.ghostlock.plugin.ui.v2.BackendProviderUiDirectory component6()
+  METHOD public final com.ghostlock.plugin.ui.v2.UserArtifactExchange component7()
+  METHOD public final com.ghostlock.plugin.ui.v2.BackendUiContext copy(com.ghostlock.plugin.api.v2.PluginSessionIdentity,com.ghostlock.plugin.ui.v2.PluginStrings,com.ghostlock.plugin.ui.v2.UiStatusSink,com.ghostlock.plugin.ui.v2.PluginUiStateStore,com.ghostlock.plugin.ui.v2.PreparationController,com.ghostlock.plugin.ui.v2.BackendProviderUiDirectory,com.ghostlock.plugin.ui.v2.UserArtifactExchange)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final com.ghostlock.plugin.api.v2.PluginSessionIdentity getIdentity()
+  METHOD public final com.ghostlock.plugin.ui.v2.UserArtifactExchange getObjects()
+  METHOD public final com.ghostlock.plugin.ui.v2.PreparationController getPreparation()
+  METHOD public final com.ghostlock.plugin.ui.v2.BackendProviderUiDirectory getProviders()
+  METHOD public final com.ghostlock.plugin.ui.v2.PluginUiStateStore getState()
+  METHOD public final com.ghostlock.plugin.ui.v2.UiStatusSink getStatus()
+  METHOD public final com.ghostlock.plugin.ui.v2.PluginStrings getStrings()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR identity:com.ghostlock.plugin.api.v2.PluginSessionIdentity,strings:com.ghostlock.plugin.ui.v2.PluginStrings,status:com.ghostlock.plugin.ui.v2.UiStatusSink,state:com.ghostlock.plugin.ui.v2.PluginUiStateStore,preparation:com.ghostlock.plugin.ui.v2.PreparationController,providers:com.ghostlock.plugin.ui.v2.BackendProviderUiDirectory,objects:com.ghostlock.plugin.ui.v2.UserArtifactExchange
+  KOTLIN_PROPERTY identity:com.ghostlock.plugin.api.v2.PluginSessionIdentity
+  KOTLIN_PROPERTY objects:com.ghostlock.plugin.ui.v2.UserArtifactExchange
+  KOTLIN_PROPERTY preparation:com.ghostlock.plugin.ui.v2.PreparationController
+  KOTLIN_PROPERTY providers:com.ghostlock.plugin.ui.v2.BackendProviderUiDirectory
+  KOTLIN_PROPERTY state:com.ghostlock.plugin.ui.v2.PluginUiStateStore
+  KOTLIN_PROPERTY status:com.ghostlock.plugin.ui.v2.UiStatusSink
+  KOTLIN_PROPERTY strings:com.ghostlock.plugin.ui.v2.PluginStrings
+  KOTLIN_FUNCTION component1():com.ghostlock.plugin.api.v2.PluginSessionIdentity
+  KOTLIN_FUNCTION component2():com.ghostlock.plugin.ui.v2.PluginStrings
+  KOTLIN_FUNCTION component3():com.ghostlock.plugin.ui.v2.UiStatusSink
+  KOTLIN_FUNCTION component4():com.ghostlock.plugin.ui.v2.PluginUiStateStore
+  KOTLIN_FUNCTION component5():com.ghostlock.plugin.ui.v2.PreparationController
+  KOTLIN_FUNCTION component6():com.ghostlock.plugin.ui.v2.BackendProviderUiDirectory
+  KOTLIN_FUNCTION component7():com.ghostlock.plugin.ui.v2.UserArtifactExchange
+  KOTLIN_FUNCTION copy(identity:com.ghostlock.plugin.api.v2.PluginSessionIdentity,strings:com.ghostlock.plugin.ui.v2.PluginStrings,status:com.ghostlock.plugin.ui.v2.UiStatusSink,state:com.ghostlock.plugin.ui.v2.PluginUiStateStore,preparation:com.ghostlock.plugin.ui.v2.PreparationController,providers:com.ghostlock.plugin.ui.v2.BackendProviderUiDirectory,objects:com.ghostlock.plugin.ui.v2.UserArtifactExchange):com.ghostlock.plugin.ui.v2.BackendUiContext
+  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
+  KOTLIN_FUNCTION hashCode():kotlin.Int
+  KOTLIN_FUNCTION toString():kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.BackendUiEntryPoint interface public abstract
+  METHOD public abstract com.ghostlock.plugin.ui.v2.BackendUiSession create(com.ghostlock.plugin.ui.v2.BackendUiContext)
+  KOTLIN_FUNCTION create(context:com.ghostlock.plugin.ui.v2.BackendUiContext):com.ghostlock.plugin.ui.v2.BackendUiSession
+
+TYPE com.ghostlock.plugin.ui.v2.BackendUiSession interface public abstract
+  METHOD public abstract void Content(androidx.compose.runtime.Composer,int)
+  METHOD public abstract void close()
+  METHOD public abstract com.ghostlock.plugin.ui.v2.BackendUiSnapshot freeze(long)
+  KOTLIN_FUNCTION Content():kotlin.Unit
+  KOTLIN_FUNCTION close():kotlin.Unit
+  KOTLIN_FUNCTION freeze(expectedRevision:kotlin.Long):com.ghostlock.plugin.ui.v2.BackendUiSnapshot
+
+TYPE com.ghostlock.plugin.ui.v2.BackendUiSnapshot class public final
+  FIELD public static final int $stable=8
+  CTOR public BackendUiSnapshot(com.ghostlock.plugin.api.v2.ExactComponentRef,long,long,com.ghostlock.plugin.api.v2.PluginDocumentHandle,java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.ExactProviderBinding>)
+  METHOD public final com.ghostlock.plugin.api.v2.ExactComponentRef component1()
+  METHOD public final long component2()
+  METHOD public final long component3()
+  METHOD public final com.ghostlock.plugin.api.v2.PluginDocumentHandle component4()
+  METHOD public final java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.ExactProviderBinding> component5()
+  METHOD public final com.ghostlock.plugin.ui.v2.BackendUiSnapshot copy(com.ghostlock.plugin.api.v2.ExactComponentRef,long,long,com.ghostlock.plugin.api.v2.PluginDocumentHandle,java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.ExactProviderBinding>)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final com.ghostlock.plugin.api.v2.ExactComponentRef getBackend()
+  METHOD public final long getCatalogGeneration()
+  METHOD public final com.ghostlock.plugin.api.v2.PluginDocumentHandle getExecutionConfiguration()
+  METHOD public final java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.ExactProviderBinding> getProviders()
+  METHOD public final long getRevision()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR backend:com.ghostlock.plugin.api.v2.ExactComponentRef,catalogGeneration:kotlin.Long,revision:kotlin.Long,executionConfiguration:com.ghostlock.plugin.api.v2.PluginDocumentHandle,providers:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.ExactProviderBinding>
+  KOTLIN_PROPERTY backend:com.ghostlock.plugin.api.v2.ExactComponentRef
+  KOTLIN_PROPERTY catalogGeneration:kotlin.Long
+  KOTLIN_PROPERTY executionConfiguration:com.ghostlock.plugin.api.v2.PluginDocumentHandle
+  KOTLIN_PROPERTY providers:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.ExactProviderBinding>
+  KOTLIN_PROPERTY revision:kotlin.Long
+  KOTLIN_FUNCTION component1():com.ghostlock.plugin.api.v2.ExactComponentRef
+  KOTLIN_FUNCTION component2():kotlin.Long
+  KOTLIN_FUNCTION component3():kotlin.Long
+  KOTLIN_FUNCTION component4():com.ghostlock.plugin.api.v2.PluginDocumentHandle
+  KOTLIN_FUNCTION component5():kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.ExactProviderBinding>
+  KOTLIN_FUNCTION copy(backend:com.ghostlock.plugin.api.v2.ExactComponentRef,catalogGeneration:kotlin.Long,revision:kotlin.Long,executionConfiguration:com.ghostlock.plugin.api.v2.PluginDocumentHandle,providers:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.ExactProviderBinding>):com.ghostlock.plugin.ui.v2.BackendUiSnapshot
+  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
+  KOTLIN_FUNCTION hashCode():kotlin.Int
+  KOTLIN_FUNCTION toString():kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.CustomExecutorUiContext class public final
+  FIELD public static final int $stable=8
+  CTOR public CustomExecutorUiContext(com.ghostlock.plugin.api.v2.PluginSessionIdentity,com.ghostlock.plugin.ui.v2.PluginStrings,com.ghostlock.plugin.ui.v2.UiStatusSink,com.ghostlock.plugin.ui.v2.PluginUiStateStore,com.ghostlock.plugin.ui.v2.ScriptArtifactStore,com.ghostlock.plugin.ui.v2.UserArtifactExchange,com.ghostlock.plugin.ui.v2.WebUiPlatformHost,com.ghostlock.plugin.ui.v2.CustomRuntimeGateway)
+  METHOD public final com.ghostlock.plugin.api.v2.PluginSessionIdentity component1()
+  METHOD public final com.ghostlock.plugin.ui.v2.PluginStrings component2()
+  METHOD public final com.ghostlock.plugin.ui.v2.UiStatusSink component3()
+  METHOD public final com.ghostlock.plugin.ui.v2.PluginUiStateStore component4()
+  METHOD public final com.ghostlock.plugin.ui.v2.ScriptArtifactStore component5()
+  METHOD public final com.ghostlock.plugin.ui.v2.UserArtifactExchange component6()
+  METHOD public final com.ghostlock.plugin.ui.v2.WebUiPlatformHost component7()
+  METHOD public final com.ghostlock.plugin.ui.v2.CustomRuntimeGateway component8()
+  METHOD public final com.ghostlock.plugin.ui.v2.CustomExecutorUiContext copy(com.ghostlock.plugin.api.v2.PluginSessionIdentity,com.ghostlock.plugin.ui.v2.PluginStrings,com.ghostlock.plugin.ui.v2.UiStatusSink,com.ghostlock.plugin.ui.v2.PluginUiStateStore,com.ghostlock.plugin.ui.v2.ScriptArtifactStore,com.ghostlock.plugin.ui.v2.UserArtifactExchange,com.ghostlock.plugin.ui.v2.WebUiPlatformHost,com.ghostlock.plugin.ui.v2.CustomRuntimeGateway)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final com.ghostlock.plugin.api.v2.PluginSessionIdentity getIdentity()
+  METHOD public final com.ghostlock.plugin.ui.v2.UserArtifactExchange getObjects()
+  METHOD public final com.ghostlock.plugin.ui.v2.CustomRuntimeGateway getRuntime()
+  METHOD public final com.ghostlock.plugin.ui.v2.ScriptArtifactStore getScripts()
+  METHOD public final com.ghostlock.plugin.ui.v2.PluginUiStateStore getState()
+  METHOD public final com.ghostlock.plugin.ui.v2.UiStatusSink getStatus()
+  METHOD public final com.ghostlock.plugin.ui.v2.PluginStrings getStrings()
+  METHOD public final com.ghostlock.plugin.ui.v2.WebUiPlatformHost getWebUi()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR identity:com.ghostlock.plugin.api.v2.PluginSessionIdentity,strings:com.ghostlock.plugin.ui.v2.PluginStrings,status:com.ghostlock.plugin.ui.v2.UiStatusSink,state:com.ghostlock.plugin.ui.v2.PluginUiStateStore,scripts:com.ghostlock.plugin.ui.v2.ScriptArtifactStore,objects:com.ghostlock.plugin.ui.v2.UserArtifactExchange,webUi:com.ghostlock.plugin.ui.v2.WebUiPlatformHost?,runtime:com.ghostlock.plugin.ui.v2.CustomRuntimeGateway
+  KOTLIN_PROPERTY identity:com.ghostlock.plugin.api.v2.PluginSessionIdentity
+  KOTLIN_PROPERTY objects:com.ghostlock.plugin.ui.v2.UserArtifactExchange
+  KOTLIN_PROPERTY runtime:com.ghostlock.plugin.ui.v2.CustomRuntimeGateway
+  KOTLIN_PROPERTY scripts:com.ghostlock.plugin.ui.v2.ScriptArtifactStore
+  KOTLIN_PROPERTY state:com.ghostlock.plugin.ui.v2.PluginUiStateStore
+  KOTLIN_PROPERTY status:com.ghostlock.plugin.ui.v2.UiStatusSink
+  KOTLIN_PROPERTY strings:com.ghostlock.plugin.ui.v2.PluginStrings
+  KOTLIN_PROPERTY webUi:com.ghostlock.plugin.ui.v2.WebUiPlatformHost?
+  KOTLIN_FUNCTION component1():com.ghostlock.plugin.api.v2.PluginSessionIdentity
+  KOTLIN_FUNCTION component2():com.ghostlock.plugin.ui.v2.PluginStrings
+  KOTLIN_FUNCTION component3():com.ghostlock.plugin.ui.v2.UiStatusSink
+  KOTLIN_FUNCTION component4():com.ghostlock.plugin.ui.v2.PluginUiStateStore
+  KOTLIN_FUNCTION component5():com.ghostlock.plugin.ui.v2.ScriptArtifactStore
+  KOTLIN_FUNCTION component6():com.ghostlock.plugin.ui.v2.UserArtifactExchange
+  KOTLIN_FUNCTION component7():com.ghostlock.plugin.ui.v2.WebUiPlatformHost?
+  KOTLIN_FUNCTION component8():com.ghostlock.plugin.ui.v2.CustomRuntimeGateway
+  KOTLIN_FUNCTION copy(identity:com.ghostlock.plugin.api.v2.PluginSessionIdentity,strings:com.ghostlock.plugin.ui.v2.PluginStrings,status:com.ghostlock.plugin.ui.v2.UiStatusSink,state:com.ghostlock.plugin.ui.v2.PluginUiStateStore,scripts:com.ghostlock.plugin.ui.v2.ScriptArtifactStore,objects:com.ghostlock.plugin.ui.v2.UserArtifactExchange,webUi:com.ghostlock.plugin.ui.v2.WebUiPlatformHost?,runtime:com.ghostlock.plugin.ui.v2.CustomRuntimeGateway):com.ghostlock.plugin.ui.v2.CustomExecutorUiContext
+  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
+  KOTLIN_FUNCTION hashCode():kotlin.Int
+  KOTLIN_FUNCTION toString():kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.CustomExecutorUiEntryPoint interface public abstract
+  METHOD public abstract com.ghostlock.plugin.ui.v2.CustomExecutorUiSession create(com.ghostlock.plugin.ui.v2.CustomExecutorUiContext)
+  KOTLIN_FUNCTION create(context:com.ghostlock.plugin.ui.v2.CustomExecutorUiContext):com.ghostlock.plugin.ui.v2.CustomExecutorUiSession
+
+TYPE com.ghostlock.plugin.ui.v2.CustomExecutorUiSession interface public abstract
+  METHOD public abstract void Content(androidx.compose.runtime.Composer,int)
+  METHOD public abstract void close()
+  METHOD public abstract com.ghostlock.plugin.api.v2.ScriptArtifact freezeScript(long)
+  KOTLIN_FUNCTION Content():kotlin.Unit
+  KOTLIN_FUNCTION close():kotlin.Unit
+  KOTLIN_FUNCTION freezeScript(expectedRevision:kotlin.Long):com.ghostlock.plugin.api.v2.ScriptArtifact
+
+TYPE com.ghostlock.plugin.ui.v2.CustomRuntimeGateway interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.CustomChannelRef getChannel()
+  METHOD public abstract com.ghostlock.plugin.ui.v2.WebUiResponse sendBlocking(java.lang.String,com.ghostlock.plugin.api.v2.PluginValue)
+  KOTLIN_PROPERTY channel:com.ghostlock.plugin.api.v2.CustomChannelRef?
+  KOTLIN_FUNCTION sendBlocking(methodId:kotlin.String,payload:com.ghostlock.plugin.api.v2.PluginValue):com.ghostlock.plugin.ui.v2.WebUiResponse
+
+TYPE com.ghostlock.plugin.ui.v2.ObjectSelectionState enum public final
+  EXTENDS java.lang.Enum<com.ghostlock.plugin.ui.v2.ObjectSelectionState>
+  ENUM_CONSTANTS RESTORED,NONE,STALE,MISSING,CANCELLED
+  FIELD public static final com.ghostlock.plugin.ui.v2.ObjectSelectionState CANCELLED
+  FIELD public static final com.ghostlock.plugin.ui.v2.ObjectSelectionState MISSING
+  FIELD public static final com.ghostlock.plugin.ui.v2.ObjectSelectionState NONE
+  FIELD public static final com.ghostlock.plugin.ui.v2.ObjectSelectionState RESTORED
+  FIELD public static final com.ghostlock.plugin.ui.v2.ObjectSelectionState STALE
+  METHOD public static kotlin.enums.EnumEntries<com.ghostlock.plugin.ui.v2.ObjectSelectionState> getEntries()
+  METHOD public static com.ghostlock.plugin.ui.v2.ObjectSelectionState valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.ui.v2.ObjectSelectionState[] values()
+  KOTLIN_CTOR
+
+TYPE com.ghostlock.plugin.ui.v2.PluginStrings interface public abstract
+  METHOD public abstract long getLocaleGeneration()
+  METHOD public abstract java.lang.String resolveCurrent(com.ghostlock.plugin.api.v2.PluginMessageRef)
+  METHOD public abstract java.lang.String text(com.ghostlock.plugin.api.v2.PluginMessageRef,androidx.compose.runtime.Composer,int)
+  KOTLIN_PROPERTY localeGeneration:kotlin.Long
+  KOTLIN_FUNCTION resolveCurrent(message:com.ghostlock.plugin.api.v2.PluginMessageRef):kotlin.String
+  KOTLIN_FUNCTION text(message:com.ghostlock.plugin.api.v2.PluginMessageRef):kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.PluginUiApi class public final
+  FIELD public static final int $stable=0
+  FIELD public static final com.ghostlock.plugin.ui.v2.PluginUiApi INSTANCE
+  FIELD public static final int MAJOR=2
+  FIELD public static final int MINOR=0
+  KOTLIN_PROPERTY MAJOR:kotlin.Int
+  KOTLIN_PROPERTY MINOR:kotlin.Int
+
+TYPE com.ghostlock.plugin.ui.v2.PluginUiException class public final
+  EXTENDS java.lang.RuntimeException
+  FIELD public static final int $stable=8
+  CTOR public PluginUiException(com.ghostlock.plugin.api.v2.PluginFailureCode,java.lang.String)
+  METHOD public final com.ghostlock.plugin.api.v2.PluginFailureCode getCode()
+  METHOD public final java.lang.String getTechnicalDetail()
+  KOTLIN_CTOR code:com.ghostlock.plugin.api.v2.PluginFailureCode,technicalDetail:kotlin.String
+  KOTLIN_PROPERTY code:com.ghostlock.plugin.api.v2.PluginFailureCode
+  KOTLIN_PROPERTY technicalDetail:kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.PluginUiStateStore interface public abstract
+  METHOD public abstract com.ghostlock.plugin.ui.v2.VersionedUiValue compareAndSet(java.lang.String,java.lang.Long,com.ghostlock.plugin.api.v2.PluginValue)
+  METHOD public abstract com.ghostlock.plugin.ui.v2.VersionedUiValue read(java.lang.String)
+  METHOD public abstract boolean remove(java.lang.String,java.lang.Long)
+  KOTLIN_FUNCTION compareAndSet(key:kotlin.String,expectedVersion:kotlin.Long?,value:com.ghostlock.plugin.api.v2.PluginValue):com.ghostlock.plugin.ui.v2.VersionedUiValue
+  KOTLIN_FUNCTION read(key:kotlin.String):com.ghostlock.plugin.ui.v2.VersionedUiValue?
+  KOTLIN_FUNCTION remove(key:kotlin.String,expectedVersion:kotlin.Long?):kotlin.Boolean
+
+TYPE com.ghostlock.plugin.ui.v2.PreparationController interface public abstract
+  METHOD public abstract boolean clearPreparedSelection(com.ghostlock.plugin.api.v2.ExactComponentRef,java.lang.String,java.lang.String)
+  METHOD public abstract com.ghostlock.plugin.api.v2.PreparationResult executeBlocking(com.ghostlock.plugin.ui.v2.PreparationRequest)
+  METHOD public abstract void requestStop(com.ghostlock.plugin.api.v2.PluginJobIdentity)
+  METHOD public abstract com.ghostlock.plugin.api.v2.ResolvedPreparationJob resolve(com.ghostlock.plugin.api.v2.ExactComponentRef,java.lang.String)
+  METHOD public abstract com.ghostlock.plugin.ui.v2.PreparationRestoreResult restoreSelected(com.ghostlock.plugin.ui.v2.PreparationRestoreRequest)
+  METHOD public abstract java.lang.Object selectPrepared(com.ghostlock.plugin.ui.v2.PreparationRestoreRequest,kotlin.coroutines.Continuation<? super com.ghostlock.plugin.ui.v2.PreparationRestoreResult>)
+  KOTLIN_FUNCTION clearPreparedSelection(component:com.ghostlock.plugin.api.v2.ExactComponentRef,jobId:kotlin.String,selectionSlotId:kotlin.String):kotlin.Boolean
+  KOTLIN_FUNCTION executeBlocking(request:com.ghostlock.plugin.ui.v2.PreparationRequest):com.ghostlock.plugin.api.v2.PreparationResult
+  KOTLIN_FUNCTION requestStop(job:com.ghostlock.plugin.api.v2.PluginJobIdentity):kotlin.Unit
+  KOTLIN_FUNCTION resolve(component:com.ghostlock.plugin.api.v2.ExactComponentRef,jobId:kotlin.String):com.ghostlock.plugin.api.v2.ResolvedPreparationJob
+  KOTLIN_FUNCTION restoreSelected(request:com.ghostlock.plugin.ui.v2.PreparationRestoreRequest):com.ghostlock.plugin.ui.v2.PreparationRestoreResult
+  KOTLIN_FUNCTION selectPrepared(request:com.ghostlock.plugin.ui.v2.PreparationRestoreRequest):com.ghostlock.plugin.ui.v2.PreparationRestoreResult suspend
+
+TYPE com.ghostlock.plugin.ui.v2.PreparationInputDescriptors class public final
+  FIELD public static final int $stable=0
+  CTOR public PreparationInputDescriptors(java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginDocumentDescriptor>,java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginArtifactDescriptor>)
+  METHOD public final java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginDocumentDescriptor> component1()
+  METHOD public final java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginArtifactDescriptor> component2()
+  METHOD public final com.ghostlock.plugin.ui.v2.PreparationInputDescriptors copy(java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginDocumentDescriptor>,java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginArtifactDescriptor>)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginArtifactDescriptor> getArtifacts()
+  METHOD public final java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginDocumentDescriptor> getDocuments()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR documents:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginDocumentDescriptor>,artifacts:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginArtifactDescriptor>
+  KOTLIN_PROPERTY artifacts:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginArtifactDescriptor>
+  KOTLIN_PROPERTY documents:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginDocumentDescriptor>
+  KOTLIN_FUNCTION component1():kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginDocumentDescriptor>
+  KOTLIN_FUNCTION component2():kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginArtifactDescriptor>
+  KOTLIN_FUNCTION copy(documents:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginDocumentDescriptor>,artifacts:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginArtifactDescriptor>):com.ghostlock.plugin.ui.v2.PreparationInputDescriptors
+  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
+  KOTLIN_FUNCTION hashCode():kotlin.Int
+  KOTLIN_FUNCTION toString():kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.PreparationInputHandles class public final
+  FIELD public static final int $stable=0
+  CTOR public PreparationInputHandles(java.util.Map<java.lang.String, ? extends com.ghostlock.plugin.api.v2.PluginDocumentHandle>,java.util.Map<java.lang.String, ? extends com.ghostlock.plugin.api.v2.PluginArtifactHandle>)
+  METHOD public final java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginDocumentHandle> component1()
+  METHOD public final java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginArtifactHandle> component2()
+  METHOD public final com.ghostlock.plugin.ui.v2.PreparationInputHandles copy(java.util.Map<java.lang.String, ? extends com.ghostlock.plugin.api.v2.PluginDocumentHandle>,java.util.Map<java.lang.String, ? extends com.ghostlock.plugin.api.v2.PluginArtifactHandle>)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginArtifactHandle> getArtifacts()
+  METHOD public final java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginDocumentHandle> getDocuments()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR documents:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginDocumentHandle>,artifacts:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginArtifactHandle>
+  KOTLIN_PROPERTY artifacts:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginArtifactHandle>
+  KOTLIN_PROPERTY documents:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginDocumentHandle>
+  KOTLIN_FUNCTION component1():kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginDocumentHandle>
+  KOTLIN_FUNCTION component2():kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginArtifactHandle>
+  KOTLIN_FUNCTION copy(documents:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginDocumentHandle>,artifacts:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginArtifactHandle>):com.ghostlock.plugin.ui.v2.PreparationInputHandles
+  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
+  KOTLIN_FUNCTION hashCode():kotlin.Int
+  KOTLIN_FUNCTION toString():kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.PreparationRequest class public final
+  FIELD public static final int $stable=8
+  CTOR public PreparationRequest(com.ghostlock.plugin.api.v2.ResolvedPreparationJob,java.lang.String,long,com.ghostlock.plugin.ui.v2.PreparationInputHandles,java.util.Map<java.lang.String, ? extends com.ghostlock.plugin.api.v2.PluginDocumentHandle>)
+  METHOD public final com.ghostlock.plugin.api.v2.ResolvedPreparationJob component1()
+  METHOD public final java.lang.String component2()
+  METHOD public final long component3()
+  METHOD public final com.ghostlock.plugin.ui.v2.PreparationInputHandles component4()
+  METHOD public final java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginDocumentHandle> component5()
+  METHOD public final com.ghostlock.plugin.ui.v2.PreparationRequest copy(com.ghostlock.plugin.api.v2.ResolvedPreparationJob,java.lang.String,long,com.ghostlock.plugin.ui.v2.PreparationInputHandles,java.util.Map<java.lang.String, ? extends com.ghostlock.plugin.api.v2.PluginDocumentHandle>)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final long getInputRevision()
+  METHOD public final com.ghostlock.plugin.ui.v2.PreparationInputHandles getInputs()
+  METHOD public final com.ghostlock.plugin.api.v2.ResolvedPreparationJob getJob()
+  METHOD public final java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginDocumentHandle> getParameterDocuments()
+  METHOD public final java.lang.String getSelectionSlotId()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR job:com.ghostlock.plugin.api.v2.ResolvedPreparationJob,selectionSlotId:kotlin.String,inputRevision:kotlin.Long,inputs:com.ghostlock.plugin.ui.v2.PreparationInputHandles,parameterDocuments:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginDocumentHandle>
+  KOTLIN_PROPERTY inputRevision:kotlin.Long
+  KOTLIN_PROPERTY inputs:com.ghostlock.plugin.ui.v2.PreparationInputHandles
+  KOTLIN_PROPERTY job:com.ghostlock.plugin.api.v2.ResolvedPreparationJob
+  KOTLIN_PROPERTY parameterDocuments:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginDocumentHandle>
+  KOTLIN_PROPERTY selectionSlotId:kotlin.String
+  KOTLIN_FUNCTION component1():com.ghostlock.plugin.api.v2.ResolvedPreparationJob
+  KOTLIN_FUNCTION component2():kotlin.String
+  KOTLIN_FUNCTION component3():kotlin.Long
+  KOTLIN_FUNCTION component4():com.ghostlock.plugin.ui.v2.PreparationInputHandles
+  KOTLIN_FUNCTION component5():kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginDocumentHandle>
+  KOTLIN_FUNCTION copy(job:com.ghostlock.plugin.api.v2.ResolvedPreparationJob,selectionSlotId:kotlin.String,inputRevision:kotlin.Long,inputs:com.ghostlock.plugin.ui.v2.PreparationInputHandles,parameterDocuments:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginDocumentHandle>):com.ghostlock.plugin.ui.v2.PreparationRequest
+  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
+  KOTLIN_FUNCTION hashCode():kotlin.Int
+  KOTLIN_FUNCTION toString():kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.PreparationRestoreRequest class public final
+  FIELD public static final int $stable=8
+  CTOR public PreparationRestoreRequest(com.ghostlock.plugin.api.v2.ExactComponentRef,java.lang.String,java.lang.String,java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.Sha256>,java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.Sha256>)
+  METHOD public final com.ghostlock.plugin.api.v2.ExactComponentRef component1()
+  METHOD public final java.lang.String component2()
+  METHOD public final java.lang.String component3()
+  METHOD public final java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.Sha256> component4()
+  METHOD public final java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.Sha256> component5()
+  METHOD public final com.ghostlock.plugin.ui.v2.PreparationRestoreRequest copy(com.ghostlock.plugin.api.v2.ExactComponentRef,java.lang.String,java.lang.String,java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.Sha256>,java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.Sha256>)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final com.ghostlock.plugin.api.v2.ExactComponentRef getComponent()
+  METHOD public final java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.Sha256> getExpectedInputDigests()
+  METHOD public final java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.Sha256> getExpectedParameterDigests()
+  METHOD public final java.lang.String getJobId()
+  METHOD public final java.lang.String getSelectionSlotId()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR component:com.ghostlock.plugin.api.v2.ExactComponentRef,jobId:kotlin.String,selectionSlotId:kotlin.String,expectedInputDigests:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.Sha256>,expectedParameterDigests:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.Sha256>
+  KOTLIN_PROPERTY component:com.ghostlock.plugin.api.v2.ExactComponentRef
+  KOTLIN_PROPERTY expectedInputDigests:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.Sha256>
+  KOTLIN_PROPERTY expectedParameterDigests:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.Sha256>
+  KOTLIN_PROPERTY jobId:kotlin.String
+  KOTLIN_PROPERTY selectionSlotId:kotlin.String
+  KOTLIN_FUNCTION component1():com.ghostlock.plugin.api.v2.ExactComponentRef
+  KOTLIN_FUNCTION component2():kotlin.String
+  KOTLIN_FUNCTION component3():kotlin.String
+  KOTLIN_FUNCTION component4():kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.Sha256>
+  KOTLIN_FUNCTION component5():kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.Sha256>
+  KOTLIN_FUNCTION copy(component:com.ghostlock.plugin.api.v2.ExactComponentRef,jobId:kotlin.String,selectionSlotId:kotlin.String,expectedInputDigests:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.Sha256>,expectedParameterDigests:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.Sha256>):com.ghostlock.plugin.ui.v2.PreparationRestoreRequest
+  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
+  KOTLIN_FUNCTION hashCode():kotlin.Int
+  KOTLIN_FUNCTION toString():kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.PreparationRestoreResult class public final
+  FIELD public static final int $stable=8
+  CTOR public PreparationRestoreResult(com.ghostlock.plugin.ui.v2.ObjectSelectionState,com.ghostlock.plugin.api.v2.PublishedOutputSet)
+  METHOD public final com.ghostlock.plugin.ui.v2.ObjectSelectionState component1()
+  METHOD public final com.ghostlock.plugin.api.v2.PublishedOutputSet component2()
+  METHOD public final com.ghostlock.plugin.ui.v2.PreparationRestoreResult copy(com.ghostlock.plugin.ui.v2.ObjectSelectionState,com.ghostlock.plugin.api.v2.PublishedOutputSet)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final com.ghostlock.plugin.api.v2.PublishedOutputSet getOutputs()
+  METHOD public final com.ghostlock.plugin.ui.v2.ObjectSelectionState getState()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR state:com.ghostlock.plugin.ui.v2.ObjectSelectionState,outputs:com.ghostlock.plugin.api.v2.PublishedOutputSet?
+  KOTLIN_PROPERTY outputs:com.ghostlock.plugin.api.v2.PublishedOutputSet?
+  KOTLIN_PROPERTY state:com.ghostlock.plugin.ui.v2.ObjectSelectionState
+  KOTLIN_FUNCTION component1():com.ghostlock.plugin.ui.v2.ObjectSelectionState
+  KOTLIN_FUNCTION component2():com.ghostlock.plugin.api.v2.PublishedOutputSet?
+  KOTLIN_FUNCTION copy(state:com.ghostlock.plugin.ui.v2.ObjectSelectionState,outputs:com.ghostlock.plugin.api.v2.PublishedOutputSet?):com.ghostlock.plugin.ui.v2.PreparationRestoreResult
+  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
+  KOTLIN_FUNCTION hashCode():kotlin.Int
+  KOTLIN_FUNCTION toString():kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.ProviderUiDescriptor class public final
+  FIELD public static final int $stable=8
+  CTOR public ProviderUiDescriptor(com.ghostlock.plugin.api.v2.ExactComponentRef,com.ghostlock.plugin.api.v2.StableComponentRef,java.lang.String,java.lang.String,com.ghostlock.plugin.api.v2.ContractVersion,boolean)
+  METHOD public final com.ghostlock.plugin.api.v2.ExactComponentRef component1()
+  METHOD public final com.ghostlock.plugin.api.v2.StableComponentRef component2()
+  METHOD public final java.lang.String component3()
+  METHOD public final java.lang.String component4()
+  METHOD public final com.ghostlock.plugin.api.v2.ContractVersion component5()
+  METHOD public final boolean component6()
+  METHOD public final com.ghostlock.plugin.ui.v2.ProviderUiDescriptor copy(com.ghostlock.plugin.api.v2.ExactComponentRef,com.ghostlock.plugin.api.v2.StableComponentRef,java.lang.String,java.lang.String,com.ghostlock.plugin.api.v2.ContractVersion,boolean)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final java.lang.String getContractId()
+  METHOD public final com.ghostlock.plugin.api.v2.ContractVersion getContractVersion()
+  METHOD public final boolean getInteractive()
+  METHOD public final com.ghostlock.plugin.api.v2.StableComponentRef getParent()
+  METHOD public final com.ghostlock.plugin.api.v2.ExactComponentRef getProvider()
+  METHOD public final java.lang.String getSlotId()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR provider:com.ghostlock.plugin.api.v2.ExactComponentRef,parent:com.ghostlock.plugin.api.v2.StableComponentRef,slotId:kotlin.String,contractId:kotlin.String,contractVersion:com.ghostlock.plugin.api.v2.ContractVersion,interactive:kotlin.Boolean
+  KOTLIN_PROPERTY contractId:kotlin.String
+  KOTLIN_PROPERTY contractVersion:com.ghostlock.plugin.api.v2.ContractVersion
+  KOTLIN_PROPERTY interactive:kotlin.Boolean
+  KOTLIN_PROPERTY parent:com.ghostlock.plugin.api.v2.StableComponentRef
+  KOTLIN_PROPERTY provider:com.ghostlock.plugin.api.v2.ExactComponentRef
+  KOTLIN_PROPERTY slotId:kotlin.String
+  KOTLIN_FUNCTION component1():com.ghostlock.plugin.api.v2.ExactComponentRef
+  KOTLIN_FUNCTION component2():com.ghostlock.plugin.api.v2.StableComponentRef
+  KOTLIN_FUNCTION component3():kotlin.String
+  KOTLIN_FUNCTION component4():kotlin.String
+  KOTLIN_FUNCTION component5():com.ghostlock.plugin.api.v2.ContractVersion
+  KOTLIN_FUNCTION component6():kotlin.Boolean
+  KOTLIN_FUNCTION copy(provider:com.ghostlock.plugin.api.v2.ExactComponentRef,parent:com.ghostlock.plugin.api.v2.StableComponentRef,slotId:kotlin.String,contractId:kotlin.String,contractVersion:com.ghostlock.plugin.api.v2.ContractVersion,interactive:kotlin.Boolean):com.ghostlock.plugin.ui.v2.ProviderUiDescriptor
+  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
+  KOTLIN_FUNCTION hashCode():kotlin.Int
+  KOTLIN_FUNCTION toString():kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.ProviderUiSnapshot class public final
+  FIELD public static final int $stable=8
+  CTOR public ProviderUiSnapshot(com.ghostlock.plugin.api.v2.ExactComponentRef,com.ghostlock.plugin.api.v2.StableComponentRef,java.lang.String,java.lang.String,com.ghostlock.plugin.api.v2.ContractVersion,long,long,com.ghostlock.plugin.api.v2.PublishedOutputSet)
+  METHOD public final com.ghostlock.plugin.api.v2.ExactComponentRef component1()
+  METHOD public final com.ghostlock.plugin.api.v2.StableComponentRef component2()
+  METHOD public final java.lang.String component3()
+  METHOD public final java.lang.String component4()
+  METHOD public final com.ghostlock.plugin.api.v2.ContractVersion component5()
+  METHOD public final long component6()
+  METHOD public final long component7()
+  METHOD public final com.ghostlock.plugin.api.v2.PublishedOutputSet component8()
+  METHOD public final com.ghostlock.plugin.ui.v2.ProviderUiSnapshot copy(com.ghostlock.plugin.api.v2.ExactComponentRef,com.ghostlock.plugin.api.v2.StableComponentRef,java.lang.String,java.lang.String,com.ghostlock.plugin.api.v2.ContractVersion,long,long,com.ghostlock.plugin.api.v2.PublishedOutputSet)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final long getCatalogGeneration()
+  METHOD public final java.lang.String getContractId()
+  METHOD public final com.ghostlock.plugin.api.v2.ContractVersion getContractVersion()
+  METHOD public final com.ghostlock.plugin.api.v2.StableComponentRef getParent()
+  METHOD public final com.ghostlock.plugin.api.v2.PublishedOutputSet getPhysicalOutputs()
+  METHOD public final com.ghostlock.plugin.api.v2.ExactComponentRef getProvider()
+  METHOD public final long getRevision()
+  METHOD public final java.lang.String getSlotId()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR provider:com.ghostlock.plugin.api.v2.ExactComponentRef,parent:com.ghostlock.plugin.api.v2.StableComponentRef,slotId:kotlin.String,contractId:kotlin.String,contractVersion:com.ghostlock.plugin.api.v2.ContractVersion,catalogGeneration:kotlin.Long,revision:kotlin.Long,physicalOutputs:com.ghostlock.plugin.api.v2.PublishedOutputSet
+  KOTLIN_PROPERTY catalogGeneration:kotlin.Long
+  KOTLIN_PROPERTY contractId:kotlin.String
+  KOTLIN_PROPERTY contractVersion:com.ghostlock.plugin.api.v2.ContractVersion
+  KOTLIN_PROPERTY parent:com.ghostlock.plugin.api.v2.StableComponentRef
+  KOTLIN_PROPERTY physicalOutputs:com.ghostlock.plugin.api.v2.PublishedOutputSet
+  KOTLIN_PROPERTY provider:com.ghostlock.plugin.api.v2.ExactComponentRef
+  KOTLIN_PROPERTY revision:kotlin.Long
+  KOTLIN_PROPERTY slotId:kotlin.String
+  KOTLIN_FUNCTION component1():com.ghostlock.plugin.api.v2.ExactComponentRef
+  KOTLIN_FUNCTION component2():com.ghostlock.plugin.api.v2.StableComponentRef
+  KOTLIN_FUNCTION component3():kotlin.String
+  KOTLIN_FUNCTION component4():kotlin.String
+  KOTLIN_FUNCTION component5():com.ghostlock.plugin.api.v2.ContractVersion
+  KOTLIN_FUNCTION component6():kotlin.Long
+  KOTLIN_FUNCTION component7():kotlin.Long
+  KOTLIN_FUNCTION component8():com.ghostlock.plugin.api.v2.PublishedOutputSet
+  KOTLIN_FUNCTION copy(provider:com.ghostlock.plugin.api.v2.ExactComponentRef,parent:com.ghostlock.plugin.api.v2.StableComponentRef,slotId:kotlin.String,contractId:kotlin.String,contractVersion:com.ghostlock.plugin.api.v2.ContractVersion,catalogGeneration:kotlin.Long,revision:kotlin.Long,physicalOutputs:com.ghostlock.plugin.api.v2.PublishedOutputSet):com.ghostlock.plugin.ui.v2.ProviderUiSnapshot
+  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
+  KOTLIN_FUNCTION hashCode():kotlin.Int
+  KOTLIN_FUNCTION toString():kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.ScriptArtifactStore interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.ScriptArtifact create(java.lang.String,byte[],com.ghostlock.plugin.api.v2.VerifiedWebBundleRef)
+  METHOD public abstract com.ghostlock.plugin.api.v2.ScriptArtifact importArtifact(java.lang.String,com.ghostlock.plugin.api.v2.PluginArtifactHandle,com.ghostlock.plugin.api.v2.VerifiedWebBundleRef)
+  KOTLIN_FUNCTION create(languageId:kotlin.String,utf8Source:kotlin.ByteArray,webBundle:com.ghostlock.plugin.api.v2.VerifiedWebBundleRef?):com.ghostlock.plugin.api.v2.ScriptArtifact
+  KOTLIN_FUNCTION importArtifact(languageId:kotlin.String,source:com.ghostlock.plugin.api.v2.PluginArtifactHandle,webBundle:com.ghostlock.plugin.api.v2.VerifiedWebBundleRef?):com.ghostlock.plugin.api.v2.ScriptArtifact
+
+TYPE com.ghostlock.plugin.ui.v2.ToolUiContext class public final
+  FIELD public static final int $stable=8
+  CTOR public ToolUiContext(com.ghostlock.plugin.api.v2.PluginSessionIdentity,com.ghostlock.plugin.ui.v2.PreparationInputDescriptors,com.ghostlock.plugin.ui.v2.PluginStrings,com.ghostlock.plugin.ui.v2.UiStatusSink,com.ghostlock.plugin.ui.v2.PluginUiStateStore,com.ghostlock.plugin.ui.v2.PreparationController,com.ghostlock.plugin.ui.v2.UserArtifactExchange)
+  METHOD public final com.ghostlock.plugin.api.v2.PluginSessionIdentity component1()
+  METHOD public final com.ghostlock.plugin.ui.v2.PreparationInputDescriptors component2()
+  METHOD public final com.ghostlock.plugin.ui.v2.PluginStrings component3()
+  METHOD public final com.ghostlock.plugin.ui.v2.UiStatusSink component4()
+  METHOD public final com.ghostlock.plugin.ui.v2.PluginUiStateStore component5()
+  METHOD public final com.ghostlock.plugin.ui.v2.PreparationController component6()
+  METHOD public final com.ghostlock.plugin.ui.v2.UserArtifactExchange component7()
+  METHOD public final com.ghostlock.plugin.ui.v2.ToolUiContext copy(com.ghostlock.plugin.api.v2.PluginSessionIdentity,com.ghostlock.plugin.ui.v2.PreparationInputDescriptors,com.ghostlock.plugin.ui.v2.PluginStrings,com.ghostlock.plugin.ui.v2.UiStatusSink,com.ghostlock.plugin.ui.v2.PluginUiStateStore,com.ghostlock.plugin.ui.v2.PreparationController,com.ghostlock.plugin.ui.v2.UserArtifactExchange)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final com.ghostlock.plugin.ui.v2.PreparationInputDescriptors getDeclaredInputs()
+  METHOD public final com.ghostlock.plugin.api.v2.PluginSessionIdentity getIdentity()
+  METHOD public final com.ghostlock.plugin.ui.v2.UserArtifactExchange getObjects()
+  METHOD public final com.ghostlock.plugin.ui.v2.PreparationController getPreparation()
+  METHOD public final com.ghostlock.plugin.ui.v2.PluginUiStateStore getState()
+  METHOD public final com.ghostlock.plugin.ui.v2.UiStatusSink getStatus()
+  METHOD public final com.ghostlock.plugin.ui.v2.PluginStrings getStrings()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR identity:com.ghostlock.plugin.api.v2.PluginSessionIdentity,declaredInputs:com.ghostlock.plugin.ui.v2.PreparationInputDescriptors,strings:com.ghostlock.plugin.ui.v2.PluginStrings,status:com.ghostlock.plugin.ui.v2.UiStatusSink,state:com.ghostlock.plugin.ui.v2.PluginUiStateStore,preparation:com.ghostlock.plugin.ui.v2.PreparationController,objects:com.ghostlock.plugin.ui.v2.UserArtifactExchange
+  KOTLIN_PROPERTY declaredInputs:com.ghostlock.plugin.ui.v2.PreparationInputDescriptors
+  KOTLIN_PROPERTY identity:com.ghostlock.plugin.api.v2.PluginSessionIdentity
+  KOTLIN_PROPERTY objects:com.ghostlock.plugin.ui.v2.UserArtifactExchange
+  KOTLIN_PROPERTY preparation:com.ghostlock.plugin.ui.v2.PreparationController
+  KOTLIN_PROPERTY state:com.ghostlock.plugin.ui.v2.PluginUiStateStore
+  KOTLIN_PROPERTY status:com.ghostlock.plugin.ui.v2.UiStatusSink
+  KOTLIN_PROPERTY strings:com.ghostlock.plugin.ui.v2.PluginStrings
+  KOTLIN_FUNCTION component1():com.ghostlock.plugin.api.v2.PluginSessionIdentity
+  KOTLIN_FUNCTION component2():com.ghostlock.plugin.ui.v2.PreparationInputDescriptors
+  KOTLIN_FUNCTION component3():com.ghostlock.plugin.ui.v2.PluginStrings
+  KOTLIN_FUNCTION component4():com.ghostlock.plugin.ui.v2.UiStatusSink
+  KOTLIN_FUNCTION component5():com.ghostlock.plugin.ui.v2.PluginUiStateStore
+  KOTLIN_FUNCTION component6():com.ghostlock.plugin.ui.v2.PreparationController
+  KOTLIN_FUNCTION component7():com.ghostlock.plugin.ui.v2.UserArtifactExchange
+  KOTLIN_FUNCTION copy(identity:com.ghostlock.plugin.api.v2.PluginSessionIdentity,declaredInputs:com.ghostlock.plugin.ui.v2.PreparationInputDescriptors,strings:com.ghostlock.plugin.ui.v2.PluginStrings,status:com.ghostlock.plugin.ui.v2.UiStatusSink,state:com.ghostlock.plugin.ui.v2.PluginUiStateStore,preparation:com.ghostlock.plugin.ui.v2.PreparationController,objects:com.ghostlock.plugin.ui.v2.UserArtifactExchange):com.ghostlock.plugin.ui.v2.ToolUiContext
+  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
+  KOTLIN_FUNCTION hashCode():kotlin.Int
+  KOTLIN_FUNCTION toString():kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.ToolUiDescriptor class public final
+  FIELD public static final int $stable=8
+  CTOR public ToolUiDescriptor(com.ghostlock.plugin.api.v2.ExactComponentRef,boolean,java.util.List<java.lang.String>)
+  METHOD public final com.ghostlock.plugin.api.v2.ExactComponentRef component1()
+  METHOD public final boolean component2()
+  METHOD public final java.util.List<java.lang.String> component3()
+  METHOD public final com.ghostlock.plugin.ui.v2.ToolUiDescriptor copy(com.ghostlock.plugin.api.v2.ExactComponentRef,boolean,java.util.List<java.lang.String>)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final boolean getInteractive()
+  METHOD public final java.util.List<java.lang.String> getJobIds()
+  METHOD public final com.ghostlock.plugin.api.v2.ExactComponentRef getTool()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR tool:com.ghostlock.plugin.api.v2.ExactComponentRef,interactive:kotlin.Boolean,jobIds:kotlin.collections.List<kotlin.String>
+  KOTLIN_PROPERTY interactive:kotlin.Boolean
+  KOTLIN_PROPERTY jobIds:kotlin.collections.List<kotlin.String>
+  KOTLIN_PROPERTY tool:com.ghostlock.plugin.api.v2.ExactComponentRef
+  KOTLIN_FUNCTION component1():com.ghostlock.plugin.api.v2.ExactComponentRef
+  KOTLIN_FUNCTION component2():kotlin.Boolean
+  KOTLIN_FUNCTION component3():kotlin.collections.List<kotlin.String>
+  KOTLIN_FUNCTION copy(tool:com.ghostlock.plugin.api.v2.ExactComponentRef,interactive:kotlin.Boolean,jobIds:kotlin.collections.List<kotlin.String>):com.ghostlock.plugin.ui.v2.ToolUiDescriptor
+  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
+  KOTLIN_FUNCTION hashCode():kotlin.Int
+  KOTLIN_FUNCTION toString():kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.ToolUiDirectory interface public abstract
+  METHOD public abstract com.ghostlock.plugin.ui.v2.ToolUiHandle currentUi(java.lang.String)
+  METHOD public abstract com.ghostlock.plugin.ui.v2.ToolUiDescriptor descriptor(java.lang.String)
+  METHOD public abstract void releaseUi(java.lang.String)
+  METHOD public abstract com.ghostlock.plugin.ui.v2.ToolUiHandle selectUi(java.lang.String)
+  KOTLIN_FUNCTION currentUi(dependencySlotId:kotlin.String):com.ghostlock.plugin.ui.v2.ToolUiHandle?
+  KOTLIN_FUNCTION descriptor(dependencySlotId:kotlin.String):com.ghostlock.plugin.ui.v2.ToolUiDescriptor
+  KOTLIN_FUNCTION releaseUi(dependencySlotId:kotlin.String):kotlin.Unit
+  KOTLIN_FUNCTION selectUi(dependencySlotId:kotlin.String):com.ghostlock.plugin.ui.v2.ToolUiHandle
+
+TYPE com.ghostlock.plugin.ui.v2.ToolUiEntryPoint interface public abstract
+  METHOD public abstract com.ghostlock.plugin.ui.v2.ToolUiSession create(com.ghostlock.plugin.ui.v2.ToolUiContext)
+  KOTLIN_FUNCTION create(context:com.ghostlock.plugin.ui.v2.ToolUiContext):com.ghostlock.plugin.ui.v2.ToolUiSession
+
+TYPE com.ghostlock.plugin.ui.v2.ToolUiHandle interface public abstract
+  METHOD public abstract void Content(androidx.compose.runtime.Composer,int)
+  METHOD public abstract com.ghostlock.plugin.ui.v2.ToolUiSnapshot freeze(long)
+  METHOD public abstract com.ghostlock.plugin.api.v2.ExactComponentRef getTool()
+  METHOD public abstract com.ghostlock.plugin.ui.v2.UiStatus status(androidx.compose.runtime.Composer,int)
+  KOTLIN_PROPERTY tool:com.ghostlock.plugin.api.v2.ExactComponentRef
+  KOTLIN_FUNCTION Content():kotlin.Unit
+  KOTLIN_FUNCTION freeze(expectedRevision:kotlin.Long):com.ghostlock.plugin.ui.v2.ToolUiSnapshot
+  KOTLIN_FUNCTION status():com.ghostlock.plugin.ui.v2.UiStatus
+
+TYPE com.ghostlock.plugin.ui.v2.ToolUiSession interface public abstract
+  METHOD public abstract void Content(androidx.compose.runtime.Composer,int)
+  METHOD public abstract void close()
+  METHOD public abstract com.ghostlock.plugin.ui.v2.ToolUiSnapshot freeze(long)
+  KOTLIN_FUNCTION Content():kotlin.Unit
+  KOTLIN_FUNCTION close():kotlin.Unit
+  KOTLIN_FUNCTION freeze(expectedRevision:kotlin.Long):com.ghostlock.plugin.ui.v2.ToolUiSnapshot
+
+TYPE com.ghostlock.plugin.ui.v2.ToolUiSnapshot class public final
+  FIELD public static final int $stable=8
+  CTOR public ToolUiSnapshot(com.ghostlock.plugin.api.v2.ExactComponentRef,long,long,com.ghostlock.plugin.api.v2.PublishedOutputSet)
+  METHOD public final com.ghostlock.plugin.api.v2.ExactComponentRef component1()
+  METHOD public final long component2()
+  METHOD public final long component3()
+  METHOD public final com.ghostlock.plugin.api.v2.PublishedOutputSet component4()
+  METHOD public final com.ghostlock.plugin.ui.v2.ToolUiSnapshot copy(com.ghostlock.plugin.api.v2.ExactComponentRef,long,long,com.ghostlock.plugin.api.v2.PublishedOutputSet)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final long getCatalogGeneration()
+  METHOD public final com.ghostlock.plugin.api.v2.PublishedOutputSet getOutputs()
+  METHOD public final long getRevision()
+  METHOD public final com.ghostlock.plugin.api.v2.ExactComponentRef getTool()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR tool:com.ghostlock.plugin.api.v2.ExactComponentRef,catalogGeneration:kotlin.Long,revision:kotlin.Long,outputs:com.ghostlock.plugin.api.v2.PublishedOutputSet
+  KOTLIN_PROPERTY catalogGeneration:kotlin.Long
+  KOTLIN_PROPERTY outputs:com.ghostlock.plugin.api.v2.PublishedOutputSet
+  KOTLIN_PROPERTY revision:kotlin.Long
+  KOTLIN_PROPERTY tool:com.ghostlock.plugin.api.v2.ExactComponentRef
+  KOTLIN_FUNCTION component1():com.ghostlock.plugin.api.v2.ExactComponentRef
+  KOTLIN_FUNCTION component2():kotlin.Long
+  KOTLIN_FUNCTION component3():kotlin.Long
+  KOTLIN_FUNCTION component4():com.ghostlock.plugin.api.v2.PublishedOutputSet
+  KOTLIN_FUNCTION copy(tool:com.ghostlock.plugin.api.v2.ExactComponentRef,catalogGeneration:kotlin.Long,revision:kotlin.Long,outputs:com.ghostlock.plugin.api.v2.PublishedOutputSet):com.ghostlock.plugin.ui.v2.ToolUiSnapshot
+  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
+  KOTLIN_FUNCTION hashCode():kotlin.Int
+  KOTLIN_FUNCTION toString():kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.UiReadiness enum public final
+  EXTENDS java.lang.Enum<com.ghostlock.plugin.ui.v2.UiReadiness>
+  ENUM_CONSTANTS READY,BUSY,NOT_READY,FAILED
+  FIELD public static final com.ghostlock.plugin.ui.v2.UiReadiness BUSY
+  FIELD public static final com.ghostlock.plugin.ui.v2.UiReadiness FAILED
+  FIELD public static final com.ghostlock.plugin.ui.v2.UiReadiness NOT_READY
+  FIELD public static final com.ghostlock.plugin.ui.v2.UiReadiness READY
+  METHOD public static kotlin.enums.EnumEntries<com.ghostlock.plugin.ui.v2.UiReadiness> getEntries()
+  METHOD public static com.ghostlock.plugin.ui.v2.UiReadiness valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.ui.v2.UiReadiness[] values()
+  KOTLIN_CTOR
+
+TYPE com.ghostlock.plugin.ui.v2.UiStatus class public final
+  FIELD public static final int $stable=8
+  CTOR public UiStatus(long,com.ghostlock.plugin.ui.v2.UiReadiness,com.ghostlock.plugin.api.v2.PluginMessageRef)
+  METHOD public final long component1()
+  METHOD public final com.ghostlock.plugin.ui.v2.UiReadiness component2()
+  METHOD public final com.ghostlock.plugin.api.v2.PluginMessageRef component3()
+  METHOD public final com.ghostlock.plugin.ui.v2.UiStatus copy(long,com.ghostlock.plugin.ui.v2.UiReadiness,com.ghostlock.plugin.api.v2.PluginMessageRef)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final com.ghostlock.plugin.api.v2.PluginMessageRef getMessage()
+  METHOD public final long getRevision()
+  METHOD public final com.ghostlock.plugin.ui.v2.UiReadiness getState()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR revision:kotlin.Long,state:com.ghostlock.plugin.ui.v2.UiReadiness,message:com.ghostlock.plugin.api.v2.PluginMessageRef?
+  KOTLIN_PROPERTY message:com.ghostlock.plugin.api.v2.PluginMessageRef?
+  KOTLIN_PROPERTY revision:kotlin.Long
+  KOTLIN_PROPERTY state:com.ghostlock.plugin.ui.v2.UiReadiness
+  KOTLIN_FUNCTION component1():kotlin.Long
+  KOTLIN_FUNCTION component2():com.ghostlock.plugin.ui.v2.UiReadiness
+  KOTLIN_FUNCTION component3():com.ghostlock.plugin.api.v2.PluginMessageRef?
+  KOTLIN_FUNCTION copy(revision:kotlin.Long,state:com.ghostlock.plugin.ui.v2.UiReadiness,message:com.ghostlock.plugin.api.v2.PluginMessageRef?):com.ghostlock.plugin.ui.v2.UiStatus
+  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
+  KOTLIN_FUNCTION hashCode():kotlin.Int
+  KOTLIN_FUNCTION toString():kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.UiStatusSink interface public abstract
+  METHOD public abstract void publish(com.ghostlock.plugin.ui.v2.UiStatus)
+  KOTLIN_FUNCTION publish(status:com.ghostlock.plugin.ui.v2.UiStatus):kotlin.Unit
+
+TYPE com.ghostlock.plugin.ui.v2.UserArtifactExchange interface public abstract
+  METHOD public abstract boolean clearArtifactSelection(java.lang.String)
+  METHOD public abstract java.lang.Object exportArtifact(com.ghostlock.plugin.api.v2.PluginArtifactHandle,java.lang.String,kotlin.coroutines.Continuation<? super java.lang.Boolean>)
+  METHOD public abstract com.ghostlock.plugin.ui.v2.ArtifactSelectionResult restoreArtifact(com.ghostlock.plugin.ui.v2.ArtifactSelectionRequest)
+  METHOD public abstract java.lang.Object selectArtifact(com.ghostlock.plugin.ui.v2.ArtifactSelectionRequest,kotlin.coroutines.Continuation<? super com.ghostlock.plugin.ui.v2.ArtifactSelectionResult>)
+  KOTLIN_FUNCTION clearArtifactSelection(selectionSlotId:kotlin.String):kotlin.Boolean
+  KOTLIN_FUNCTION exportArtifact(artifact:com.ghostlock.plugin.api.v2.PluginArtifactHandle,suggestedFileName:kotlin.String):kotlin.Boolean suspend
+  KOTLIN_FUNCTION restoreArtifact(request:com.ghostlock.plugin.ui.v2.ArtifactSelectionRequest):com.ghostlock.plugin.ui.v2.ArtifactSelectionResult
+  KOTLIN_FUNCTION selectArtifact(request:com.ghostlock.plugin.ui.v2.ArtifactSelectionRequest):com.ghostlock.plugin.ui.v2.ArtifactSelectionResult suspend
+
+TYPE com.ghostlock.plugin.ui.v2.VersionedUiValue class public final
+  FIELD public static final int $stable=8
+  CTOR public VersionedUiValue(long,com.ghostlock.plugin.api.v2.PluginValue)
+  METHOD public final long component1()
+  METHOD public final com.ghostlock.plugin.api.v2.PluginValue component2()
+  METHOD public final com.ghostlock.plugin.ui.v2.VersionedUiValue copy(long,com.ghostlock.plugin.api.v2.PluginValue)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final com.ghostlock.plugin.api.v2.PluginValue getValue()
+  METHOD public final long getVersion()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR version:kotlin.Long,value:com.ghostlock.plugin.api.v2.PluginValue
+  KOTLIN_PROPERTY value:com.ghostlock.plugin.api.v2.PluginValue
+  KOTLIN_PROPERTY version:kotlin.Long
+  KOTLIN_FUNCTION component1():kotlin.Long
+  KOTLIN_FUNCTION component2():com.ghostlock.plugin.api.v2.PluginValue
+  KOTLIN_FUNCTION copy(version:kotlin.Long,value:com.ghostlock.plugin.api.v2.PluginValue):com.ghostlock.plugin.ui.v2.VersionedUiValue
+  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
+  KOTLIN_FUNCTION hashCode():kotlin.Int
+  KOTLIN_FUNCTION toString():kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.WebUiPlatformHost interface public abstract
+  METHOD public abstract com.ghostlock.plugin.ui.v2.WebUiSession createSession(com.ghostlock.plugin.api.v2.VerifiedWebBundleRef,com.ghostlock.plugin.ui.v2.CustomRuntimeGateway)
+  KOTLIN_FUNCTION createSession(bundle:com.ghostlock.plugin.api.v2.VerifiedWebBundleRef,gateway:com.ghostlock.plugin.ui.v2.CustomRuntimeGateway):com.ghostlock.plugin.ui.v2.WebUiSession
+
+TYPE com.ghostlock.plugin.ui.v2.WebUiResponse class public final
+  FIELD public static final int $stable=8
+  CTOR public WebUiResponse(long,com.ghostlock.plugin.api.v2.CapabilityCompletion,com.ghostlock.plugin.api.v2.PluginValue,java.lang.String)
+  METHOD public final long component1()
+  METHOD public final com.ghostlock.plugin.api.v2.CapabilityCompletion component2()
+  METHOD public final com.ghostlock.plugin.api.v2.PluginValue component3()
+  METHOD public final java.lang.String component4()
+  METHOD public final com.ghostlock.plugin.ui.v2.WebUiResponse copy(long,com.ghostlock.plugin.api.v2.CapabilityCompletion,com.ghostlock.plugin.api.v2.PluginValue,java.lang.String)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final com.ghostlock.plugin.api.v2.CapabilityCompletion getCompletion()
+  METHOD public final com.ghostlock.plugin.api.v2.PluginValue getPayload()
+  METHOD public final java.lang.String getReasonCode()
+  METHOD public final long getRequestId()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR requestId:kotlin.Long,completion:com.ghostlock.plugin.api.v2.CapabilityCompletion,payload:com.ghostlock.plugin.api.v2.PluginValue,reasonCode:kotlin.String
+  KOTLIN_PROPERTY completion:com.ghostlock.plugin.api.v2.CapabilityCompletion
+  KOTLIN_PROPERTY payload:com.ghostlock.plugin.api.v2.PluginValue
+  KOTLIN_PROPERTY reasonCode:kotlin.String
+  KOTLIN_PROPERTY requestId:kotlin.Long
+  KOTLIN_FUNCTION component1():kotlin.Long
+  KOTLIN_FUNCTION component2():com.ghostlock.plugin.api.v2.CapabilityCompletion
+  KOTLIN_FUNCTION component3():com.ghostlock.plugin.api.v2.PluginValue
+  KOTLIN_FUNCTION component4():kotlin.String
+  KOTLIN_FUNCTION copy(requestId:kotlin.Long,completion:com.ghostlock.plugin.api.v2.CapabilityCompletion,payload:com.ghostlock.plugin.api.v2.PluginValue,reasonCode:kotlin.String):com.ghostlock.plugin.ui.v2.WebUiResponse
+  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
+  KOTLIN_FUNCTION hashCode():kotlin.Int
+  KOTLIN_FUNCTION toString():kotlin.String
+
+TYPE com.ghostlock.plugin.ui.v2.WebUiSession interface public abstract
+  METHOD public abstract void Content(androidx.compose.runtime.Composer,int)
+  METHOD public abstract void close()
+  KOTLIN_FUNCTION Content():kotlin.Unit
+  KOTLIN_FUNCTION close():kotlin.Unit

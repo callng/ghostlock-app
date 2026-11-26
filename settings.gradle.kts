@@ -33,4 +33,5 @@ rootProject.name = "GhostLock"
 include(":app")
 include(":plugin:api")
 include(":plugin:core")
+include(":plugin:ui-api")
 include(":plugin:packages:diagnose")
