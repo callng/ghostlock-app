@@ -1,0 +1,901 @@
+# GhostLock plugin API v2 public ABI
+
+TYPE com.ghostlock.plugin.api.v2.BackendEntryPoint interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.BackendRun createRun(com.ghostlock.plugin.api.v2.BackendRunContext) throws com.ghostlock.plugin.api.v2.PluginException
+
+TYPE com.ghostlock.plugin.api.v2.BackendRun interface public abstract
+  IMPLEMENTS java.lang.AutoCloseable
+  METHOD public abstract void close() throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract com.ghostlock.plugin.api.v2.BackendRunReport execute() throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract void requestStop()
+
+TYPE com.ghostlock.plugin.api.v2.BackendRunContext interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginCancellation cancellation()
+  METHOD public abstract com.ghostlock.plugin.api.v2.DependencyView dependencies()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginDocumentHandle executionConfiguration()
+  METHOD public abstract com.ghostlock.plugin.api.v2.HostOperations hostOperations()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginRunIdentity identity()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginLogSink logs()
+  METHOD public abstract com.ghostlock.plugin.api.v2.ProviderBindingView providers()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginValueBudget valueBudget()
+
+TYPE com.ghostlock.plugin.api.v2.BackendRunReport record public final
+  RECORD_COMPONENTS com.ghostlock.plugin.api.v2.DomainCompletion completion,com.ghostlock.plugin.api.v2.ExternalEffectState effect,java.util.List<com.ghostlock.plugin.api.v2.PluginStageFact> stages,com.ghostlock.plugin.api.v2.PublishedOutputSet outputs
+  CTOR public BackendRunReport(com.ghostlock.plugin.api.v2.DomainCompletion,com.ghostlock.plugin.api.v2.ExternalEffectState,java.util.List<com.ghostlock.plugin.api.v2.PluginStageFact>,com.ghostlock.plugin.api.v2.PublishedOutputSet)
+  METHOD public com.ghostlock.plugin.api.v2.DomainCompletion completion()
+  METHOD public com.ghostlock.plugin.api.v2.ExternalEffectState effect()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public com.ghostlock.plugin.api.v2.PublishedOutputSet outputs()
+  METHOD public java.util.List<com.ghostlock.plugin.api.v2.PluginStageFact> stages()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.ByteOrder enum public final
+  ENUM_CONSTANTS LITTLE_ENDIAN,BIG_ENDIAN
+  FIELD public static final com.ghostlock.plugin.api.v2.ByteOrder BIG_ENDIAN
+  FIELD public static final com.ghostlock.plugin.api.v2.ByteOrder LITTLE_ENDIAN
+  METHOD public static com.ghostlock.plugin.api.v2.ByteOrder valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.ByteOrder[] values()
+
+TYPE com.ghostlock.plugin.api.v2.CapabilityCompletion enum public final
+  ENUM_CONSTANTS COMPLETED,REFUSED,FAILED,CANCELLED,UNKNOWN
+  FIELD public static final com.ghostlock.plugin.api.v2.CapabilityCompletion CANCELLED
+  FIELD public static final com.ghostlock.plugin.api.v2.CapabilityCompletion COMPLETED
+  FIELD public static final com.ghostlock.plugin.api.v2.CapabilityCompletion FAILED
+  FIELD public static final com.ghostlock.plugin.api.v2.CapabilityCompletion REFUSED
+  FIELD public static final com.ghostlock.plugin.api.v2.CapabilityCompletion UNKNOWN
+  METHOD public static com.ghostlock.plugin.api.v2.CapabilityCompletion valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.CapabilityCompletion[] values()
+
+TYPE com.ghostlock.plugin.api.v2.CapabilityDirectory interface public abstract
+  METHOD public abstract java.util.List<com.ghostlock.plugin.api.v2.PluginCapabilityDescriptor> list()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginCapabilityHandle open(com.ghostlock.plugin.api.v2.ExactExportRef) throws com.ghostlock.plugin.api.v2.PluginException
+
+TYPE com.ghostlock.plugin.api.v2.CapabilityEntryPoint interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.CapabilitySession open(com.ghostlock.plugin.api.v2.CapabilityOpenContext) throws com.ghostlock.plugin.api.v2.PluginException
+
+TYPE com.ghostlock.plugin.api.v2.CapabilityOpenContext interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginCancellation cancellation()
+  METHOD public abstract com.ghostlock.plugin.api.v2.DependencyView dependencies()
+  METHOD public abstract com.ghostlock.plugin.api.v2.ExactExportRef export()
+  METHOD public abstract com.ghostlock.plugin.api.v2.HostOperations hostOperations()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginSessionIdentity identity()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginLogSink logs()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginValueBudget valueBudget()
+
+TYPE com.ghostlock.plugin.api.v2.CapabilityOperationDescriptor record public final
+  RECORD_COMPONENTS java.lang.String operationId,java.lang.String requestSchemaId,java.lang.String responseSchemaId
+  CTOR public CapabilityOperationDescriptor(java.lang.String,java.lang.String,java.lang.String)
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public java.lang.String operationId()
+  METHOD public java.lang.String requestSchemaId()
+  METHOD public java.lang.String responseSchemaId()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.CapabilityResult record public final
+  RECORD_COMPONENTS com.ghostlock.plugin.api.v2.CapabilityCompletion completion,com.ghostlock.plugin.api.v2.PluginValue value,java.lang.String stableReasonCode,java.util.Optional<com.ghostlock.plugin.api.v2.PluginMessageRef> message
+  CTOR public CapabilityResult(com.ghostlock.plugin.api.v2.CapabilityCompletion,com.ghostlock.plugin.api.v2.PluginValue,java.lang.String,java.util.Optional<com.ghostlock.plugin.api.v2.PluginMessageRef>)
+  METHOD public com.ghostlock.plugin.api.v2.CapabilityCompletion completion()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public java.util.Optional<com.ghostlock.plugin.api.v2.PluginMessageRef> message()
+  METHOD public java.lang.String stableReasonCode()
+  METHOD public final java.lang.String toString()
+  METHOD public com.ghostlock.plugin.api.v2.PluginValue value()
+
+TYPE com.ghostlock.plugin.api.v2.CapabilitySession interface public abstract
+  IMPLEMENTS java.lang.AutoCloseable
+  METHOD public abstract void close() throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginCapabilityDescriptor descriptor()
+  METHOD public abstract com.ghostlock.plugin.api.v2.CapabilityResult invoke(java.lang.String,com.ghostlock.plugin.api.v2.PluginValue) throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract void requestStop()
+
+TYPE com.ghostlock.plugin.api.v2.CapabilityVisibility enum public final
+  ENUM_CONSTANTS DEPENDENCY,CUSTOM_CALLABLE
+  FIELD public static final com.ghostlock.plugin.api.v2.CapabilityVisibility CUSTOM_CALLABLE
+  FIELD public static final com.ghostlock.plugin.api.v2.CapabilityVisibility DEPENDENCY
+  METHOD public static com.ghostlock.plugin.api.v2.CapabilityVisibility valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.CapabilityVisibility[] values()
+
+TYPE com.ghostlock.plugin.api.v2.ContractVersion record public final
+  RECORD_COMPONENTS int major,int minor
+  CTOR public ContractVersion(int,int)
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public int major()
+  METHOD public int minor()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.ContractVersionRange record public final
+  RECORD_COMPONENTS int major,int minMinor,int maxMinor
+  CTOR public ContractVersionRange(int,int,int)
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public int major()
+  METHOD public int maxMinor()
+  METHOD public int minMinor()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.CustomChannelRef record public final
+  RECORD_COMPONENTS java.util.UUID channelId,com.ghostlock.plugin.api.v2.PluginSessionIdentity uiSession,com.ghostlock.plugin.api.v2.PluginSessionIdentity runtimeExecution,long catalogGeneration
+  CTOR public CustomChannelRef(java.util.UUID,com.ghostlock.plugin.api.v2.PluginSessionIdentity,com.ghostlock.plugin.api.v2.PluginSessionIdentity,long)
+  METHOD public long catalogGeneration()
+  METHOD public java.util.UUID channelId()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public com.ghostlock.plugin.api.v2.PluginSessionIdentity runtimeExecution()
+  METHOD public final java.lang.String toString()
+  METHOD public com.ghostlock.plugin.api.v2.PluginSessionIdentity uiSession()
+
+TYPE com.ghostlock.plugin.api.v2.CustomExecution interface public abstract
+  IMPLEMENTS java.lang.AutoCloseable
+  METHOD public abstract void close() throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract com.ghostlock.plugin.api.v2.CustomExecutionReport execute(com.ghostlock.plugin.api.v2.ScriptArtifact) throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract void requestStop()
+
+TYPE com.ghostlock.plugin.api.v2.CustomExecutionContext interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginCancellation cancellation()
+  METHOD public abstract com.ghostlock.plugin.api.v2.CapabilityDirectory capabilities()
+  METHOD public abstract com.ghostlock.plugin.api.v2.HostOperations hostOperations()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginSessionIdentity identity()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginLogSink logs()
+  METHOD public abstract com.ghostlock.plugin.api.v2.CustomRuntimeInbox messages()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginValueBudget valueBudget()
+
+TYPE com.ghostlock.plugin.api.v2.CustomExecutionReport record public final
+  RECORD_COMPONENTS com.ghostlock.plugin.api.v2.DomainCompletion completion,com.ghostlock.plugin.api.v2.ExternalEffectState effect,com.ghostlock.plugin.api.v2.PluginValue result,java.util.List<com.ghostlock.plugin.api.v2.PluginStageFact> stages
+  CTOR public CustomExecutionReport(com.ghostlock.plugin.api.v2.DomainCompletion,com.ghostlock.plugin.api.v2.ExternalEffectState,com.ghostlock.plugin.api.v2.PluginValue,java.util.List<com.ghostlock.plugin.api.v2.PluginStageFact>)
+  METHOD public com.ghostlock.plugin.api.v2.DomainCompletion completion()
+  METHOD public com.ghostlock.plugin.api.v2.ExternalEffectState effect()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public com.ghostlock.plugin.api.v2.PluginValue result()
+  METHOD public java.util.List<com.ghostlock.plugin.api.v2.PluginStageFact> stages()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.CustomExecutorEntryPoint interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.CustomExecution createExecution(com.ghostlock.plugin.api.v2.CustomExecutionContext) throws com.ghostlock.plugin.api.v2.PluginException
+
+TYPE com.ghostlock.plugin.api.v2.CustomRuntimeInbox interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.CustomChannelRef channel()
+  METHOD public abstract com.ghostlock.plugin.api.v2.CustomRuntimeMessage receive() throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract void respond(com.ghostlock.plugin.api.v2.CustomRuntimeResponse) throws com.ghostlock.plugin.api.v2.PluginException
+
+TYPE com.ghostlock.plugin.api.v2.CustomRuntimeMessage record public final
+  RECORD_COMPONENTS long requestId,java.lang.String methodId,com.ghostlock.plugin.api.v2.PluginValue payload
+  CTOR public CustomRuntimeMessage(long,java.lang.String,com.ghostlock.plugin.api.v2.PluginValue)
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public java.lang.String methodId()
+  METHOD public com.ghostlock.plugin.api.v2.PluginValue payload()
+  METHOD public long requestId()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.CustomRuntimeResponse record public final
+  RECORD_COMPONENTS long requestId,com.ghostlock.plugin.api.v2.CapabilityCompletion completion,com.ghostlock.plugin.api.v2.PluginValue payload,java.lang.String reasonCode
+  CTOR public CustomRuntimeResponse(long,com.ghostlock.plugin.api.v2.CapabilityCompletion,com.ghostlock.plugin.api.v2.PluginValue,java.lang.String)
+  METHOD public com.ghostlock.plugin.api.v2.CapabilityCompletion completion()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public com.ghostlock.plugin.api.v2.PluginValue payload()
+  METHOD public java.lang.String reasonCode()
+  METHOD public long requestId()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.DeclaredArtifactInput record public final
+  IMPLEMENTS com.ghostlock.plugin.api.v2.DeclaredInputRef
+  RECORD_COMPONENTS java.lang.String inputId,java.lang.String artifactKind,com.ghostlock.plugin.api.v2.TargetVariant target
+  CTOR public DeclaredArtifactInput(java.lang.String,java.lang.String,com.ghostlock.plugin.api.v2.TargetVariant)
+  METHOD public java.lang.String artifactKind()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public java.lang.String inputId()
+  METHOD public com.ghostlock.plugin.api.v2.OutputKind kind()
+  METHOD public com.ghostlock.plugin.api.v2.TargetVariant target()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.DeclaredArtifactOutput record public final
+  IMPLEMENTS com.ghostlock.plugin.api.v2.DeclaredOutputRef
+  RECORD_COMPONENTS java.lang.String outputId,java.lang.String artifactKind,com.ghostlock.plugin.api.v2.TargetVariant target
+  CTOR public DeclaredArtifactOutput(java.lang.String,java.lang.String,com.ghostlock.plugin.api.v2.TargetVariant)
+  METHOD public java.lang.String artifactKind()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public com.ghostlock.plugin.api.v2.OutputKind kind()
+  METHOD public java.lang.String outputId()
+  METHOD public com.ghostlock.plugin.api.v2.TargetVariant target()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.DeclaredDocumentInput record public final
+  IMPLEMENTS com.ghostlock.plugin.api.v2.DeclaredInputRef
+  RECORD_COMPONENTS java.lang.String inputId,java.lang.String schemaId,com.ghostlock.plugin.api.v2.ContractVersion schemaVersion
+  CTOR public DeclaredDocumentInput(java.lang.String,java.lang.String,com.ghostlock.plugin.api.v2.ContractVersion)
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public java.lang.String inputId()
+  METHOD public com.ghostlock.plugin.api.v2.OutputKind kind()
+  METHOD public java.lang.String schemaId()
+  METHOD public com.ghostlock.plugin.api.v2.ContractVersion schemaVersion()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.DeclaredDocumentOutput record public final
+  IMPLEMENTS com.ghostlock.plugin.api.v2.DeclaredOutputRef
+  RECORD_COMPONENTS java.lang.String outputId,java.lang.String schemaId,com.ghostlock.plugin.api.v2.ContractVersion schemaVersion
+  CTOR public DeclaredDocumentOutput(java.lang.String,java.lang.String,com.ghostlock.plugin.api.v2.ContractVersion)
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public com.ghostlock.plugin.api.v2.OutputKind kind()
+  METHOD public java.lang.String outputId()
+  METHOD public java.lang.String schemaId()
+  METHOD public com.ghostlock.plugin.api.v2.ContractVersion schemaVersion()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.DeclaredInputRef interface public abstract
+  PERMITS com.ghostlock.plugin.api.v2.DeclaredArtifactInput,com.ghostlock.plugin.api.v2.DeclaredDocumentInput
+  METHOD public abstract java.lang.String inputId()
+  METHOD public abstract com.ghostlock.plugin.api.v2.OutputKind kind()
+
+TYPE com.ghostlock.plugin.api.v2.DeclaredOutputRef interface public abstract
+  PERMITS com.ghostlock.plugin.api.v2.DeclaredArtifactOutput,com.ghostlock.plugin.api.v2.DeclaredDocumentOutput
+  METHOD public abstract com.ghostlock.plugin.api.v2.OutputKind kind()
+  METHOD public abstract java.lang.String outputId()
+
+TYPE com.ghostlock.plugin.api.v2.DependencyView interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginCapabilityHandle openCapability(java.lang.String) throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract com.ghostlock.plugin.api.v2.PublishedOutputSet openStatic(java.lang.String) throws com.ghostlock.plugin.api.v2.PluginException
+
+TYPE com.ghostlock.plugin.api.v2.DomainCompletion enum public final
+  ENUM_CONSTANTS COMPLETED,REFUSED,FAILED,CANCELLED,UNKNOWN
+  FIELD public static final com.ghostlock.plugin.api.v2.DomainCompletion CANCELLED
+  FIELD public static final com.ghostlock.plugin.api.v2.DomainCompletion COMPLETED
+  FIELD public static final com.ghostlock.plugin.api.v2.DomainCompletion FAILED
+  FIELD public static final com.ghostlock.plugin.api.v2.DomainCompletion REFUSED
+  FIELD public static final com.ghostlock.plugin.api.v2.DomainCompletion UNKNOWN
+  METHOD public static com.ghostlock.plugin.api.v2.DomainCompletion valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.DomainCompletion[] values()
+
+TYPE com.ghostlock.plugin.api.v2.EffectCertainty enum public final
+  ENUM_CONSTANTS NONE,APPLIED,UNKNOWN
+  FIELD public static final com.ghostlock.plugin.api.v2.EffectCertainty APPLIED
+  FIELD public static final com.ghostlock.plugin.api.v2.EffectCertainty NONE
+  FIELD public static final com.ghostlock.plugin.api.v2.EffectCertainty UNKNOWN
+  METHOD public static com.ghostlock.plugin.api.v2.EffectCertainty valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.EffectCertainty[] values()
+
+TYPE com.ghostlock.plugin.api.v2.ExactComponentRef record public final
+  RECORD_COMPONENTS com.ghostlock.plugin.api.v2.ExactPackageRef exactPackage,java.lang.String componentId,com.ghostlock.plugin.api.v2.PluginComponentKind kind
+  CTOR public ExactComponentRef(com.ghostlock.plugin.api.v2.ExactPackageRef,java.lang.String,com.ghostlock.plugin.api.v2.PluginComponentKind)
+  METHOD public java.lang.String componentId()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public com.ghostlock.plugin.api.v2.ExactPackageRef exactPackage()
+  METHOD public final int hashCode()
+  METHOD public com.ghostlock.plugin.api.v2.PluginComponentKind kind()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.ExactExportRef record public final
+  RECORD_COMPONENTS com.ghostlock.plugin.api.v2.ExactComponentRef component,java.lang.String exportId,java.lang.String contractId,com.ghostlock.plugin.api.v2.ContractVersion contractVersion
+  CTOR public ExactExportRef(com.ghostlock.plugin.api.v2.ExactComponentRef,java.lang.String,java.lang.String,com.ghostlock.plugin.api.v2.ContractVersion)
+  METHOD public com.ghostlock.plugin.api.v2.ExactComponentRef component()
+  METHOD public java.lang.String contractId()
+  METHOD public com.ghostlock.plugin.api.v2.ContractVersion contractVersion()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public java.lang.String exportId()
+  METHOD public final int hashCode()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.ExactPackageRef record public final
+  RECORD_COMPONENTS com.ghostlock.plugin.api.v2.PackageReleaseRef release,com.ghostlock.plugin.api.v2.TargetVariant target,com.ghostlock.plugin.api.v2.Sha256 semanticContentRoot
+  CTOR public ExactPackageRef(com.ghostlock.plugin.api.v2.PackageReleaseRef,com.ghostlock.plugin.api.v2.TargetVariant,com.ghostlock.plugin.api.v2.Sha256)
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public com.ghostlock.plugin.api.v2.PackageReleaseRef release()
+  METHOD public com.ghostlock.plugin.api.v2.Sha256 semanticContentRoot()
+  METHOD public com.ghostlock.plugin.api.v2.TargetVariant target()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.ExactProviderBinding record public final
+  RECORD_COMPONENTS com.ghostlock.plugin.api.v2.ExactComponentRef provider,com.ghostlock.plugin.api.v2.StableComponentRef parent,java.lang.String slotId,java.lang.String contractId,com.ghostlock.plugin.api.v2.ContractVersion contractVersion,long catalogGeneration,long providerRevision,com.ghostlock.plugin.api.v2.PublishedOutputSet physicalOutputs
+  CTOR public ExactProviderBinding(com.ghostlock.plugin.api.v2.ExactComponentRef,com.ghostlock.plugin.api.v2.StableComponentRef,java.lang.String,java.lang.String,com.ghostlock.plugin.api.v2.ContractVersion,long,long,com.ghostlock.plugin.api.v2.PublishedOutputSet)
+  METHOD public long catalogGeneration()
+  METHOD public java.lang.String contractId()
+  METHOD public com.ghostlock.plugin.api.v2.ContractVersion contractVersion()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public com.ghostlock.plugin.api.v2.StableComponentRef parent()
+  METHOD public com.ghostlock.plugin.api.v2.PublishedOutputSet physicalOutputs()
+  METHOD public com.ghostlock.plugin.api.v2.ExactComponentRef provider()
+  METHOD public long providerRevision()
+  METHOD public java.lang.String slotId()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.ExitFact record public final
+  RECORD_COMPONENTS com.ghostlock.plugin.api.v2.ExitFactKind kind,long value
+  CTOR public ExitFact(com.ghostlock.plugin.api.v2.ExitFactKind,long)
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public com.ghostlock.plugin.api.v2.ExitFactKind kind()
+  METHOD public final java.lang.String toString()
+  METHOD public long value()
+
+TYPE com.ghostlock.plugin.api.v2.ExitFactKind enum public final
+  ENUM_CONSTANTS PROCESS_EXIT,SIGNAL,NATIVE_STATUS,ERRNO
+  FIELD public static final com.ghostlock.plugin.api.v2.ExitFactKind ERRNO
+  FIELD public static final com.ghostlock.plugin.api.v2.ExitFactKind NATIVE_STATUS
+  FIELD public static final com.ghostlock.plugin.api.v2.ExitFactKind PROCESS_EXIT
+  FIELD public static final com.ghostlock.plugin.api.v2.ExitFactKind SIGNAL
+  METHOD public static com.ghostlock.plugin.api.v2.ExitFactKind valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.ExitFactKind[] values()
+
+TYPE com.ghostlock.plugin.api.v2.ExternalEffectState enum public final
+  ENUM_CONSTANTS NONE,APPLIED,CLEANED,HELD,UNKNOWN
+  FIELD public static final com.ghostlock.plugin.api.v2.ExternalEffectState APPLIED
+  FIELD public static final com.ghostlock.plugin.api.v2.ExternalEffectState CLEANED
+  FIELD public static final com.ghostlock.plugin.api.v2.ExternalEffectState HELD
+  FIELD public static final com.ghostlock.plugin.api.v2.ExternalEffectState NONE
+  FIELD public static final com.ghostlock.plugin.api.v2.ExternalEffectState UNKNOWN
+  METHOD public static com.ghostlock.plugin.api.v2.ExternalEffectState valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.ExternalEffectState[] values()
+
+TYPE com.ghostlock.plugin.api.v2.HostOperationDescriptor record public final
+  RECORD_COMPONENTS java.lang.String declaredSlotId,java.lang.String contractId,com.ghostlock.plugin.api.v2.ContractVersion contractVersion,java.util.List<com.ghostlock.plugin.api.v2.CapabilityOperationDescriptor> operations
+  CTOR public HostOperationDescriptor(java.lang.String,java.lang.String,com.ghostlock.plugin.api.v2.ContractVersion,java.util.List<com.ghostlock.plugin.api.v2.CapabilityOperationDescriptor>)
+  METHOD public java.lang.String contractId()
+  METHOD public com.ghostlock.plugin.api.v2.ContractVersion contractVersion()
+  METHOD public java.lang.String declaredSlotId()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public java.util.List<com.ghostlock.plugin.api.v2.CapabilityOperationDescriptor> operations()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.HostOperationHandle interface public abstract
+  IMPLEMENTS java.lang.AutoCloseable
+  METHOD public abstract void close() throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract com.ghostlock.plugin.api.v2.HostOperationDescriptor descriptor()
+  METHOD public abstract com.ghostlock.plugin.api.v2.HostOperationResult invoke(java.lang.String,com.ghostlock.plugin.api.v2.PluginValue) throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract void requestStop()
+
+TYPE com.ghostlock.plugin.api.v2.HostOperationResult record public final
+  RECORD_COMPONENTS com.ghostlock.plugin.api.v2.CapabilityCompletion completion,com.ghostlock.plugin.api.v2.PluginValue value,java.lang.String stableReasonCode,java.util.Optional<com.ghostlock.plugin.api.v2.PluginMessageRef> message,com.ghostlock.plugin.api.v2.ExternalEffectState effect
+  CTOR public HostOperationResult(com.ghostlock.plugin.api.v2.CapabilityCompletion,com.ghostlock.plugin.api.v2.PluginValue,java.lang.String,java.util.Optional<com.ghostlock.plugin.api.v2.PluginMessageRef>,com.ghostlock.plugin.api.v2.ExternalEffectState)
+  METHOD public com.ghostlock.plugin.api.v2.CapabilityCompletion completion()
+  METHOD public com.ghostlock.plugin.api.v2.ExternalEffectState effect()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public java.util.Optional<com.ghostlock.plugin.api.v2.PluginMessageRef> message()
+  METHOD public java.lang.String stableReasonCode()
+  METHOD public final java.lang.String toString()
+  METHOD public com.ghostlock.plugin.api.v2.PluginValue value()
+
+TYPE com.ghostlock.plugin.api.v2.HostOperations interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.HostOperationHandle open(java.lang.String) throws com.ghostlock.plugin.api.v2.PluginException
+
+TYPE com.ghostlock.plugin.api.v2.MaterializedArtifactLease interface public abstract
+  IMPLEMENTS java.lang.AutoCloseable
+  METHOD public abstract void close() throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract java.lang.String opaquePath()
+
+TYPE com.ghostlock.plugin.api.v2.OutputBatch interface public abstract
+  IMPLEMENTS java.lang.AutoCloseable
+  METHOD public abstract void abort() throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract void close() throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract com.ghostlock.plugin.api.v2.OutputWriter open(java.lang.String) throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract com.ghostlock.plugin.api.v2.PublishedOutputSet publish() throws com.ghostlock.plugin.api.v2.PluginException
+
+TYPE com.ghostlock.plugin.api.v2.OutputKind enum public final
+  ENUM_CONSTANTS DOCUMENT,ARTIFACT
+  FIELD public static final com.ghostlock.plugin.api.v2.OutputKind ARTIFACT
+  FIELD public static final com.ghostlock.plugin.api.v2.OutputKind DOCUMENT
+  METHOD public static com.ghostlock.plugin.api.v2.OutputKind valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.OutputKind[] values()
+
+TYPE com.ghostlock.plugin.api.v2.OutputWriter interface public abstract
+  IMPLEMENTS java.lang.AutoCloseable
+  METHOD public abstract void close() throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract java.io.OutputStream stream() throws com.ghostlock.plugin.api.v2.PluginException
+
+TYPE com.ghostlock.plugin.api.v2.OwnedMemoryRegion interface public abstract
+  IMPLEMENTS java.lang.AutoCloseable
+  METHOD public abstract void close() throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract com.ghostlock.plugin.api.v2.RawRegionFacts facts()
+  METHOD public abstract void free() throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract com.ghostlock.plugin.api.v2.RawTransferResult read(long,int) throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract com.ghostlock.plugin.api.v2.RawTransferResult write(long,byte[]) throws com.ghostlock.plugin.api.v2.PluginException
+
+TYPE com.ghostlock.plugin.api.v2.PackageReleaseRef record public final
+  RECORD_COMPONENTS com.ghostlock.plugin.api.v2.StablePackageRef stablePackage,long versionCode
+  CTOR public PackageReleaseRef(com.ghostlock.plugin.api.v2.StablePackageRef,long)
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public com.ghostlock.plugin.api.v2.StablePackageRef stablePackage()
+  METHOD public final java.lang.String toString()
+  METHOD public long versionCode()
+
+TYPE com.ghostlock.plugin.api.v2.PluginApi class public final
+  FIELD public static final int MAJOR=2
+  FIELD public static final int MINOR=0
+
+TYPE com.ghostlock.plugin.api.v2.PluginArchitecture enum public final
+  ENUM_CONSTANTS ARM64,ARMV7,X86,X86_64,UNIVERSAL
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginArchitecture ARM64
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginArchitecture ARMV7
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginArchitecture UNIVERSAL
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginArchitecture X86
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginArchitecture X86_64
+  METHOD public static com.ghostlock.plugin.api.v2.PluginArchitecture valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.PluginArchitecture[] values()
+
+TYPE com.ghostlock.plugin.api.v2.PluginArtifactDescriptor record public final
+  RECORD_COMPONENTS java.lang.String kindId,com.ghostlock.plugin.api.v2.TargetVariant target,java.lang.String objectId,com.ghostlock.plugin.api.v2.Sha256 contentSha256,com.ghostlock.plugin.api.v2.PluginProvenance provenance
+  CTOR public PluginArtifactDescriptor(java.lang.String,com.ghostlock.plugin.api.v2.TargetVariant,java.lang.String,com.ghostlock.plugin.api.v2.Sha256,com.ghostlock.plugin.api.v2.PluginProvenance)
+  METHOD public com.ghostlock.plugin.api.v2.Sha256 contentSha256()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public java.lang.String kindId()
+  METHOD public java.lang.String objectId()
+  METHOD public com.ghostlock.plugin.api.v2.PluginProvenance provenance()
+  METHOD public com.ghostlock.plugin.api.v2.TargetVariant target()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.PluginArtifactHandle interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginArtifactDescriptor descriptor()
+  METHOD public abstract com.ghostlock.plugin.api.v2.MaterializedArtifactLease materializeReadOnly() throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract java.io.InputStream openStream() throws com.ghostlock.plugin.api.v2.PluginException
+
+TYPE com.ghostlock.plugin.api.v2.PluginCancellation interface public abstract
+  METHOD public abstract boolean isCancellationRequested()
+
+TYPE com.ghostlock.plugin.api.v2.PluginCapabilityDescriptor record public final
+  RECORD_COMPONENTS com.ghostlock.plugin.api.v2.ExactExportRef export,java.util.Set<com.ghostlock.plugin.api.v2.CapabilityVisibility> visibility,java.util.List<com.ghostlock.plugin.api.v2.CapabilityOperationDescriptor> operations
+  CTOR public PluginCapabilityDescriptor(com.ghostlock.plugin.api.v2.ExactExportRef,java.util.Set<com.ghostlock.plugin.api.v2.CapabilityVisibility>,java.util.List<com.ghostlock.plugin.api.v2.CapabilityOperationDescriptor>)
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public com.ghostlock.plugin.api.v2.ExactExportRef export()
+  METHOD public final int hashCode()
+  METHOD public java.util.List<com.ghostlock.plugin.api.v2.CapabilityOperationDescriptor> operations()
+  METHOD public final java.lang.String toString()
+  METHOD public java.util.Set<com.ghostlock.plugin.api.v2.CapabilityVisibility> visibility()
+
+TYPE com.ghostlock.plugin.api.v2.PluginCapabilityHandle interface public abstract
+  IMPLEMENTS java.lang.AutoCloseable
+  METHOD public abstract void close() throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginCapabilityDescriptor descriptor()
+  METHOD public abstract com.ghostlock.plugin.api.v2.CapabilityResult invoke(java.lang.String,com.ghostlock.plugin.api.v2.PluginValue) throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract void requestStop()
+
+TYPE com.ghostlock.plugin.api.v2.PluginComponentKind enum public final
+  ENUM_CONSTANTS BACKEND,BACKEND_PROVIDER,TOOL,CUSTOM_EXECUTOR
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginComponentKind BACKEND
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginComponentKind BACKEND_PROVIDER
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginComponentKind CUSTOM_EXECUTOR
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginComponentKind TOOL
+  METHOD public static com.ghostlock.plugin.api.v2.PluginComponentKind valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.PluginComponentKind[] values()
+
+TYPE com.ghostlock.plugin.api.v2.PluginDocumentDescriptor record public final
+  RECORD_COMPONENTS java.lang.String schemaId,com.ghostlock.plugin.api.v2.ContractVersion schemaVersion,java.lang.String objectId,com.ghostlock.plugin.api.v2.Sha256 contentSha256,com.ghostlock.plugin.api.v2.PluginProvenance provenance
+  CTOR public PluginDocumentDescriptor(java.lang.String,com.ghostlock.plugin.api.v2.ContractVersion,java.lang.String,com.ghostlock.plugin.api.v2.Sha256,com.ghostlock.plugin.api.v2.PluginProvenance)
+  METHOD public com.ghostlock.plugin.api.v2.Sha256 contentSha256()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public java.lang.String objectId()
+  METHOD public com.ghostlock.plugin.api.v2.PluginProvenance provenance()
+  METHOD public java.lang.String schemaId()
+  METHOD public com.ghostlock.plugin.api.v2.ContractVersion schemaVersion()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.PluginDocumentHandle interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginDocumentDescriptor descriptor()
+  METHOD public abstract java.io.InputStream openStream() throws com.ghostlock.plugin.api.v2.PluginException
+
+TYPE com.ghostlock.plugin.api.v2.PluginException class public final
+  EXTENDS java.lang.Exception
+  CTOR public PluginException(com.ghostlock.plugin.api.v2.PluginFailureCode,java.lang.String)
+  METHOD public com.ghostlock.plugin.api.v2.PluginFailureCode code()
+  METHOD public java.lang.String technicalDetail()
+
+TYPE com.ghostlock.plugin.api.v2.PluginFailureCode enum public final
+  ENUM_CONSTANTS INVALID_INPUT,NOT_READY,NOT_AUTHORIZED,UNSUPPORTED_API,UNSUPPORTED_TARGET,NOT_FOUND,AMBIGUOUS_BINDING,VERSION_CONFLICT,DEPENDENCY_CYCLE,STALE_REVISION,IDENTITY_MISMATCH,RESOURCE_EXHAUSTED,IO_FAILURE,CANCELLED,TIMED_OUT,OPERATION_REFUSED,UNKNOWN_EFFECT,CONTRACT_FAILURE,CLEANUP_FAILURE
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailureCode AMBIGUOUS_BINDING
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailureCode CANCELLED
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailureCode CLEANUP_FAILURE
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailureCode CONTRACT_FAILURE
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailureCode DEPENDENCY_CYCLE
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailureCode IDENTITY_MISMATCH
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailureCode INVALID_INPUT
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailureCode IO_FAILURE
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailureCode NOT_AUTHORIZED
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailureCode NOT_FOUND
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailureCode NOT_READY
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailureCode OPERATION_REFUSED
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailureCode RESOURCE_EXHAUSTED
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailureCode STALE_REVISION
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailureCode TIMED_OUT
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailureCode UNKNOWN_EFFECT
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailureCode UNSUPPORTED_API
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailureCode UNSUPPORTED_TARGET
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailureCode VERSION_CONFLICT
+  METHOD public static com.ghostlock.plugin.api.v2.PluginFailureCode valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.PluginFailureCode[] values()
+
+TYPE com.ghostlock.plugin.api.v2.PluginJobIdentity record public final
+  RECORD_COMPONENTS java.util.UUID instanceId,com.ghostlock.plugin.api.v2.ExactComponentRef component,java.lang.String jobId,long catalogGeneration
+  CTOR public PluginJobIdentity(java.util.UUID,com.ghostlock.plugin.api.v2.ExactComponentRef,java.lang.String,long)
+  METHOD public long catalogGeneration()
+  METHOD public com.ghostlock.plugin.api.v2.ExactComponentRef component()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public java.util.UUID instanceId()
+  METHOD public java.lang.String jobId()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.PluginLogEvent record public final
+  RECORD_COMPONENTS com.ghostlock.plugin.api.v2.PluginLogLevel level,com.ghostlock.plugin.api.v2.PluginLogOrigin origin,java.lang.String stableCode,java.lang.String technicalDetail
+  CTOR public PluginLogEvent(com.ghostlock.plugin.api.v2.PluginLogLevel,com.ghostlock.plugin.api.v2.PluginLogOrigin,java.lang.String,java.lang.String)
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public com.ghostlock.plugin.api.v2.PluginLogLevel level()
+  METHOD public com.ghostlock.plugin.api.v2.PluginLogOrigin origin()
+  METHOD public java.lang.String stableCode()
+  METHOD public java.lang.String technicalDetail()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.PluginLogLevel enum public final
+  ENUM_CONSTANTS DEBUG,INFO,WARN,ERROR
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginLogLevel DEBUG
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginLogLevel ERROR
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginLogLevel INFO
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginLogLevel WARN
+  METHOD public static com.ghostlock.plugin.api.v2.PluginLogLevel valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.PluginLogLevel[] values()
+
+TYPE com.ghostlock.plugin.api.v2.PluginLogOrigin enum public final
+  ENUM_CONSTANTS PLUGIN,NATIVE,SCRIPT,HOST_OPERATION
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginLogOrigin HOST_OPERATION
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginLogOrigin NATIVE
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginLogOrigin PLUGIN
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginLogOrigin SCRIPT
+  METHOD public static com.ghostlock.plugin.api.v2.PluginLogOrigin valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.PluginLogOrigin[] values()
+
+TYPE com.ghostlock.plugin.api.v2.PluginLogSink interface public abstract
+  METHOD public abstract void emit(com.ghostlock.plugin.api.v2.PluginLogEvent)
+
+TYPE com.ghostlock.plugin.api.v2.PluginMessageRef record public final
+  RECORD_COMPONENTS java.lang.String namespace,java.lang.String key,java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginValue> arguments
+  CTOR public PluginMessageRef(java.lang.String,java.lang.String,java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginValue>)
+  METHOD public java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginValue> arguments()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public java.lang.String key()
+  METHOD public java.lang.String namespace()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.PluginOutputIOException class public final
+  EXTENDS java.io.IOException
+  CTOR public PluginOutputIOException(java.lang.String,java.lang.Throwable)
+  METHOD public com.ghostlock.plugin.api.v2.PluginFailureCode code()
+
+TYPE com.ghostlock.plugin.api.v2.PluginPlatform enum public final
+  ENUM_CONSTANTS ANDROID,DESKTOP_LINUX,DESKTOP_MACOS,DESKTOP_WINDOWS,UNIVERSAL
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginPlatform ANDROID
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginPlatform DESKTOP_LINUX
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginPlatform DESKTOP_MACOS
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginPlatform DESKTOP_WINDOWS
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginPlatform UNIVERSAL
+  METHOD public static com.ghostlock.plugin.api.v2.PluginPlatform valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.PluginPlatform[] values()
+
+TYPE com.ghostlock.plugin.api.v2.PluginProvenance record public final
+  RECORD_COMPONENTS com.ghostlock.plugin.api.v2.ProvenanceKind kind,com.ghostlock.plugin.api.v2.ExactPackageRef producer,java.util.Optional<java.lang.String> sourceLabel
+  CTOR public PluginProvenance(com.ghostlock.plugin.api.v2.ProvenanceKind,com.ghostlock.plugin.api.v2.ExactPackageRef,java.util.Optional<java.lang.String>)
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public com.ghostlock.plugin.api.v2.ProvenanceKind kind()
+  METHOD public com.ghostlock.plugin.api.v2.ExactPackageRef producer()
+  METHOD public java.util.Optional<java.lang.String> sourceLabel()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.PluginRunIdentity record public final
+  RECORD_COMPONENTS java.util.UUID instanceId,com.ghostlock.plugin.api.v2.ExactComponentRef component,long catalogGeneration
+  CTOR public PluginRunIdentity(java.util.UUID,com.ghostlock.plugin.api.v2.ExactComponentRef,long)
+  METHOD public long catalogGeneration()
+  METHOD public com.ghostlock.plugin.api.v2.ExactComponentRef component()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public java.util.UUID instanceId()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.PluginSessionIdentity record public final
+  RECORD_COMPONENTS java.util.UUID instanceId,com.ghostlock.plugin.api.v2.ExactComponentRef component,long catalogGeneration
+  CTOR public PluginSessionIdentity(java.util.UUID,com.ghostlock.plugin.api.v2.ExactComponentRef,long)
+  METHOD public long catalogGeneration()
+  METHOD public com.ghostlock.plugin.api.v2.ExactComponentRef component()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public java.util.UUID instanceId()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.PluginStageFact record public final
+  RECORD_COMPONENTS java.lang.String stageId,com.ghostlock.plugin.api.v2.StageState state,java.lang.String reasonCode,java.util.Optional<com.ghostlock.plugin.api.v2.PluginMessageRef> message,java.util.Optional<com.ghostlock.plugin.api.v2.ExitFact> exitFact
+  CTOR public PluginStageFact(java.lang.String,com.ghostlock.plugin.api.v2.StageState,java.lang.String,java.util.Optional<com.ghostlock.plugin.api.v2.PluginMessageRef>,java.util.Optional<com.ghostlock.plugin.api.v2.ExitFact>)
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public java.util.Optional<com.ghostlock.plugin.api.v2.ExitFact> exitFact()
+  METHOD public final int hashCode()
+  METHOD public java.util.Optional<com.ghostlock.plugin.api.v2.PluginMessageRef> message()
+  METHOD public java.lang.String reasonCode()
+  METHOD public java.lang.String stageId()
+  METHOD public com.ghostlock.plugin.api.v2.StageState state()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.PluginValue class public abstract
+  METHOD public com.ghostlock.plugin.api.v2.PluginArtifactHandle artifactValue()
+  METHOD public boolean booleanValue()
+  METHOD public byte[] bytesValue()
+  METHOD public java.lang.String decimalValue()
+  METHOD public com.ghostlock.plugin.api.v2.PluginDocumentHandle documentValue()
+  METHOD public java.util.List<com.ghostlock.plugin.api.v2.PluginValue> listValue()
+  METHOD public static com.ghostlock.plugin.api.v2.PluginValue nullValue()
+  METHOD public java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginValue> objectValue()
+  METHOD public static com.ghostlock.plugin.api.v2.PluginValue ofArtifact(com.ghostlock.plugin.api.v2.PluginArtifactHandle)
+  METHOD public static com.ghostlock.plugin.api.v2.PluginValue ofBoolean(boolean)
+  METHOD public static com.ghostlock.plugin.api.v2.PluginValue ofBytes(byte[])
+  METHOD public static com.ghostlock.plugin.api.v2.PluginValue ofDecimal(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.PluginValue ofDocument(com.ghostlock.plugin.api.v2.PluginDocumentHandle)
+  METHOD public static com.ghostlock.plugin.api.v2.PluginValue ofList(java.util.List<com.ghostlock.plugin.api.v2.PluginValue>)
+  METHOD public static com.ghostlock.plugin.api.v2.PluginValue ofObject(java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginValue>)
+  METHOD public static com.ghostlock.plugin.api.v2.PluginValue ofSigned(long)
+  METHOD public static com.ghostlock.plugin.api.v2.PluginValue ofString(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.PluginValue ofUnsigned(long)
+  METHOD public long signedValue()
+  METHOD public java.lang.String stringValue()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginValue$Tag tag()
+  METHOD public long unsignedBits()
+
+TYPE com.ghostlock.plugin.api.v2.PluginValue$Tag enum public static final
+  ENUM_CONSTANTS NULL,BOOLEAN,SIGNED,UNSIGNED,DECIMAL,STRING,BYTES,LIST,OBJECT,DOCUMENT_REF,ARTIFACT_REF
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginValue$Tag ARTIFACT_REF
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginValue$Tag BOOLEAN
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginValue$Tag BYTES
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginValue$Tag DECIMAL
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginValue$Tag DOCUMENT_REF
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginValue$Tag LIST
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginValue$Tag NULL
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginValue$Tag OBJECT
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginValue$Tag SIGNED
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginValue$Tag STRING
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginValue$Tag UNSIGNED
+  METHOD public static com.ghostlock.plugin.api.v2.PluginValue$Tag valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.PluginValue$Tag[] values()
+
+TYPE com.ghostlock.plugin.api.v2.PluginValueBudget record public final
+  RECORD_COMPONENTS int maxDepth,long maxNodes,long maxStringUtf8Bytes,long maxByteValueBytes,long maxCanonicalBytes
+  CTOR public PluginValueBudget(int,long,long,long,long)
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public long maxByteValueBytes()
+  METHOD public long maxCanonicalBytes()
+  METHOD public int maxDepth()
+  METHOD public long maxNodes()
+  METHOD public long maxStringUtf8Bytes()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.PreparationEntryPoint interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.PreparationJob createJob(com.ghostlock.plugin.api.v2.PreparationJobContext) throws com.ghostlock.plugin.api.v2.PluginException
+
+TYPE com.ghostlock.plugin.api.v2.PreparationInputs interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginArtifactHandle artifact(java.lang.String) throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginDocumentHandle document(java.lang.String) throws com.ghostlock.plugin.api.v2.PluginException
+
+TYPE com.ghostlock.plugin.api.v2.PreparationJob interface public abstract
+  IMPLEMENTS java.lang.AutoCloseable
+  METHOD public abstract void close() throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract com.ghostlock.plugin.api.v2.PreparationResult execute() throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract void requestStop()
+
+TYPE com.ghostlock.plugin.api.v2.PreparationJobContext interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginCancellation cancellation()
+  METHOD public abstract com.ghostlock.plugin.api.v2.DependencyView dependencies()
+  METHOD public abstract com.ghostlock.plugin.api.v2.HostOperations hostOperations()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginJobIdentity identity()
+  METHOD public abstract long inputRevision()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PreparationInputs inputs()
+  METHOD public abstract java.lang.String jobId()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginLogSink logs()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PreparationOutputPublisher outputs()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginValueBudget valueBudget()
+
+TYPE com.ghostlock.plugin.api.v2.PreparationOutputPublisher interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.OutputBatch beginBatch(long) throws com.ghostlock.plugin.api.v2.PluginException
+
+TYPE com.ghostlock.plugin.api.v2.PreparationResult record public final
+  RECORD_COMPONENTS com.ghostlock.plugin.api.v2.DomainCompletion completion,long inputRevision,com.ghostlock.plugin.api.v2.PublishedOutputSet outputs,java.lang.String reasonCode,java.util.Optional<com.ghostlock.plugin.api.v2.PluginMessageRef> message
+  CTOR public PreparationResult(com.ghostlock.plugin.api.v2.DomainCompletion,long,com.ghostlock.plugin.api.v2.PublishedOutputSet,java.lang.String,java.util.Optional<com.ghostlock.plugin.api.v2.PluginMessageRef>)
+  METHOD public com.ghostlock.plugin.api.v2.DomainCompletion completion()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public long inputRevision()
+  METHOD public java.util.Optional<com.ghostlock.plugin.api.v2.PluginMessageRef> message()
+  METHOD public com.ghostlock.plugin.api.v2.PublishedOutputSet outputs()
+  METHOD public java.lang.String reasonCode()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.ProvenanceKind enum public final
+  ENUM_CONSTANTS BUILTIN,IMPORTED,PREPARED,RUNTIME
+  FIELD public static final com.ghostlock.plugin.api.v2.ProvenanceKind BUILTIN
+  FIELD public static final com.ghostlock.plugin.api.v2.ProvenanceKind IMPORTED
+  FIELD public static final com.ghostlock.plugin.api.v2.ProvenanceKind PREPARED
+  FIELD public static final com.ghostlock.plugin.api.v2.ProvenanceKind RUNTIME
+  METHOD public static com.ghostlock.plugin.api.v2.ProvenanceKind valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.ProvenanceKind[] values()
+
+TYPE com.ghostlock.plugin.api.v2.ProviderBindingView interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.ExactProviderBinding binding(java.lang.String) throws com.ghostlock.plugin.api.v2.PluginException
+
+TYPE com.ghostlock.plugin.api.v2.PublishedOutputSet record public final
+  RECORD_COMPONENTS java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginDocumentHandle> documents,java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginArtifactHandle> artifacts
+  CTOR public PublishedOutputSet(java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginDocumentHandle>,java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginArtifactHandle>)
+  METHOD public java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginArtifactHandle> artifacts()
+  METHOD public java.util.Map<java.lang.String, com.ghostlock.plugin.api.v2.PluginDocumentHandle> documents()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.RawAddressSpace record public final
+  RECORD_COMPONENTS com.ghostlock.plugin.api.v2.RawAddressSpaceId id,java.lang.String targetIdentity,int addressWidth,com.ghostlock.plugin.api.v2.ByteOrder byteOrder,long minimumAlignment,int maxTransfer,boolean readable,boolean writable,boolean allocatable,boolean externalAbsoluteAddress
+  CTOR public RawAddressSpace(com.ghostlock.plugin.api.v2.RawAddressSpaceId,java.lang.String,int,com.ghostlock.plugin.api.v2.ByteOrder,long,int,boolean,boolean,boolean,boolean)
+  METHOD public int addressWidth()
+  METHOD public boolean allocatable()
+  METHOD public com.ghostlock.plugin.api.v2.ByteOrder byteOrder()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public boolean externalAbsoluteAddress()
+  METHOD public final int hashCode()
+  METHOD public com.ghostlock.plugin.api.v2.RawAddressSpaceId id()
+  METHOD public int maxTransfer()
+  METHOD public long minimumAlignment()
+  METHOD public boolean readable()
+  METHOD public java.lang.String targetIdentity()
+  METHOD public final java.lang.String toString()
+  METHOD public boolean writable()
+
+TYPE com.ghostlock.plugin.api.v2.RawAddressSpaceId record public final
+  RECORD_COMPONENTS java.lang.String value
+  CTOR public RawAddressSpaceId(java.lang.String)
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public final java.lang.String toString()
+  METHOD public java.lang.String value()
+
+TYPE com.ghostlock.plugin.api.v2.RawErrorCategory enum public final
+  ENUM_CONSTANTS NONE,INVALID_ADDRESS,PERMISSION_DENIED,UNMAPPED,PARTIAL,NATIVE_FAILURE,CANCELLED
+  FIELD public static final com.ghostlock.plugin.api.v2.RawErrorCategory CANCELLED
+  FIELD public static final com.ghostlock.plugin.api.v2.RawErrorCategory INVALID_ADDRESS
+  FIELD public static final com.ghostlock.plugin.api.v2.RawErrorCategory NATIVE_FAILURE
+  FIELD public static final com.ghostlock.plugin.api.v2.RawErrorCategory NONE
+  FIELD public static final com.ghostlock.plugin.api.v2.RawErrorCategory PARTIAL
+  FIELD public static final com.ghostlock.plugin.api.v2.RawErrorCategory PERMISSION_DENIED
+  FIELD public static final com.ghostlock.plugin.api.v2.RawErrorCategory UNMAPPED
+  METHOD public static com.ghostlock.plugin.api.v2.RawErrorCategory valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.RawErrorCategory[] values()
+
+TYPE com.ghostlock.plugin.api.v2.RawMemory class public final
+  METHOD public static com.ghostlock.plugin.api.v2.RawMemoryCapability open(com.ghostlock.plugin.api.v2.PluginCapabilityHandle) throws com.ghostlock.plugin.api.v2.PluginException
+
+TYPE com.ghostlock.plugin.api.v2.RawMemoryCapability interface public abstract
+  IMPLEMENTS java.lang.AutoCloseable
+  METHOD public abstract java.util.List<com.ghostlock.plugin.api.v2.RawAddressSpace> addressSpaces() throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract com.ghostlock.plugin.api.v2.OwnedMemoryRegion allocate(com.ghostlock.plugin.api.v2.RawAddressSpaceId,long,long) throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract void close() throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginCapabilityDescriptor descriptor()
+  METHOD public abstract com.ghostlock.plugin.api.v2.RawRegionFacts query(com.ghostlock.plugin.api.v2.RawAddressSpaceId,com.ghostlock.plugin.api.v2.UnsignedAddress) throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract com.ghostlock.plugin.api.v2.RawTransferResult read(com.ghostlock.plugin.api.v2.RawAddressSpaceId,com.ghostlock.plugin.api.v2.UnsignedAddress,int) throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract void requestStop()
+  METHOD public abstract com.ghostlock.plugin.api.v2.RawTransferResult write(com.ghostlock.plugin.api.v2.RawAddressSpaceId,com.ghostlock.plugin.api.v2.UnsignedAddress,byte[]) throws com.ghostlock.plugin.api.v2.PluginException
+
+TYPE com.ghostlock.plugin.api.v2.RawRegionFacts record public final
+  RECORD_COMPONENTS com.ghostlock.plugin.api.v2.RawAddressSpaceId space,com.ghostlock.plugin.api.v2.UnsignedAddress base,long length,boolean owned,boolean readable,boolean writable
+  CTOR public RawRegionFacts(com.ghostlock.plugin.api.v2.RawAddressSpaceId,com.ghostlock.plugin.api.v2.UnsignedAddress,long,boolean,boolean,boolean)
+  METHOD public com.ghostlock.plugin.api.v2.UnsignedAddress base()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public long length()
+  METHOD public boolean owned()
+  METHOD public boolean readable()
+  METHOD public com.ghostlock.plugin.api.v2.RawAddressSpaceId space()
+  METHOD public final java.lang.String toString()
+  METHOD public boolean writable()
+
+TYPE com.ghostlock.plugin.api.v2.RawTransferResult record public final
+  RECORD_COMPONENTS int requested,int transferred,byte[] bytes,boolean partial,com.ghostlock.plugin.api.v2.RawErrorCategory error,java.util.OptionalLong nativeStatus,com.ghostlock.plugin.api.v2.EffectCertainty effect
+  CTOR public RawTransferResult(int,int,byte[],boolean,com.ghostlock.plugin.api.v2.RawErrorCategory,java.util.OptionalLong,com.ghostlock.plugin.api.v2.EffectCertainty)
+  METHOD public byte[] bytes()
+  METHOD public com.ghostlock.plugin.api.v2.EffectCertainty effect()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public com.ghostlock.plugin.api.v2.RawErrorCategory error()
+  METHOD public final int hashCode()
+  METHOD public java.util.OptionalLong nativeStatus()
+  METHOD public boolean partial()
+  METHOD public int requested()
+  METHOD public final java.lang.String toString()
+  METHOD public int transferred()
+
+TYPE com.ghostlock.plugin.api.v2.ResolvedPreparationJob record public final
+  RECORD_COMPONENTS com.ghostlock.plugin.api.v2.PluginJobIdentity identity,com.ghostlock.plugin.api.v2.ExactComponentRef component,java.lang.String jobId,java.util.List<com.ghostlock.plugin.api.v2.DeclaredInputRef> inputs,java.util.List<com.ghostlock.plugin.api.v2.DeclaredOutputRef> outputs
+  CTOR public ResolvedPreparationJob(com.ghostlock.plugin.api.v2.PluginJobIdentity,com.ghostlock.plugin.api.v2.ExactComponentRef,java.lang.String,java.util.List<com.ghostlock.plugin.api.v2.DeclaredInputRef>,java.util.List<com.ghostlock.plugin.api.v2.DeclaredOutputRef>)
+  METHOD public com.ghostlock.plugin.api.v2.ExactComponentRef component()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public com.ghostlock.plugin.api.v2.PluginJobIdentity identity()
+  METHOD public java.util.List<com.ghostlock.plugin.api.v2.DeclaredInputRef> inputs()
+  METHOD public java.lang.String jobId()
+  METHOD public java.util.List<com.ghostlock.plugin.api.v2.DeclaredOutputRef> outputs()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.ScriptArtifact record public final
+  RECORD_COMPONENTS java.lang.String languageId,com.ghostlock.plugin.api.v2.PluginArtifactHandle source,com.ghostlock.plugin.api.v2.ExactComponentRef customExecutor,java.util.Optional<com.ghostlock.plugin.api.v2.PluginArtifactHandle> verifiedWebBundle
+  CTOR public ScriptArtifact(java.lang.String,com.ghostlock.plugin.api.v2.PluginArtifactHandle,com.ghostlock.plugin.api.v2.ExactComponentRef,java.util.Optional<com.ghostlock.plugin.api.v2.PluginArtifactHandle>)
+  METHOD public com.ghostlock.plugin.api.v2.ExactComponentRef customExecutor()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public java.lang.String languageId()
+  METHOD public com.ghostlock.plugin.api.v2.PluginArtifactHandle source()
+  METHOD public final java.lang.String toString()
+  METHOD public java.util.Optional<com.ghostlock.plugin.api.v2.PluginArtifactHandle> verifiedWebBundle()
+
+TYPE com.ghostlock.plugin.api.v2.Sha256 record public final
+  RECORD_COMPONENTS java.lang.String value
+  CTOR public Sha256(java.lang.String)
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public final java.lang.String toString()
+  METHOD public java.lang.String value()
+
+TYPE com.ghostlock.plugin.api.v2.StableComponentRef record public final
+  RECORD_COMPONENTS com.ghostlock.plugin.api.v2.StablePackageRef stablePackage,java.lang.String componentId
+  CTOR public StableComponentRef(com.ghostlock.plugin.api.v2.StablePackageRef,java.lang.String)
+  METHOD public java.lang.String componentId()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public com.ghostlock.plugin.api.v2.StablePackageRef stablePackage()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.StablePackageRef record public final
+  RECORD_COMPONENTS java.lang.String publisherId,java.lang.String packageId
+  CTOR public StablePackageRef(java.lang.String,java.lang.String)
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public java.lang.String packageId()
+  METHOD public java.lang.String publisherId()
+  METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.StageState enum public final
+  ENUM_CONSTANTS COMPLETED,REFUSED,FAILED,CANCELLED,UNKNOWN,SKIPPED
+  FIELD public static final com.ghostlock.plugin.api.v2.StageState CANCELLED
+  FIELD public static final com.ghostlock.plugin.api.v2.StageState COMPLETED
+  FIELD public static final com.ghostlock.plugin.api.v2.StageState FAILED
+  FIELD public static final com.ghostlock.plugin.api.v2.StageState REFUSED
+  FIELD public static final com.ghostlock.plugin.api.v2.StageState SKIPPED
+  FIELD public static final com.ghostlock.plugin.api.v2.StageState UNKNOWN
+  METHOD public static com.ghostlock.plugin.api.v2.StageState valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.StageState[] values()
+
+TYPE com.ghostlock.plugin.api.v2.TargetVariant record public final
+  RECORD_COMPONENTS com.ghostlock.plugin.api.v2.PluginPlatform platform,com.ghostlock.plugin.api.v2.PluginArchitecture architecture,java.lang.String abi,java.lang.String variant,int minimumPlatformVersion,boolean dataOnly
+  CTOR public TargetVariant(com.ghostlock.plugin.api.v2.PluginPlatform,com.ghostlock.plugin.api.v2.PluginArchitecture,java.lang.String,java.lang.String,int,boolean)
+  METHOD public java.lang.String abi()
+  METHOD public com.ghostlock.plugin.api.v2.PluginArchitecture architecture()
+  METHOD public boolean dataOnly()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public int minimumPlatformVersion()
+  METHOD public com.ghostlock.plugin.api.v2.PluginPlatform platform()
+  METHOD public final java.lang.String toString()
+  METHOD public java.lang.String variant()
+
+TYPE com.ghostlock.plugin.api.v2.UnsignedAddress record public final
+  RECORD_COMPONENTS int width,long bits
+  CTOR public UnsignedAddress(int,long)
+  METHOD public long bits()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public final java.lang.String toString()
+  METHOD public int width()
