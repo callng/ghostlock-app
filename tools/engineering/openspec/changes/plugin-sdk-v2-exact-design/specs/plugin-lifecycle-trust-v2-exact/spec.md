@@ -50,6 +50,15 @@ The system SHALL freeze backend execution Document, exact provider bindings, dep
 - **WHEN** a newer revision/package becomes active
 - **THEN** the current run continues with its frozen closure; a new run must re-freeze and re-confirm the new facts.
 
+### Requirement: Cutoff rebinds object ownership before UI disposal
+
+Host SHALL validate every UI snapshot handle against current publication, selection and provenance, acquire cutoff-owned object leases, rebind fresh runtime handles, and only then dispose the UI owner.
+
+#### Scenario: One UI handle cannot be rebound at cutoff
+
+- **WHEN** Host has acquired some cutoff leases but a later handle fails identity, availability or trust validation
+- **THEN** Host reverse-closes only the newly acquired cutoff leases, leaves the UI owner valid until rollback completes, creates no run, and never passes a stale UI-owned handle into runtime.
+
 ### Requirement: Contract corruption taints only the disposable owner process
 
 The system SHALL treat entry type mismatch, protected-namespace definition, invalid returned value/report, illegal lifecycle call and uncaught plugin throwable as contract corruption. Runtime corruption SHALL terminate/quarantine the disposable RunHost; UI corruption SHALL invalidate that component generation without synthesizing fallback UI.

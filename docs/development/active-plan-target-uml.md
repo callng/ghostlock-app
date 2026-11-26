@@ -4,7 +4,7 @@
 
 > **时间视点**：当前有效活跃计划按依赖顺序全部完成后的合并目标。当前工作树事实见[当前状态全局 UML](full-process-uml.md#global-current-view)。
 >
-> **状态边界（2026-11-22）**：本图投影 [P-BACKEND-X-002/决策04](../../tools/engineering/openspec/changes/plugin-architecture/design.md#record-plugin-sdk-v2) 的重新 CDA 设计，不声称 v2 SDK、plugin Compose UI、backend-bound provider、Custom Executor、KMP App 或真实攻击 backend 已实现/获批/通过门禁。当前 `diagnostic-v1`/Host Diagnose UI 仍只能由当前图表达。决策03与 gl-9lz 旧 exact design 只作沿革，不再作为本时间视点的目标 authority。
+> **状态边界（2026-11-26）**：本图投影 [P-BACKEND-X-002/决策04](../../tools/engineering/openspec/changes/plugin-architecture/design.md#record-plugin-sdk-v2) 及 `plugin-sdk-v2-exact-design` 当前待批调用链增量，不声称 v2 SDK、Host Object Store/UI exchange、plugin Compose UI、backend-bound provider、Custom Executor、KMP App 或真实攻击 backend 已实现/获批/通过门禁。当前 `diagnostic-v1`/Host Diagnose UI 仍只能由当前图表达；目标增量获批前不得据此改 production。决策03与 gl-9lz 旧 exact design 只作沿革，不再作为本时间视点的目标 authority。
 
 ## 1. 最终目标组件与 owner
 
@@ -51,16 +51,22 @@ flowchart TB
 
   subgraph PREP[Preparation and immutable inputs]
     REV["plugin UI-owned draft semantics<br/>Host-carried revision/status"]
+    EXCHANGE["Host UserArtifactExchange<br/>picker import / raw Artifact export<br/>no filesystem path"]
     JOB["Provider / Tool finite job"]
     DOC["immutable Document"]
     ART["immutable Artifact / user KO / script bundle"]
+    STORE["Host Object Store data plane<br/>handles / writers / atomic publish"]
+    RECORDS["Host-internal scoped selections + PreparationRecordCatalog<br/>digests / provenance / restore / GC roots"]
+    EXCHANGE --> ART
     REV --> JOB
-    JOB --> DOC
-    JOB --> ART
+    JOB --> STORE
+    STORE --> DOC
+    STORE --> ART
+    RECORDS --> STORE
   end
 
   subgraph RUN[Runtime]
-    CUTOFF["Host cutoff<br/>backend execution config + exact provider bindings<br/>package closure"]
+    CUTOFF["Host cutoff<br/>validate UI snapshot + acquire object leases<br/>rebind fresh runtime handles + package closure"]
     RUNHOST["fresh App / Shizuku / Desktop RunHost"]
     DEPS["ordinary non-enumerable DependencyView"]
     BENTRY["generic BackendEntryPoint / BackendRun"]
@@ -84,6 +90,7 @@ flowchart TB
   TRUST --> UILOADER
   CATALOG --> I18N
   TRUST --> REV
+  CATALOG --> RECORDS
   TRUST --> CUTOFF
   TRUST --> CSESSION
   BACKEND --> BUI
@@ -105,6 +112,9 @@ flowchart TB
 - Backend 自己绘制执行配置 UI，并选择/嵌入与自己 parent+slot+contract 双向匹配的 provider UI；Host 不维护 settings schema/DSL。
 - Backend configuration Document 只保存 backend-owned execution config；provider identity、physical Document/Artifact 与 revision 只存在于 exact provider binding，不双写。
 - Provider 只属于一个 parent backend；Tool 是 backend-neutral；`extractor -> backend-bound provider -> backend` 是领域调用方向。
+- Provider UI 通过 Host controller 串行编排有限的 declared Tool jobs；headless Tool由descriptor解析job，不构造伪UI，job 不递归调用 job，现阶段没有通用 preparation DAG。Host Object Store 向各插件暴露同一 handle/writer/publisher 数据面，但全局枚举、按 id 打开、删除、retention 与 GC 仍是 Host 私有管理面。
+- 用户文件 picker 只产生/消费 Artifact；conf/json 与 Document 的双向转换由 Decoder/Serializer Tool 完成，原样 Artifact 导出不需要 Tool。Host以stable component + selection slot保存导入/prepared选择；新UI session只经scoped restore/select取得fresh handle。持久 preparation record 以 exact producer、输入/参数 digest、输出与 provenance 判定复用，不以 UI revision 充当跨重启 cache key；stale/missing记录从 reusable index移除并释放GC roots。
+- UI snapshot handle 不是 runtime owner；cutoff 完成 current selection/provenance 校验、取得新 lease 并重绑 fresh runtime handle 后才关闭 UI owner，部分失败逆序撤销新 lease且不创建 run。
 - Backend runtime 自己编排攻击步骤；Host `Flow` 不是 plugin ABI。plugin Kotlin/Java 始终拥有 native load/call/close，Host 不持有 JNA mapping/pointer/symbol/native handle。
 - Custom 是一个 active execution plugin；script/WebUI 是 input artifact，不是 component。Custom 可枚举本 session 已加载 package 的显式 `CUSTOM_CALLABLE` capability，包括指定地址 raw-memory 读写。
 - builtin/imported 共用 verifier/installer/catalog/loaders；差异只是 provenance/trust/seed/update/uninstall policy。
@@ -201,7 +211,9 @@ sequenceDiagram
   participant Catalog as Catalog / registry
   participant BackendUI as Backend Compose UI
   participant ProviderUI as Bound Provider Compose UI
+  participant Exchange as Host user Artifact exchange
   participant Tool as Tool preparation job
+  participant Store as Host Object Store
   participant Cutoff as Host cutoff resolver
   participant RunHost as App/Shizuku RunHost
   participant Backend as Backend plugin runtime
@@ -215,8 +227,11 @@ sequenceDiagram
   Catalog-->>BackendUI: mutually matched handles only
   BackendUI->>ProviderUI: select + embed Content()
   opt import / extract / build
-    ProviderUI->>Tool: submit declared finite job
-    Tool-->>ProviderUI: immutable Document/Artifact + revision
+    ProviderUI->>Exchange: restore/select stable slot as raw Artifact
+    Exchange-->>ProviderUI: fresh handle or NONE/STALE/MISSING/CANCELLED
+    ProviderUI->>Tool: sequence declared finite job
+    Tool->>Store: atomic publish Document/Artifact
+    Store-->>ProviderUI: fresh handles + selected preparation record
   end
   BackendUI-->>Shell: generic status + revision
   User->>Shell: Run
@@ -224,8 +239,9 @@ sequenceDiagram
   BackendUI->>ProviderUI: freeze selected provider
   ProviderUI-->>BackendUI: exact provider snapshot
   BackendUI-->>Cutoff: opaque backend config + exact provider refs
-  Cutoff->>Catalog: resolve exact runtime closure
-  Catalog-->>RunHost: verified read-only package/input handles
+  Cutoff->>Catalog: resolve exact runtime closure + validate current selection
+  Cutoff->>Store: acquire leases + rebind fresh runtime handles
+  Store-->>RunHost: verified read-only package/input handles
   RunHost->>Backend: createRun(context).execute()
   Backend->>Native: plugin-owned load / call / close
   Backend->>HostOp: Payload / Finish / published operation

@@ -6,16 +6,17 @@
 
 ### 1. Authority、方法与结论边界
 
-本设计承接已获用户认可的 [P-BACKEND-X-002/决策04](../plugin-architecture/design.md#record-plugin-sdk-v2)，只关闭其明确预留的 **SDK-v2 exact design gate**。方法采用 CDA EVOLUTION：以当前 manifest 1.0、Diagnose v1 vertical、现有 catalog/loader/resource owner 为基线，保持决策04已经冻结的四角色、single catalog、plugin-owned Compose/native、provider parent binding、Custom Executor 和 KMP Android/Desktop 方向，只补齐可独立实现的完整合同。
+本设计承接已获用户认可的 [P-BACKEND-X-002/决策04](../plugin-architecture/design.md#record-plugin-sdk-v2)，只关闭其明确预留的 **SDK-v2 exact design gate**。方法采用 CDA EVOLUTION：原设计于2026-11-22以 manifest 1.0、Diagnose v1 vertical、既有 catalog/loader/resource owner 为基线；截至2026-11-26，manifest core v2与runtime API v2已经分别由 `8795a55e`、`5bc933c2` 落地，本次只修订调用链复核发现的合同缺口。四角色、single catalog、plugin-owned Compose/native、provider parent binding、Custom Executor 和 KMP Android/Desktop 方向保持不变。
 
-本批 SHALL NOT 修改 production source、迁移 Diagnose、接入 Host、实现 43499/43284/98260、选择 Desktop WebUI/JavaScript 引擎、引入 repository/PKI/TUF 或声称 AVD/真机攻击链已通过。OpenSpec 保存完整设计；执行状态、审查、认可与实际证据只保存在 Beads `gl-ry9`。
+本批 SHALL NOT 修改 production source、迁移 Diagnose、接入 Host、实现 43499/43284/98260、选择 Desktop WebUI/JavaScript 引擎、引入 repository/PKI/TUF 或声称 AVD/真机攻击链已通过。OpenSpec 保存完整设计；原批批准/实现证据留在 Beads `gl-ry9`，本次增量的执行、审查与认可只记录在 `gl-dfl`，两者不互相冒充批准。
 
 ### 2. Evidence ledger
 
 | 类别 | 事实 |
 |---|---|
-| VERIFIED | `:plugin:api` 当前只有 13 个 `com.ghostlock.plugin.api.v1` Diagnose 专用 Java 类型；`DiagnosticRunResult` 固定两 stage，`DiagnosticBackendRun` 无 stop。 |
-| VERIFIED | manifest/core 当前 format 1.0、恰好一个 BACKEND；loader 硬编码 ARM64、`diagnostic-v1`、Diagnose namespace 与单 native directory。 |
+| ORIGINAL BASELINE 2026-11-22 | `:plugin:api` 当时只有 Diagnose v1；manifest/core 当时是 format 1.0、单 BACKEND。该事实只解释原设计起点，不是当前工作树。 |
+| CURRENT VERIFIED 2026-11-26 | `8795a55e` 已落地 manifest core v2；`5bc933c2` 已落地 runtime API v2。当前仍无 `:plugin:ui-api`、production Host Object Store/rebind/user exchange 或正式 backend consumer；本增量要求对已落地 API 做定点修正。 |
+| CURRENT VERIFIED 2026-11-26 | loader/Host仍沿用当前 Diagnose vertical与既有 ARM64/`diagnostic-v1` 路径，尚未迁移到完整 v2 closure。 |
 | VERIFIED | 当前 verifier/store 已有 strict JSON、semantic root、file hash、ZIP/DEX/protected namespace/ELF 检查、immutable object store 和 READY generation；RunHost 已有 one-shot owner、TCCL 与逆序 cleanup。 |
 | VERIFIED | Diagnose Kotlin 自己装载 JNA/DSO、管理 native binding；Host 不持有 plugin-private native handle。 |
 | USER-STATED | backend/provider/Tool/Custom Executor 四类；provider 严格隶属 backend；backend 自己嵌 provider UI；Custom 是一个执行插件，执行 Lua/JavaScript/WebUI 并可调用任意已授权 capability，包括指定地址 raw memory。 |
@@ -46,7 +47,7 @@
 | module | owner / public namespace | exact responsibility |
 |---|---|---|
 | `:plugin:core` | `com.ghostlock.plugin.core.v2` | KMP manifest storage/codec、content-root/catalog internal models；不含 public SPI identity、loader、Compose、Host DI、native。 |
-| `:plugin:api` | `com.ghostlock.plugin.api.v2` | Java 17 runtime ABI、全部 public identity/DTO、唯一 `PluginValue`、Document/Artifact、capability、reports、HostOperations、raw-memory standard contract。 |
+| `:plugin:api` | `com.ghostlock.plugin.api.v2` | Java 17 runtime ABI、全部 public identity/DTO、唯一 `PluginValue` 与 canonical `PluginValueWire`、Document/Artifact、capability、reports、HostOperations、raw-memory standard contract。 |
 | `:plugin:ui-api` | `com.ghostlock.plugin.ui.v2` | KMP Android/Desktop Compose ABI；公共声明放在两个 JVM target 共享 source set，并依赖 `:plugin:api` 的唯一 value/handle。 |
 | `:plugin:testkit` | `com.ghostlock.plugin.testkit.v2` | schema/ABI/lifecycle/classloader/Compose fixtures；不进入 production runtime。 |
 | convention/build logic | 无 runtime namespace | thin archive、manifest/schema validation、ABI dump、plugin tests 与 package assembly。 |
@@ -115,9 +116,20 @@ public final class PluginOutputIOException extends IOException {
   public PluginOutputIOException(String technicalDetail, Throwable cause);
   public PluginFailureCode code(); // always CLEANUP_FAILURE
 }
+public interface PluginValueHandleResolver {
+  PluginDocumentHandle document(PluginDocumentDescriptor descriptor) throws PluginException;
+  PluginArtifactHandle artifact(PluginArtifactDescriptor descriptor) throws PluginException;
+}
+public final class PluginValueWire {
+  public static byte[] encode(PluginValue value, PluginValueBudget budget) throws PluginException;
+  public static PluginValue decode(byte[] canonicalBytes, PluginValueBudget budget,
+    PluginValueHandleResolver resolver) throws PluginException;
+}
 ```
 
 `technicalDetail` single-line UTF-8 ≤4096 bytes，不本地化、不含 secret。普通领域拒绝/攻击失败 SHALL return typed report，不抛 exception。
+
+`PluginValueWire` 是唯一 canonical binary codec/bytes owner，供 Host transport、UI bridge、testkit 与 plugin 共用，不提供权限或 object lookup。encode/decode 超 budget 为 `RESOURCE_EXHAUSTED`，malformed/noncanonical bytes 为 `INVALID_INPUT`，resolver 找不到当前 closure handle 为 `NOT_FOUND`，descriptor/digest 不同为 `IDENTITY_MISMATCH`；resolver 只能重绑当前 lifecycle 已授权对象。不得在 Host、UI API 或 testkit 复制第二套 binary codec；§15 WebUI tagged JSON 是唯一指定的 JSON projection，不替代或复制 binary authority。
 
 #### 6.1 Complete public value/identity DTO ledger
 
@@ -149,7 +161,8 @@ public final class PluginOutputIOException extends IOException {
 | `ResolvedPreparationJob` | `PluginJobIdentity identity, ExactComponentRef component, String jobId, List<DeclaredInputRef> inputs, List<DeclaredOutputRef> outputs`；Host根据 manifest产生，不由 plugin 构造 |
 | `PublishedOutputSet` | ordered `Map<String,PluginDocumentHandle> documents`, ordered `Map<String,PluginArtifactHandle> artifacts`；key=declared output id，immutable |
 | `ExactProviderBinding` | `ExactComponentRef provider, StableComponentRef parent, String slotId, String contractId, ContractVersion contractVersion, long catalogGeneration, long providerRevision, PublishedOutputSet physicalOutputs` |
-| `ScriptArtifact` | `String languageId, PluginArtifactHandle source, ExactComponentRef customExecutor, Optional<PluginArtifactHandle> verifiedWebBundle` |
+| `VerifiedWebBundleRef` | `PluginArtifactHandle artifact, String entryPath, Sha256 sha256`；entryPath 是 bundle 内 normalized relative path，sha256 必须等于 artifact descriptor digest |
+| `ScriptArtifact` | `String languageId, PluginArtifactHandle source, ExactComponentRef customExecutor, Optional<VerifiedWebBundleRef> verifiedWebBundle` |
 | `PluginCapabilityDescriptor` | `ExactExportRef export, Set<CapabilityVisibility> visibility, List<CapabilityOperationDescriptor> operations` |
 | `CapabilityOperationDescriptor` | `String operationId, String requestSchemaId, String responseSchemaId` |
 | `HostOperationDescriptor` | `String declaredSlotId, String contractId, ContractVersion contractVersion, List<CapabilityOperationDescriptor> operations` |
@@ -243,6 +256,22 @@ public interface OutputWriter extends AutoCloseable {
 每次 `openStream()` 返回 caller-owned fresh stream；关闭 stream 不关闭 handle。handle closure 结束后 open 稳定返回 `NOT_READY`。`materializeReadOnly` 是 lifecycle-bound lease，path 仅对当前 process/workspace 有效，Host storage ownership 不转移；Android PFD 不进入 ABI。
 
 `PreparationOutputPublisher` 在 Host创建 `PreparationJobContext` 时已经绑定 `ResolvedPreparationJob.outputs`；plugin只能按 declared output id打开writer，不能提交新 declaration。一个 job 只允许一个 `OutputBatch`。所有 writers close、每个声明 output 恰有一个完整对象、Host 重算 hash/schema/kind/target且 `inputRevision` 仍 current 后，`publish()` 才一次原子暴露整组 handles；任一失败、cancel、stale 或 close-before-publish 都只删除该 batch owned staging。publish 成功后 batch terminal，第二次调用 `CONTRACT_FAILURE`。
+
+#### 7.1 Host Object Store 与持久 preparation records
+
+Host Object Store 是上述 handle/publisher/batch/writer 的内置权威实现，不是第五种 component、普通 Tool、可替换 plugin capability 或可枚举 service locator。插件只得到当前 context 明确授予的数据面 handle；全库枚举、open-by-object-id、删除、pin、retention、GC、catalog/trust 和 path 管理始终是 Host-internal management plane。
+
+三类对象分别保存：package static resource 由 exact package root + resource id 定位；用户导入或 preparation publish 的对象进入 content-addressed immutable store；run/workspace 临时对象随 lease 终结，除非经过显式 publish/import。UI state store只保存偏好，不保存 handle，也不成为 runtime cutoff authority。
+
+Host-internal `PreparationRecordCatalog` 持久关联 exact producer component/job、ordered input descriptors/digests、参数 Document digests、published output descriptors/object ids、provider revision 与 provenance。`inputRevision` 只处理一次 UI session 内的 stale completion，不充当跨重启 cache key。Host另按 stable parent/provider component + plugin-declared `selectionSlotId` 保存当前导入对象或prepared record选择；selection不保存handle，只保存Host内部object/record reference。新UI session只能通过其同名scoped restore/select方法取得fresh handle。
+
+复用记录前重验 exact package roots、target、trust、expected input/parameter digests和输出对象；不符为`STALE`，object/record缺失或损坏为`MISSING`，均atomically移除selection/reusable entry并释放其GC roots；`NONE`表示从未选择或已clear，`CANCELLED`只来自用户picker。可保留的不含object lease审计metadata不阻止回收。
+
+Imported Artifact selection由stable component + `selectionSlotId` + kind/target约束；Host picker可选择已有匹配对象或导入新regular file，成功后更新selection并签发当前UI lease的fresh handle。`restoreArtifact`只恢复该scoped selection，绝不接受objectId或枚举全库；`clearArtifactSelection`只移除selection root，不承诺立即物理删除。Preparation成功publish时以request的`selectionSlotId`更新record selection；`restoreSelected`/`selectPrepared`只访问当前context声明可见的component/job，并以caller提供的expected input/parameter digests过滤。session close/app restart不删除持久selection；package/trust/target/digest变化按上段失效。
+
+GC 只回收不再被 package resource、active import/preparation selection、active preparation record、UI snapshot 或 active cutoff lease 引用的对象。
+
+Snapshot handle 不跨 owner 直接转移。Host freeze时先校验 descriptor/digest/provenance和当前 selection/revision，再取得 cutoff-owned object leases、通过 `PluginValueHandleResolver` 产生 fresh runtime handles，最后才dispose/close UI session。部分 rebind failure逆序关闭已取得 leases；旧 UI handle随后 `NOT_READY`，fresh runtime handle在其 cutoff内有效。
 
 ### 8. Entries、contexts 与 lifecycle objects
 
@@ -396,8 +425,10 @@ Adapter mapping：`REFUSED→OPERATION_REFUSED`、`CANCELLED→CANCELLED`、`FAI
 
 - `read/write/region-read/region-write` 的 UNKNOWN 必须仍返回合法 transfer object且 `effect=UNKNOWN`；adapter原样返回 `RawTransferResult`，即便 transferred为0也不声称未发生写入。
 - `address-spaces/query` 是 read-only；UNKNOWN抛 `PluginException(IO_FAILURE,"unknown read result")`，session保持OPEN。
-- `allocate` UNKNOWN表示可能已有无法命名的新 allocation。Adapter先记录该 unnamed ownership-unknown fact并进入 `OWNERSHIP_UNKNOWN`；随后对**此前已成功且仍有 token 的 child regions按 acquisition逆序**执行一次 `region-free`：COMPLETED→`FREED`，REFUSED/FAILED→`FREE_FAILED`，CANCELLED/UNKNOWN→`FREE_UNKNOWN`，任一失败都继续处理其余 child且绝不重试同一 token。之后关闭 underlying session，把 children变为 `CLOSED_RELEASED/CLOSED_FAILED/CLOSED_UNKNOWN` terminal disposition，最后抛 `PluginException(UNKNOWN_EFFECT,...)`。Parent fact始终包含本次 unnamed allocation uncertainty，并分别附加每个 named child与session-close cleanup fact；后续 parent call `NOT_READY`、close幂等。
-- 普通 `region-free`：COMPLETED→FREED；REFUSED/FAILED保持ALLOCATED并抛对应异常，允许caller稍后重试；CANCELLED/UNKNOWN→FREE_UNKNOWN且不得重试，分别抛 `CANCELLED/UNKNOWN_EFFECT`。Parent adapter close不再次free FREE_UNKNOWN token并报告ownership-unknown fact。
+- `allocate` UNKNOWN表示可能已有无法命名的新 allocation。Adapter记录该 unnamed ownership-unknown state并进入 `OWNERSHIP_UNKNOWN`；随后对**此前已成功且仍有 token 的 child regions按 acquisition逆序**执行一次 `region-free`：COMPLETED→`FREED`，REFUSED/FAILED→`FREE_FAILED`，CANCELLED/UNKNOWN→`FREE_UNKNOWN`，任一失败都继续处理其余 child且绝不重试同一 token。之后关闭 underlying session，把 children冻结为 `CLOSED_RELEASED/CLOSED_FAILED/CLOSED_UNKNOWN`，最后抛 `PluginException(UNKNOWN_EFFECT,...)`，以 suppressed exceptions保留每个失败/未知 child和session-close事实；后续 parent call `NOT_READY`、close幂等。
+- 普通 `region-free`：COMPLETED→FREED；REFUSED/FAILED保持ALLOCATED并抛对应异常，允许caller稍后重试；CANCELLED/UNKNOWN→FREE_UNKNOWN且不得重试，分别抛 `CANCELLED/UNKNOWN_EFFECT`。Adapter必须记住该 disposition；随后 parent close不再次free该token，但必须以 aggregate `CLEANUP_FAILURE`（suppressed cause为原 `CANCELLED/UNKNOWN_EFFECT`）再次暴露 ownership uncertainty，不能静默成功。
+
+Host authoritative transport ledger来自其 owned `PluginCapabilityHandle`：它记录 raw contract的 operation id、opaque region token、completion/effect和underlying close结果，并与 adapter抛出的 aggregate cleanup exception合并。SDK不新增全局 raw cleanup query或让插件枚举Host ledger；插件也不能用吞掉本地异常来改写Host已经观察到的 capability result。这样保留逐操作可审计事实，而不把另一套可伪造 cleanup-report SPI加入v2 public surface。
 
 Malformed/extra/wrong-tag response才是 `CONTRACT_FAILURE`并taint session。Transfer-level native/partial failure仍作为 `RawTransferResult` 返回，不被异常抹掉。
 
@@ -469,7 +500,7 @@ UI entry/session create、`Content`、freeze、composition disposal、close 均�
 | public object | states | legal calls / transition | owner, concurrency, post-terminal |
 |---|---|---|---|
 | `CapabilitySession` / `PluginCapabilityHandle` / `HostOperationHandle` | `OPEN ↔ INVOKING → CLOSED` | invoke使 OPEN→INVOKING→OPEN，可多次串行；`requestStop`只作用当前 call；`close` OPEN→CLOSED | opener owns；call blocking；only requestStop concurrent；close不与call并发；closed后 descriptor可读，其它call `NOT_READY` |
-| `RawMemoryCapability` | `OPEN ↔ INVOKING → OWNERSHIP_UNKNOWN/CLOSED` | addressSpaces/read/write/query/allocate串行；allocate UNKNOWN→OWNERSHIP_UNKNOWN并立即关闭underlying session；normal close→CLOSED | adapter owns；requestStop only concurrent；OWNERSHIP_UNKNOWN/CLOSED后descriptor可读、其它call NOT_READY；close幂等且不得猜测free unknown allocation |
+| `RawMemoryCapability` | `OPEN ↔ INVOKING → OWNERSHIP_UNKNOWN/CLOSED` | addressSpaces/read/write/query/allocate串行；allocate UNKNOWN→OWNERSHIP_UNKNOWN并立即关闭underlying session；normal close逆序终结children后→CLOSED | adapter owns；requestStop only concurrent；OWNERSHIP_UNKNOWN/CLOSED后descriptor可读、其它call NOT_READY；close幂等且不得猜测free unknown allocation；既有FREE_UNKNOWN/CLOSED_FAILED/CLOSED_UNKNOWN使首次parent close aggregate CLEANUP_FAILURE，不能静默 |
 | UI entry session | `OPEN ↔ COMPOSED → INVALID/CLOSED` | 首次 Content进入 COMPOSED、composition dispose回 OPEN；freeze仅 latest READY且 OPEN/COMPOSED；render error→INVALID；close仅在composition已dispose后 | Host owns/UI thread；最多一 composition；close idempotent；INVALID只允许 close |
 | Provider/Tool UI handle | `CURRENT → RETIRING → CLOSED` | select得到 CURRENT；replace/release/parent-close→RETIRING；最后 composition dispose→CLOSED；freeze仅CURRENT | Host directory sole owner；backend/provider只有 select/Content/freeze；CLOSED所有call `NOT_READY` |
 | `OutputBatch` | `OPEN → PUBLISHED/ABORTED → CLOSED` | open writer仅OPEN；全部 writers成功closed且revision current时 publish原子 OPEN→PUBLISHED；abort OPEN→ABORTED；close OPEN先abort再CLOSED，terminal close→CLOSED | job owns，single thread；publish/abort不并发；repeat publish是 CONTRACT_FAILURE；repeat abort在ABORTED no-op、PUBLISHED为 CONTRACT_FAILURE；abort/close cleanup失败先terminal再抛 `CLEANUP_FAILURE`，Host捕获为独立 cleanup fact；close idempotent |
@@ -477,7 +508,7 @@ UI entry/session create、`Content`、freeze、composition disposal、close 均�
 | `MaterializedArtifactLease` | `OPEN → CLOSED` | opaquePath仅OPEN；close撤销路径/删除owned materialization | caller owns，single thread；close idempotent；after close `NOT_READY` |
 | Document/Artifact opened `InputStream` | `OPEN → CLOSED` | JDK InputStream read/close | caller owns；不并发；close idempotent；after close IOException；stream close不影响 handle |
 | Document/Artifact handle | `ACTIVE → EXPIRED` | descriptor始终可读；open/materialize仅ACTIVE；owner context/lease close→EXPIRED | context owns；EXPIRED open/materialize `NOT_READY`，descriptor仍可审计 |
-| `OwnedMemoryRegion` | `ALLOCATED → FREED/FREE_UNKNOWN/FREE_FAILED → CLOSED_RELEASED/CLOSED_UNKNOWN/CLOSED_FAILED` | `facts/read/write`仅ALLOCATED；normal free按§10 mapping；parent shutdown/allocate-UNKNOWN执行至多一次逆序free并冻结terminal disposition | RawMemoryCapability child owner；single thread；所有 CLOSED_* 后 facts/read/write/free为 NOT_READY、close幂等no-op；UNKNOWN/FAILED disposition作为Host cleanup fact保留且不重试；external addresses从不产生 region |
+| `OwnedMemoryRegion` | `ALLOCATED → FREED/FREE_UNKNOWN/FREE_FAILED → CLOSED_RELEASED/CLOSED_UNKNOWN/CLOSED_FAILED` | `facts/read/write`仅ALLOCATED；normal free按§10 mapping；parent shutdown/allocate-UNKNOWN执行至多一次逆序free并冻结terminal disposition | RawMemoryCapability child owner；single thread；所有 CLOSED_* 后 facts/read/write/free为 NOT_READY、close幂等no-op；UNKNOWN/FAILED disposition由adapter aggregate exception与Host-owned capability ledger共同保留且不重试；external addresses从不产生 region |
 | `WebUiSession` | `OPEN ↔ COMPOSED → CLOSED` | Content UI thread；dispose回OPEN；close须先dispose，取消 outstanding并CLOSED | Host UI owns；close idempotent；late request/response稳定 CANCELLED，不调用 bridge |
 | `CustomRuntimeGateway/Inbox` | `UNBOUND → BOUND → CLOSING → CLOSED` | Host bind exact UI/runtime identities；send/receive/respond仅BOUND；runtime terminal、UI close或 trust revoke→CLOSING并拒绝新请求，取消outstanding后CLOSED | Host transport owns；ordered bounded queue；plugin只处理typed messages；revoke后的 blocked receive为 `NOT_AUTHORIZED`，normal terminal/close为 `CANCELLED`；late response丢弃并记 contract fact |
 
@@ -512,25 +543,27 @@ Contexts exact members：
 
 | context | members |
 |---|---|
-| `BackendUiContext` | exact component/catalog generation、`PluginStrings`、`UiStatusSink`、namespaced `PluginUiStateStore`、`PreparationController`、`BackendProviderUiDirectory` |
-| `BackendProviderUiContext` | exact component + parent/slot/contract、strings/status/state、preparation、declared `ToolUiDirectory` |
-| `ToolUiContext` | exact component + declared inputs、strings/status/state、preparation |
-| `CustomExecutorUiContext` | exact component、strings/status/state、`ScriptArtifactStore`、optional `WebUiPlatformHost` |
+| `BackendUiContext` | exact component/catalog generation、`PluginStrings`、`UiStatusSink`、namespaced `PluginUiStateStore`、`PreparationController`、`BackendProviderUiDirectory`、`UserArtifactExchange` |
+| `BackendProviderUiContext` | exact component + parent/slot/contract、strings/status/state、preparation、declared `ToolUiDirectory`、`UserArtifactExchange` |
+| `ToolUiContext` | exact component + declared inputs、strings/status/state、preparation、`UserArtifactExchange` |
+| `CustomExecutorUiContext` | exact component、strings/status/state、`ScriptArtifactStore`、`UserArtifactExchange`、optional `WebUiPlatformHost` |
 
 严禁 Host ViewModel/navigation/Android Context/resource id/Desktop window/filesystem/DI。Compose state、Flow、coroutine可留在 plugin implementation，不跨合同。
 
-`UiStatusSink.publish(UiStatus)` 接受 `revision: Long`（从0单调递增）、`state: READY/BUSY/NOT_READY/FAILED`、optional component-bound `PluginMessageRef`；同/旧 revision 拒绝。`canFreeze` 只由 `latest.state==READY` 且 snapshot validation 推导，不另设矛盾字段。freeze 仅 UI thread、只接收 latest READY revision；否则 `STALE_REVISION/NOT_READY`。snapshot immutable：
+`UiStatusSink.publish(UiStatus)` 接受 `revision: Long`（从0单调递增）、`state: READY/BUSY/NOT_READY/FAILED`、optional component-bound `PluginMessageRef`；同/旧 revision 拒绝。Provider/Tool handle只通过 `@Composable fun status(): UiStatus` 向父UI暴露状态；读取必须订阅Host-owned Compose snapshot，revision/state/message变化必定使读取它的父composition失效并重组。`canFreeze` 只由最新status为READY且snapshot validation推导，不另设矛盾字段。freeze 仅 UI thread、只接收 latest READY revision；否则 `STALE_REVISION/NOT_READY`。freeze可按同一READY revision重复取得等价immutable snapshot，不代表提交或转移owner。snapshot immutable：
 
 - `BackendUiSnapshot` = exact backend、catalog generation、revision、backend-owned execution configuration Document、exact selected provider binding refs。
 - `ProviderUiSnapshot` = exact provider/parent/slot/contract、catalog generation、revision、provider-owned physical Document/Artifact refs。
 - `ToolUiSnapshot` = exact tool、revision、published Documents/Artifacts。
-- `ScriptArtifact` = language id、content hash、exact Custom component、optional verified local WebUI bundle ref。
+- `ScriptArtifact` = language id、source Artifact（descriptor digest即content hash）、exact Custom component、optional `VerifiedWebBundleRef(artifact,entryPath,sha256)`。
 
-Backend only gets mutually matched provider candidates. `select(slotId, exactProvider)` atomically declares the per-slot selection and returns a non-closeable `BackendProviderUiHandle` with descriptor/`@Composable Content()`/`freeze(revision)`；Host directory is sole lease owner. Re-selecting the same exact provider returns the same current handle。Selecting another provider atomically makes the old handle `RETIRING` and the new handle `CURRENT`；`release(slotId)` similarly retires current。`Content()` internally registers a composition lease with Host on enter and unregisters on Compose disposal；a retiring handle closes exactly once after its last composition disposes, or immediately if never composed。freeze only works on CURRENT。Parent backend session close first disposes root/child compositions, then Host force-retires and reverse-closes all remaining handles。Backend chooses and places Content but never calls close or retains handle beyond parent session。Tool directory uses the same per-dependency-slot select/release protocol。
+Backend only gets mutually matched provider candidates. `select(slotId, exactProvider)` atomically declares the per-slot selection and returns a non-closeable `BackendProviderUiHandle` with descriptor/`@Composable Content()`/`freeze(revision)`；Host directory is sole lease owner. Re-selecting the same exact provider returns the same current handle。Selecting another provider atomically makes the old handle `RETIRING` and the new handle `CURRENT`；`release(slotId)` similarly retires current。`Content()` internally registers a composition lease with Host on enter and unregisters on Compose disposal；a retiring handle closes exactly once after its last composition disposes, or immediately if never composed。freeze only works on CURRENT。Parent backend session close first disposes root/child compositions, then Host force-retires and reverse-closes all remaining handles。Backend chooses and places Content but never calls close or retains handle beyond parent session。Interactive Tool UI uses the analogous `selectUi/currentUi/releaseUi` lease protocol；headless Tool never enters this lifecycle。
 
-For `interactive=false` data-only provider，Host handle的 `Content()` 是稳定 empty composition，`latestStatus=READY revision 0`，`freeze(0)`只投影已验证 static exports；它不生成字段、默认值或 fallback form。这样上游可只发布新 profile/config package而不重发 backend/APK。`interactive=true` 才装载 provider UI entry并接受动态 revision。
+For `interactive=false` data-only provider，Host handle的 `Content()` 是稳定 empty composition，`status()`恒为READY revision 0，`freeze(0)`只投影已验证 static exports；它不生成字段、默认值或 fallback form。这样上游可只发布新 profile/config package而不重发 backend/APK。`interactive=true` 才装载 provider UI entry并接受动态 revision。
 
-`PreparationController.executeBlocking(PreparationRequest): PreparationResult` is finite/blocking and rejects UI/composition thread. Plugin UI MAY call it from its own worker/coroutine, publish BUSY then READY；controller has `requestStop(jobIdentity)` but no Future/poll API。`PreparationRequest` carries exact job、input revision、declared input handles。stale completion cannot publish into newer revision。
+`PreparationController.executeBlocking(PreparationRequest): PreparationResult` is finite/blocking and rejects UI/composition thread. Plugin UI MAY call it from its own worker/coroutine, publish BUSY then READY；controller has `requestStop(jobIdentity)` but no Future/poll API。`PreparationRequest` carries exact job、selection slot、input revision、declared input handles和parameter Documents；stale completion cannot publish into newer revision。
+
+Provider先从declared `ToolUiDirectory.descriptor(slot)`取得exact Tool与job ids，再由Host controller顺序执行各自job。`interactive=false` 的headless Extractor/Decoder/Serializer不创建`ToolUiHandle`：provider直接用descriptor的exact Tool调用`PreparationController.resolve/executeBlocking`，job result和provider自己的status是唯一进度/ready语义。只有`interactive=true`时才能`selectUi`、嵌入Content并freeze Tool-owned配置/输出；对headless Tool调用`selectUi`稳定返回`NOT_READY`，不存在synthetic UI/lease。`PreparationJob`不得递归启动另一个job，本版不增加通用DAG/workflow engine。已知43499/43284/98260准备链由Provider UI显式串接有限job，真实headless多job consumer出现前不预造第二套orchestrator。
 
 #### 13.1 Complete UI support surface
 
@@ -556,20 +589,22 @@ data class VersionedUiValue(val version: Long, val value: PluginValue)
 data class BackendUiContext(
   val identity: PluginSessionIdentity, val strings: PluginStrings, val status: UiStatusSink,
   val state: PluginUiStateStore, val preparation: PreparationController,
-  val providers: BackendProviderUiDirectory)
+  val providers: BackendProviderUiDirectory, val objects: UserArtifactExchange)
 data class BackendProviderUiContext(
   val identity: PluginSessionIdentity, val parent: StableComponentRef, val slotId: String,
   val contractId: String, val contractVersion: ContractVersion, val strings: PluginStrings,
   val status: UiStatusSink, val state: PluginUiStateStore,
-  val preparation: PreparationController, val tools: ToolUiDirectory)
+  val preparation: PreparationController, val tools: ToolUiDirectory,
+  val objects: UserArtifactExchange)
 data class ToolUiContext(
   val identity: PluginSessionIdentity, val declaredInputs: PreparationInputDescriptors,
   val strings: PluginStrings, val status: UiStatusSink, val state: PluginUiStateStore,
-  val preparation: PreparationController)
+  val preparation: PreparationController, val objects: UserArtifactExchange)
 data class CustomExecutorUiContext(
   val identity: PluginSessionIdentity, val strings: PluginStrings, val status: UiStatusSink,
   val state: PluginUiStateStore, val scripts: ScriptArtifactStore,
-  val webUi: WebUiPlatformHost?, val runtime: CustomRuntimeGateway)
+  val objects: UserArtifactExchange, val webUi: WebUiPlatformHost?,
+  val runtime: CustomRuntimeGateway)
 
 interface BackendProviderUiDirectory {
   fun candidates(slotId: String): List<ProviderUiDescriptor>
@@ -579,7 +614,7 @@ interface BackendProviderUiDirectory {
 }
 interface BackendProviderUiHandle {
   val descriptor: ProviderUiDescriptor
-  val latestStatus: UiStatus
+  @Composable fun status(): UiStatus
   @Composable fun Content()
   fun freeze(expectedRevision: Long): ProviderUiSnapshot
 }
@@ -587,14 +622,17 @@ data class ProviderUiDescriptor(
   val provider: ExactComponentRef, val parent: StableComponentRef, val slotId: String,
   val contractId: String, val contractVersion: ContractVersion, val interactive: Boolean)
 
+data class ToolUiDescriptor(
+  val tool: ExactComponentRef, val interactive: Boolean, val jobIds: List<String>)
 interface ToolUiDirectory {
-  fun select(dependencySlotId: String): ToolUiHandle
-  fun current(dependencySlotId: String): ToolUiHandle?
-  fun release(dependencySlotId: String)
+  fun descriptor(dependencySlotId: String): ToolUiDescriptor
+  fun selectUi(dependencySlotId: String): ToolUiHandle
+  fun currentUi(dependencySlotId: String): ToolUiHandle?
+  fun releaseUi(dependencySlotId: String)
 }
 interface ToolUiHandle {
   val tool: ExactComponentRef
-  val latestStatus: UiStatus
+  @Composable fun status(): UiStatus
   @Composable fun Content()
   fun freeze(expectedRevision: Long): ToolUiSnapshot
 }
@@ -612,26 +650,54 @@ data class ToolUiSnapshot(
   val outputs: PublishedOutputSet)
 
 data class PreparationRequest(
-  val job: ResolvedPreparationJob, val inputRevision: Long, val inputs: PreparationInputHandles)
+  val job: ResolvedPreparationJob, val selectionSlotId: String,
+  val inputRevision: Long, val inputs: PreparationInputHandles,
+  val parameterDocuments: Map<String, PluginDocumentHandle>)
 data class PreparationInputDescriptors(
   val documents: Map<String, PluginDocumentDescriptor>,
   val artifacts: Map<String, PluginArtifactDescriptor>)
 data class PreparationInputHandles(
   val documents: Map<String, PluginDocumentHandle>,
   val artifacts: Map<String, PluginArtifactHandle>)
+enum class ObjectSelectionState { RESTORED, NONE, STALE, MISSING, CANCELLED }
+data class PreparationRestoreRequest(
+  val component: ExactComponentRef, val jobId: String, val selectionSlotId: String,
+  val expectedInputDigests: Map<String, Sha256>,
+  val expectedParameterDigests: Map<String, Sha256>)
+data class PreparationRestoreResult(
+  val state: ObjectSelectionState, val outputs: PublishedOutputSet?)
 interface PreparationController {
   fun resolve(component: ExactComponentRef, jobId: String): ResolvedPreparationJob
   fun executeBlocking(request: PreparationRequest): PreparationResult
+  fun restoreSelected(request: PreparationRestoreRequest): PreparationRestoreResult
+  suspend fun selectPrepared(request: PreparationRestoreRequest): PreparationRestoreResult
+  fun clearPreparedSelection(component: ExactComponentRef, jobId: String,
+    selectionSlotId: String): Boolean
   fun requestStop(job: PluginJobIdentity)
 }
 interface ScriptArtifactStore {
-  fun importArtifact(languageId: String, source: PluginArtifactHandle, webBundle: PluginArtifactHandle?): ScriptArtifact
-  fun create(languageId: String, utf8Source: ByteArray, webBundle: PluginArtifactHandle?): ScriptArtifact
+  fun importArtifact(languageId: String, source: PluginArtifactHandle,
+    webBundle: VerifiedWebBundleRef?): ScriptArtifact
+  fun create(languageId: String, utf8Source: ByteArray,
+    webBundle: VerifiedWebBundleRef?): ScriptArtifact
+}
+data class ArtifactSelectionRequest(
+  val selectionSlotId: String, val kindId: String, val target: TargetVariant?,
+  val allowedExtensions: List<String>)
+data class ArtifactSelectionResult(
+  val state: ObjectSelectionState, val artifact: PluginArtifactHandle?)
+interface UserArtifactExchange {
+  fun restoreArtifact(request: ArtifactSelectionRequest): ArtifactSelectionResult
+  suspend fun selectArtifact(request: ArtifactSelectionRequest): ArtifactSelectionResult
+  fun clearArtifactSelection(selectionSlotId: String): Boolean
+  suspend fun exportArtifact(artifact: PluginArtifactHandle, suggestedFileName: String): Boolean
 }
 class PluginUiException(val code: PluginFailureCode, val technicalDetail: String) : RuntimeException(technicalDetail)
 ```
 
-`PreparationController.resolve` 只接受当前 UI context声明可见的 exact component/job；Host从 manifest产生 fresh `PluginJobIdentity` 和 typed inputs/outputs。`PreparationInputDescriptors`/`PreparationInputHandles` 的 map是 ordered immutable snapshots，key为 manifest input id，execute前逐项匹配 resolved declarations。`PluginUiStateStore.compareAndSet` version mismatch 抛 `STALE_REVISION`；UI service methods contract failure统一抛 unchecked `PluginUiException`，因为 Compose signature不暴露 checked Java exception。它与 runtime `PluginException` 共享 code/detail invariant，普通 readiness仍由 status表达。
+`PreparationController.resolve` 只接受当前 UI context声明可见的 exact component/job；Host从 manifest产生 fresh `PluginJobIdentity` 和 typed inputs/outputs。`PreparationInputDescriptors`/`PreparationInputHandles` 的 map是 ordered immutable snapshots，key为 manifest input id，execute前逐项匹配 resolved declarations。`executeBlocking`成功publish后把record关联到 stable context + `selectionSlotId`；restore/select返回`RESTORED`时`outputs`必须非null且全部是当前UI lease的fresh handles，其它state必须null。`selectPrepared`是唯一可显示Host scoped saved-record picker的调用；`restoreSelected`不显示UI。`PluginUiStateStore.compareAndSet` version mismatch 抛 `STALE_REVISION`；UI service methods contract failure统一抛 unchecked `PluginUiException`，因为 Compose signature不暴露 checked Java exception。它与 runtime `PluginException` 共享 code/detail invariant，普通 readiness仍由 status表达。
+
+`UserArtifactExchange` 是Host-owned用户对象交换面，不是filesystem或Object Store management API。`selectArtifact`的Host picker只能在当前stable component + `selectionSlotId`下选择已有匹配对象或导入regular file；`restoreArtifact`无UI地恢复该selection。两者成功只签发当前UI lease的fresh Artifact handle，不暴露真实path、目录枚举、open-by-object-id、删除、pin或GC。result state按§7.1固定；contract/I/O failure抛`PluginUiException`。`exportArtifact`的false只表示用户取消。Import只产生raw Artifact；conf/json→Document必须经declared Decoder Tool，Document→conf/json必须经Serializer Tool；已有Artifact原样导出不加载Tool。suspend call由Host切换platform UI/IO线程并在session close时取消，不引入polling/Future API。
 
 ### 14. Unified i18n and state
 
@@ -641,7 +707,7 @@ class PluginUiException(val code: PluginFailureCode, val technicalDetail: String
 
 ### 15. Custom WebUI typed bridge
 
-WebUI belongs only to Custom Executor UI. `WebUiPlatformHost.createSession(VerifiedWebBundle, CustomRuntimeGateway)` returns `WebUiSession` with `@Composable Content()` and `close()`。Host固定 local-only policy，拒绝 network/file/navigation/popup/download/clipboard/custom URL/direct JVM bridge；only verified local assets load。Concrete Android/Desktop engines remain implementation choices。
+WebUI belongs only to Custom Executor UI. `WebUiPlatformHost.createSession(VerifiedWebBundleRef, CustomRuntimeGateway)` returns `WebUiSession` with `@Composable Content()` and `close()`。`VerifiedWebBundleRef` 是runtime API唯一bundle identity，freeze后仍保留artifact、entryPath和digest，不从manifest或文件名反推入口。Host固定 local-only policy，拒绝 network/file/navigation/popup/download/clipboard/custom URL/direct JVM bridge；only verified local assets load。Concrete Android/Desktop engines remain implementation choices。
 
 Bridge request is `(sessionId, monotonicallyIncreasingRequestId, methodId, PluginValue payload)`；response is exactly one `(requestId, completed/error, PluginValue)`。per-session ordered delivery、Host-fixed max 32 in-flight、active value budget和30 s timeout；close cancels outstanding and rejects late request/response。WebUI JSON projection对**每个** value使用 envelope `{ "t": token, "v": payload }`，NULL省略 `v`。token固定 `null/bool/i64/u64/decimal/string/bytes/list/object/document/artifact`；i64/u64/decimal的 `v` 是 canonical decimal string，bytes是RFC 4648 base64url无 padding，list是 envelope array，object是按 canonical key排序的 `[key,envelope]` array。Document/Artifact `v` 使用上述 descriptor字段名及顺序；provenance shape固定为 `{kind,producer:{publisherId,packageId,versionCode,platform,architecture,abi,variant,minimumPlatformVersion,dataOnly,semanticContentRoot},sourceLabel}`，`sourceLabel` absent时为 JSON null。target shape固定 `{platform,architecture,abi,variant,minimumPlatformVersion,dataOnly}`，version shape `{major,minor}`，SHA为lowercase hex。未知 token/field、duplicate field、非canonical number/base64/key order均拒绝。Malformed/over-budget input fails before Custom handler。
 
@@ -652,7 +718,6 @@ Web page cannot access CapabilityDirectory directly；it sends typed request to 
 Exact WebUI/runtime transport surface：
 
 ```kotlin
-data class VerifiedWebBundle(val artifact: PluginArtifactHandle, val entryPath: String, val sha256: Sha256)
 data class WebUiResponse(val requestId: Long, val completion: CapabilityCompletion,
   val payload: PluginValue, val reasonCode: String)
 interface CustomRuntimeGateway {
@@ -660,7 +725,7 @@ interface CustomRuntimeGateway {
   fun sendBlocking(methodId: String, payload: PluginValue): WebUiResponse
 }
 interface WebUiPlatformHost {
-  fun createSession(bundle: VerifiedWebBundle, gateway: CustomRuntimeGateway): WebUiSession
+  fun createSession(bundle: VerifiedWebBundleRef, gateway: CustomRuntimeGateway): WebUiSession
 }
 interface WebUiSession { @Composable fun Content(); fun close() }
 ```
@@ -679,7 +744,7 @@ Trust revoke mapping是唯一且与 abort policy分离：未 cutoff UI/preparati
 
 Trust key = publisher/package/versionCode/variant/target/semantic root。builtin seed grants only exact APK-indexed objects；publisher/name alone never trusted。Imported executable（DEX/JAR/class/native/WebUI active content/script engine）after integrity verification remains `NOT_GRANTED`；Host-owned confirmation UI grants exact object。content/version/target change never inherits。revoke denies new entries and closes non-cutoff UI/preparation；already cutoff run retains frozen runtime closure and continues，只有独立的显式 abort才按§11取消。WebUI channel按§15停止新输入，revoke从不声称rollback。Trust is not publisher authenticity or sandbox。
 
-Before RunHost creation Host freezes：backend execution Document、provider exact bindings/revisions、dependency/export/Host-operation exact bindings、all package versions/variants/roots、catalog generation、UI revision、execution domain and trust decision。Run reads no live catalog/UI。At runtime each exact package gets isolated child loader；UI/runtime loaders separate；UI no native path；runtime only own verified DSO directory。plugin dependencies never join JVM classpath。JNA ships inside needing plugin and remains child-owned。
+Before RunHost creation Host freezes：backend execution Document、provider exact bindings/revisions、dependency/export/Host-operation exact bindings、all package versions/variants/roots、catalog generation、UI revision、execution domain and trust decision。Host不信任plugin自行构造的 `PublishedOutputSet`/`ExactProviderBinding`：每个handle必须来自当前Object Store/atomic publication，output id匹配declaration，provider selection/revision与directory current一致。随后按§7.1取得cutoff-owned leases并重新绑定fresh runtime handles，成功后才关闭UI owner；Run reads no live catalog/UI。At runtime each exact package gets isolated child loader；UI/runtime loaders separate；UI no native path；runtime only own verified DSO directory。plugin dependencies never join JVM classpath。JNA ships inside needing plugin and remains child-owned。
 
 ```mermaid
 sequenceDiagram
@@ -714,16 +779,23 @@ sequenceDiagram
 | provider/dependency missing/ambiguous/cycle/version | resolver `NOT_READY/AMBIGUOUS_BINDING/DEPENDENCY_CYCLE/VERSION_CONFLICT` |
 | stale UI/preparation/catalog revision | UI/freezer `STALE_REVISION`，no partial publish/run |
 | handle digest/identity mismatch | object store `IDENTITY_MISMATCH`，object excluded |
+| user artifact/prepared picker cancel or export cancel | selection result `CANCELLED`；export returns false；no selection/object/output mutation |
+| scoped restore has no selection / stale facts / missing object | result `NONE/STALE/MISSING`；STALE/MISSING atomically drop unusable selection/record roots，no substitute handle |
+| user import/export I/O or invalid regular file | `PluginUiException(IO_FAILURE/INVALID_INPUT)`；staging aborted，no filesystem path exposed |
+| headless Tool UI requested | `ToolUiDirectory.selectUi` throws `PluginUiException(NOT_READY)`；job remains callable through descriptor + controller |
+| UI handle→cutoff rebind partial failure | freezer reverse-closes newly acquired leases；old UI owner remains valid until rollback completes，run not created |
 | ordinary domain refusal/failure | typed report/result, not exception |
 | undeclared operation/wrong contract | `NOT_AUTHORIZED/UNSUPPORTED_API` before effect |
 | illegal lifecycle/malformed return/uncaught throwable | `CONTRACT_FAILURE`; disposable owner process/component generation tainted |
 | process death after possible effect | Host transport failure + domain/effect UNKNOWN/HELD as evidence allows |
 | close failure after valid report | preserve report + separate `CLEANUP_FAILURE` |
+| raw prior FREE_UNKNOWN at parent close | adapter aggregate `CLEANUP_FAILURE` + Host capability ledger preserves original UNKNOWN；no retry |
 | WebUI malformed/over budget | bridge closed error before handler |
 
 ### 18. Explicit rejected alternatives
 
 - no fifth Requirement/Information Provider/Action component;
+- no storage plugin replacing Host Object Store、plugin-visible global object enumeration/open-by-id/delete/GC;
 - no Host-owned form schema/UI DSL/backend ViewModel/native module;
 - no second registry、global reactive pipeline、runtime DI/service locator or SAT solver;
 - no active-session hot swap、v1 adapter、arbitrary reflection/JVM/JNA bridge;
@@ -731,16 +803,18 @@ sequenceDiagram
 - no ZIP byte hash、fixed archive/entry/file limits or deterministic ZIP requirement;
 - no promised rollback for arbitrary memory/kernel effects;
 - no arbitrary parallel invocation until a real consumer requires it。
+- no recursive PreparationJob invocation or generic preparation DAG engine until a headless multi-job consumer exists；current provider/tool chains are finite Host-controlled UI orchestration。
 
 ### 19. Source implementation batches unlocked only after approval
 
-本 design 获作者自检、critic 关闭和用户明确认可后，只开放后继 SDK source batch：
+本 design 增量获作者自检、critic 关闭和用户明确认可后，只开放后继 SDK source batch；已经存在的 `:plugin:api` v2 source 必须先按本次公开合同差异修正，不能因旧批次已落地而绕过新 gate：
 
-1. `:plugin:core` v2 identity/manifest codec + generated schema conformance；
-2. `:plugin:api` v2 exact Java types/interfaces + ABI dump；
-3. `:plugin:ui-api` Android/Desktop shared Compose contract；
-4. `:plugin:testkit` valid/invalid packages、lifecycle、classloader、Compose fixtures；
-5. convention plugin thin package assembly。
+1. `:plugin:api` corrective ABI：`PluginValueWire`/resolver、`VerifiedWebBundleRef`/`ScriptArtifact`、raw cleanup aggregate semantics + ABI dump；
+2. `:plugin:ui-api` Android/Desktop shared Compose contract，包括 observable status、headless Tool resolution、scoped restore/select 与 `UserArtifactExchange`；
+3. `:plugin:testkit` valid/invalid packages、lifecycle、object-store/rebind、classloader、Compose fixtures；
+4. 尚未完成的 convention plugin thin package assembly。
+
+`8795a55e` 已完成且本增量未改变的 `:plugin:core` 不在上述授权中，不重复实施。原批状态/证据仍归 `gl-ry9`；本增量的批准与后继纠正批只认 `gl-dfl`。
 
 它仍不自动授权 Host integration、Diagnose migration 或真实 backend。每个后继批继续按依赖串行、各自验证/审查/设备门执行。
 
@@ -756,19 +830,22 @@ sequenceDiagram
 4. 非作者 design-critic 按守则/AGENTS/CDA 独立审查；blocking finding 必须按原条件关闭。
 5. 用户明确认可本 exact design；工具 `ready`、critic 通过和 Beads status都不替代用户认可。
 
-### 21. Source conformance required by the next batch
+### 21. Source conformance split by implementation owner
+
+下一 SDK source batch只证明 public ABI/schema 与 testkit reference fixtures；其中 Object Store、user exchange、cutoff rebind和Compose loader的真实 Host 行为，必须在后继 Host integration批按同一行判据重新以 production implementation证明，不能用 testkit fake替代，也不因本 design批准提前授权Host源码。
 
 | area | required observable proof |
 |---|---|
 | ABI | Java reflection/API dump exact matches section 6–13；public runtime无 Kotlin/Compose/Android/JNA/Host implementation type。 |
 | schema | JSON Schema + strict parser + semantic validator同源 fixtures；duplicate key/path/class、undeclared file、wrong hash/target/ABI、four-role union、provider mutual match。 |
-| values | canonical codec round trip/golden bytes；uint/decimal/bytes/order/budget/WebUI tagged JSON。 |
+| values | one public `PluginValueWire` canonical codec round trip/golden bytes；uint/decimal/bytes/order/budget/WebUI tagged JSON；scoped resolver missing/mismatch拒绝。 |
 | lifecycle | model tests cover one-shot、concurrent stop、no concurrent close、idempotent close、partial construction reverse close、close failure composition。 |
-| publication | partial/cancel/stale/multi-output atomicity and exact handle digest。 |
+| publication/object store | SDK batch：publisher/record/rebind contract fixtures覆盖partial/cancel/stale/multi-output与rollback；Host batch：production store证明exact digest、导入与prepared selection在UI重建/app restart后恢复fresh handles、NONE/STALE/MISSING/CANCELLED、clear/GC roots、freeze/export、UI handle→fresh cutoff handle rebind与partial rollback。 |
 | resolution/trust | missing/ambiguous/cycle/version、ordinary non-enumeration、Custom frozen enumeration、root-change grant loss、revoke/cutoff。 |
 | classloading | protected namespace、duplicate class、UI/runtime split、UI no native path、plugin-private JNA/DSO owner。 |
-| Compose | same final API Android dynamic DEX and Desktop JAR create/recompose/status/freeze/dispose/close；provider embedding and sole Host lease close owner。 |
-| reports/raw memory | legal result matrix、unknown preservation、partial transfer、owned vs external address cleanup。 |
+| Compose | SDK batch：shared API与test composition fixture；Host batch：Android dynamic DEX/Desktop JAR create/recompose/status/freeze/dispose/close，provider/Tool status触发父composition、provider embedding、finite Tool chain、user import/export cancel/failure与sole Host lease close owner。 |
+| reports/raw memory | legal result matrix、unknown preservation、partial transfer、owned vs external address cleanup；prior FREE_UNKNOWN使首次parent close非静默且Host ledger保留原结果。 |
+| Custom/WebUI | `ScriptArtifact` storage/freeze保留verified Artifact + entryPath + digest；错误entryPath/digest拒绝且不从文件名/manifest猜测。 |
 
 上述是 SDK source 的 host/build conformance，不是攻击成功。真实 backend/native/设备行为继续服从适用 AVD/真机门。
 
@@ -778,10 +855,10 @@ sequenceDiagram
 
 本批只有同时满足以下条件才可关闭：
 
-- manifest schema、全部 public type/method/value/error/threading/ownership/state/abort/trust/classloader/WebUI contracts无待源码临场决定的 public seam；
+- manifest schema、全部 public type/method/value/error/threading/ownership/state/abort/trust/classloader/WebUI contracts无待源码临场决定的 public seam；Host Object Store只共享数据面而不泄漏管理面，用户文件交换、持久preparation records和cutoff rebind均有唯一owner；
 - 五份 OpenSpec specs 与本 design strict PASS；
 - 作者自检完成并修正；
 - non-author design-critic 的 blocker 均按原条件关闭；important/suggestion 按上位审查规则接受、反驳或有理由延期，不自行升级为阻断；
-- 用户明确认可 `P-BACKEND-X-002/批次01`。
+- 用户明确认可本次 `P-BACKEND-X-002/批次01` 调用链缺口设计增量；旧批准不自动覆盖新增公开合同。
 
 关闭只表示“允许开始 SDK-v2 source batch”。它不表示 source、Host、Diagnose、43499/43284/98260、Custom、AVD 或真机已实现/通过。任何改变四角色、owner、调用方向、trust/cutoff、公开 ABI 或验收判据的差异都必须重开相应设计 gate；机械实现不得借 source 偏离本合同。
