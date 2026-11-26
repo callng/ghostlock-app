@@ -420,6 +420,8 @@ final class RawMemoryAdapter implements RawMemoryCapability {
         private final String token;
         private final RawRegionFacts facts;
         private RegionState state = RegionState.ALLOCATED;
+        private PluginException terminalCloseFailure;
+        private boolean terminalFailureReportedToParent;
 
         private Region(String token, RawRegionFacts facts) {
             this.token = token;
@@ -470,11 +472,15 @@ final class RawMemoryAdapter implements RawMemoryCapability {
                 case FAILED -> throw new PluginException(PluginFailureCode.IO_FAILURE, "region free failed");
                 case CANCELLED -> {
                     state = RegionState.FREE_UNKNOWN;
-                    throw new PluginException(PluginFailureCode.CANCELLED, "region free cancelled");
+                    terminalCloseFailure = new PluginException(
+                            PluginFailureCode.CANCELLED, "region free cancelled");
+                    throw terminalCloseFailure;
                 }
                 case UNKNOWN -> {
                     state = RegionState.FREE_UNKNOWN;
-                    throw new PluginException(PluginFailureCode.UNKNOWN_EFFECT, "region free effect unknown");
+                    terminalCloseFailure = new PluginException(
+                            PluginFailureCode.UNKNOWN_EFFECT, "region free effect unknown");
+                    throw terminalCloseFailure;
                 }
             }
         }
@@ -482,18 +488,26 @@ final class RawMemoryAdapter implements RawMemoryCapability {
         @Override
         public void close() throws PluginException {
             try {
-                closeFromParent();
+                closeRegion(false);
             } catch (PluginException | RuntimeException failure) {
                 throw cleanupFailure("owned region cleanup failed", failure);
             }
         }
 
         private void closeFromParent() throws PluginException {
-            if (state == RegionState.CLOSED
-                    || state == RegionState.CLOSED_FAILED
-                    || state == RegionState.CLOSED_UNKNOWN) return;
+            closeRegion(true);
+        }
+
+        private void closeRegion(boolean fromParent) throws PluginException {
+            if (state == RegionState.CLOSED) return;
+            if (state == RegionState.CLOSED_FAILED || state == RegionState.CLOSED_UNKNOWN) {
+                reportTerminalFailureToParent(fromParent);
+                return;
+            }
             if (state == RegionState.FREE_UNKNOWN) {
                 state = RegionState.CLOSED_UNKNOWN;
+                reportTerminalFailureToParent(fromParent);
+                if (!fromParent) throw terminalCloseFailure;
                 return;
             }
             if (state == RegionState.FREED) {
@@ -504,10 +518,19 @@ final class RawMemoryAdapter implements RawMemoryCapability {
                 free();
                 state = RegionState.CLOSED;
             } catch (PluginException failure) {
+                terminalCloseFailure = failure;
                 state = failure.code() == PluginFailureCode.CANCELLED
                                 || failure.code() == PluginFailureCode.UNKNOWN_EFFECT
                         ? RegionState.CLOSED_UNKNOWN : RegionState.CLOSED_FAILED;
+                terminalFailureReportedToParent = fromParent;
                 throw failure;
+            }
+        }
+
+        private void reportTerminalFailureToParent(boolean fromParent) throws PluginException {
+            if (fromParent && !terminalFailureReportedToParent) {
+                terminalFailureReportedToParent = true;
+                throw terminalCloseFailure;
             }
         }
 

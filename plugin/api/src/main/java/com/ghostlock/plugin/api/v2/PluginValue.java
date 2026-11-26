@@ -121,6 +121,10 @@ public abstract class PluginValue {
         return ((byte[]) require(Tag.BYTES)).clone();
     }
 
+    int byteValueLength() {
+        return ((byte[]) require(Tag.BYTES)).length;
+    }
+
     @SuppressWarnings("unchecked")
     public List<PluginValue> listValue() {
         return (List<PluginValue>) require(Tag.LIST);

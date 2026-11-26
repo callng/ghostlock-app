@@ -48,6 +48,26 @@ final class ApiValidation {
         return value;
     }
 
+    static String normalizedRelativePath(String value, String name) {
+        text(value, name);
+        if (value.startsWith("/") || value.endsWith("/") || value.indexOf('\\') >= 0) {
+            throw new IllegalArgumentException(name + " must be a normalized relative path");
+        }
+        for (String segment : value.split("/", -1)) {
+            if (segment.isEmpty() || segment.equals(".") || segment.equals("..")) {
+                throw new IllegalArgumentException(name + " must be a normalized relative path");
+            }
+            for (int offset = 0; offset < segment.length(); ) {
+                int codePoint = segment.codePointAt(offset);
+                if (Character.isISOControl(codePoint)) {
+                    throw new IllegalArgumentException(name + " contains a control character");
+                }
+                offset += Character.charCount(codePoint);
+            }
+        }
+        return value;
+    }
+
     static String technicalDetail(String value) {
         nonNull(value, "technicalDetail");
         validateUnicode(value, "technicalDetail");

@@ -84,9 +84,32 @@ public final class RawMemoryTest {
         OwnedMemoryRegion region = raw.allocate(new RawAddressSpaceId("kernel"), 16, 8);
         PluginException failure = assertThrows(PluginException.class, region::free);
         assertEquals(PluginFailureCode.UNKNOWN_EFFECT, failure.code());
-        region.close();
+        PluginException childClose = assertThrows(PluginException.class, region::close);
+        assertCleanupPreserves(childClose, PluginFailureCode.UNKNOWN_EFFECT);
+        PluginException parentClose = assertThrows(PluginException.class, raw::close);
+        assertCleanupPreserves(parentClose, PluginFailureCode.UNKNOWN_EFFECT);
+        assertEquals(1, handle.invocations.getOrDefault("region-free", 0).intValue());
+        assertEquals(1, handle.closeCount);
         raw.close();
         assertEquals(1, handle.invocations.getOrDefault("region-free", 0).intValue());
+        assertEquals(1, handle.closeCount);
+    }
+
+    @Test
+    public void regionFreeCancellationRemainsVisibleAtParentClose() throws Exception {
+        FakeHandle handle = readyHandle();
+        handle.enqueue("allocate", completed(allocation("region-1", 0x2000)));
+        handle.enqueue("region-free", new CapabilityResult(
+                CapabilityCompletion.CANCELLED, PluginValue.nullValue(),
+                "cancelled", Optional.empty()));
+        RawMemoryCapability raw = RawMemory.open(handle);
+        OwnedMemoryRegion region = raw.allocate(new RawAddressSpaceId("kernel"), 16, 8);
+        PluginException failure = assertThrows(PluginException.class, region::free);
+        assertEquals(PluginFailureCode.CANCELLED, failure.code());
+        PluginException parentClose = assertThrows(PluginException.class, raw::close);
+        assertCleanupPreserves(parentClose, PluginFailureCode.CANCELLED);
+        assertEquals(1, handle.invocations.getOrDefault("region-free", 0).intValue());
+        raw.close();
     }
 
     @Test
@@ -164,6 +187,32 @@ public final class RawMemoryTest {
         assertEquals(1, handle.closeCount);
     }
 
+    @Test
+    public void priorChildCloseFailureIsAggregatedWhileOtherChildrenStillClose() throws Exception {
+        FakeHandle handle = readyHandle();
+        handle.enqueue("allocate", completed(allocation("region-1", 0x2000)));
+        handle.enqueue("allocate", completed(allocation("region-2", 0x3000)));
+        handle.enqueue("region-free", new CapabilityResult(
+                CapabilityCompletion.FAILED, PluginValue.nullValue(),
+                "failed", Optional.empty()));
+        handle.enqueue("region-free", completed(PluginValue.nullValue()));
+        RawMemoryCapability raw = RawMemory.open(handle);
+        OwnedMemoryRegion first = raw.allocate(new RawAddressSpaceId("kernel"), 16, 8);
+        OwnedMemoryRegion second = raw.allocate(new RawAddressSpaceId("kernel"), 16, 8);
+
+        PluginException childClose = assertThrows(PluginException.class, second::close);
+        assertCleanupPreserves(childClose, PluginFailureCode.IO_FAILURE);
+        PluginException parentClose = assertThrows(PluginException.class, raw::close);
+        assertCleanupPreserves(parentClose, PluginFailureCode.IO_FAILURE);
+        assertEquals(List.of("region-2", "region-1"), handle.freedRegionTokens);
+        assertEquals(1, handle.closeCount);
+        assertThrows(IllegalStateException.class, first::facts);
+        assertThrows(IllegalStateException.class, second::facts);
+        raw.close();
+        assertEquals(2, handle.freedRegionTokens.size());
+        assertEquals(1, handle.closeCount);
+    }
+
     private static FakeHandle readyHandle() {
         FakeHandle handle = new FakeHandle(descriptor("ghostlock.raw-memory", operations()));
         PluginValue space = PluginValue.ofObject(Map.of(
@@ -216,6 +265,14 @@ public final class RawMemoryTest {
 
     private static CapabilityResult unknown(PluginValue value) {
         return new CapabilityResult(CapabilityCompletion.UNKNOWN, value, "unknown", Optional.empty());
+    }
+
+    private static void assertCleanupPreserves(
+            PluginException cleanup, PluginFailureCode originalCode) {
+        assertEquals(PluginFailureCode.CLEANUP_FAILURE, cleanup.code());
+        assertEquals(1, cleanup.getSuppressed().length);
+        PluginException original = (PluginException) cleanup.getSuppressed()[0];
+        assertEquals(originalCode, original.code());
     }
 
     private static PluginCapabilityDescriptor descriptor(

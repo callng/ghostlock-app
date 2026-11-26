@@ -81,6 +81,35 @@ public final class V2ContractTest {
                 () -> new Sha256("AA".repeat(32)));
     }
 
+    @Test
+    public void verifiedWebBundleRetainsEntryPathAndExactDigest() {
+        TargetVariant target = new TargetVariant(
+                PluginPlatform.ANDROID, PluginArchitecture.ARM64,
+                "arm64-v8a", "release", 28, false);
+        ExactPackageRef exactPackage = new ExactPackageRef(
+                new PackageReleaseRef(new StablePackageRef("publisher", "package"), 1),
+                target, new Sha256("00".repeat(32)));
+        ExactComponentRef custom = new ExactComponentRef(
+                exactPackage, "custom", PluginComponentKind.CUSTOM_EXECUTOR);
+        Sha256 digest = new Sha256("11".repeat(32));
+        PluginArtifactHandle bundle = artifact(new PluginArtifactDescriptor(
+                "web-bundle", target, "bundle", digest,
+                new PluginProvenance(ProvenanceKind.IMPORTED, exactPackage, Optional.empty())));
+
+        VerifiedWebBundleRef verified = new VerifiedWebBundleRef(
+                bundle, "ui/nested/index.html", digest);
+        ScriptArtifact script = new ScriptArtifact(
+                "lua", bundle, custom, Optional.of(verified));
+        assertEquals("ui/nested/index.html", script.verifiedWebBundle().orElseThrow().entryPath());
+        assertEquals(digest, script.verifiedWebBundle().orElseThrow().sha256());
+        assertThrows(IllegalArgumentException.class,
+                () -> new VerifiedWebBundleRef(bundle, "../index.html", digest));
+        assertThrows(IllegalArgumentException.class,
+                () -> new VerifiedWebBundleRef(bundle, "/index.html", digest));
+        assertThrows(IllegalArgumentException.class,
+                () -> new VerifiedWebBundleRef(bundle, "index.html", new Sha256("22".repeat(32))));
+    }
+
     private static boolean legal(DomainCompletion completion, ExternalEffectState effect) {
         return switch (completion) {
             case COMPLETED -> effect != ExternalEffectState.UNKNOWN;
@@ -103,8 +132,17 @@ public final class V2ContractTest {
     }
 
     private static PluginArtifactHandle artifact(TargetVariant target) {
+        ExactPackageRef producer = new ExactPackageRef(
+                new PackageReleaseRef(new StablePackageRef("publisher", "package"), 1),
+                target, new Sha256("00".repeat(32)));
+        return artifact(new PluginArtifactDescriptor(
+                "artifact", target, "artifact", new Sha256("11".repeat(32)),
+                new PluginProvenance(ProvenanceKind.IMPORTED, producer, Optional.empty())));
+    }
+
+    private static PluginArtifactHandle artifact(PluginArtifactDescriptor descriptor) {
         return new PluginArtifactHandle() {
-            @Override public PluginArtifactDescriptor descriptor() { return null; }
+            @Override public PluginArtifactDescriptor descriptor() { return descriptor; }
             @Override public java.io.InputStream openStream() { return null; }
             @Override public MaterializedArtifactLease materializeReadOnly() { return null; }
         };

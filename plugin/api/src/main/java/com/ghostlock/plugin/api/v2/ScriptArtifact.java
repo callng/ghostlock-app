@@ -6,7 +6,7 @@ public record ScriptArtifact(
         String languageId,
         PluginArtifactHandle source,
         ExactComponentRef customExecutor,
-        Optional<PluginArtifactHandle> verifiedWebBundle) {
+        Optional<VerifiedWebBundleRef> verifiedWebBundle) {
     public ScriptArtifact {
         languageId = ApiValidation.stableCode(languageId, "languageId");
         source = ApiValidation.nonNull(source, "source");

@@ -679,6 +679,14 @@ TYPE com.ghostlock.plugin.api.v2.PluginValueBudget record public final
   METHOD public long maxStringUtf8Bytes()
   METHOD public final java.lang.String toString()
 
+TYPE com.ghostlock.plugin.api.v2.PluginValueHandleResolver interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginArtifactHandle artifact(com.ghostlock.plugin.api.v2.PluginArtifactDescriptor) throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginDocumentHandle document(com.ghostlock.plugin.api.v2.PluginDocumentDescriptor) throws com.ghostlock.plugin.api.v2.PluginException
+
+TYPE com.ghostlock.plugin.api.v2.PluginValueWire class public final
+  METHOD public static com.ghostlock.plugin.api.v2.PluginValue decode(byte[],com.ghostlock.plugin.api.v2.PluginValueBudget,com.ghostlock.plugin.api.v2.PluginValueHandleResolver) throws com.ghostlock.plugin.api.v2.PluginException
+  METHOD public static byte[] encode(com.ghostlock.plugin.api.v2.PluginValue,com.ghostlock.plugin.api.v2.PluginValueBudget) throws com.ghostlock.plugin.api.v2.PluginException
+
 TYPE com.ghostlock.plugin.api.v2.PreparationEntryPoint interface public abstract
   METHOD public abstract com.ghostlock.plugin.api.v2.PreparationJob createJob(com.ghostlock.plugin.api.v2.PreparationJobContext) throws com.ghostlock.plugin.api.v2.PluginException
 
@@ -831,15 +839,15 @@ TYPE com.ghostlock.plugin.api.v2.ResolvedPreparationJob record public final
   METHOD public final java.lang.String toString()
 
 TYPE com.ghostlock.plugin.api.v2.ScriptArtifact record public final
-  RECORD_COMPONENTS java.lang.String languageId,com.ghostlock.plugin.api.v2.PluginArtifactHandle source,com.ghostlock.plugin.api.v2.ExactComponentRef customExecutor,java.util.Optional<com.ghostlock.plugin.api.v2.PluginArtifactHandle> verifiedWebBundle
-  CTOR public ScriptArtifact(java.lang.String,com.ghostlock.plugin.api.v2.PluginArtifactHandle,com.ghostlock.plugin.api.v2.ExactComponentRef,java.util.Optional<com.ghostlock.plugin.api.v2.PluginArtifactHandle>)
+  RECORD_COMPONENTS java.lang.String languageId,com.ghostlock.plugin.api.v2.PluginArtifactHandle source,com.ghostlock.plugin.api.v2.ExactComponentRef customExecutor,java.util.Optional<com.ghostlock.plugin.api.v2.VerifiedWebBundleRef> verifiedWebBundle
+  CTOR public ScriptArtifact(java.lang.String,com.ghostlock.plugin.api.v2.PluginArtifactHandle,com.ghostlock.plugin.api.v2.ExactComponentRef,java.util.Optional<com.ghostlock.plugin.api.v2.VerifiedWebBundleRef>)
   METHOD public com.ghostlock.plugin.api.v2.ExactComponentRef customExecutor()
   METHOD public final boolean equals(java.lang.Object)
   METHOD public final int hashCode()
   METHOD public java.lang.String languageId()
   METHOD public com.ghostlock.plugin.api.v2.PluginArtifactHandle source()
   METHOD public final java.lang.String toString()
-  METHOD public java.util.Optional<com.ghostlock.plugin.api.v2.PluginArtifactHandle> verifiedWebBundle()
+  METHOD public java.util.Optional<com.ghostlock.plugin.api.v2.VerifiedWebBundleRef> verifiedWebBundle()
 
 TYPE com.ghostlock.plugin.api.v2.Sha256 record public final
   RECORD_COMPONENTS java.lang.String value
@@ -899,3 +907,13 @@ TYPE com.ghostlock.plugin.api.v2.UnsignedAddress record public final
   METHOD public final int hashCode()
   METHOD public final java.lang.String toString()
   METHOD public int width()
+
+TYPE com.ghostlock.plugin.api.v2.VerifiedWebBundleRef record public final
+  RECORD_COMPONENTS com.ghostlock.plugin.api.v2.PluginArtifactHandle artifact,java.lang.String entryPath,com.ghostlock.plugin.api.v2.Sha256 sha256
+  CTOR public VerifiedWebBundleRef(com.ghostlock.plugin.api.v2.PluginArtifactHandle,java.lang.String,com.ghostlock.plugin.api.v2.Sha256)
+  METHOD public com.ghostlock.plugin.api.v2.PluginArtifactHandle artifact()
+  METHOD public java.lang.String entryPath()
+  METHOD public final boolean equals(java.lang.Object)
+  METHOD public final int hashCode()
+  METHOD public com.ghostlock.plugin.api.v2.Sha256 sha256()
+  METHOD public final java.lang.String toString()

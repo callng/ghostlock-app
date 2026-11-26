@@ -29,7 +29,7 @@ flowchart TB
     CORE[":plugin:core commonMain\nmanifest 1.0 / index / catalog model"]
     SCHEMA["approved manifest 2.0 JSON Schema\nOpenSpec single source"]
     COREV2[":plugin:core jvmSharedMain\nstrict v2 model / JCS root / semantic validation\nAndroid + Desktop JVM; no Host consumer"]
-    APIV2["v2 identity / value / handles / lifecycle / reports\nraw-memory typed adapter + committed ABI dump\nno Android / Kotlin / Compose / JNA"]
+    APIV2["v2 identity / public PluginValueWire / handles / lifecycle / reports\nVerifiedWebBundleRef + raw-memory typed cleanup\ncommitted ABI dump; no Android / Kotlin / Compose / JNA"]
     DIAG[":plugin:packages:diagnose\nKotlin + JNA + private native source"]
     ZIP["verified builtin\n.glplugin.zip\nARM64 / one BACKEND component"]
     DIAG --> ZIP
@@ -101,7 +101,7 @@ flowchart TB
 - Binder endpoint在所有prepare出口逆序关闭decode PFD；validated duplicate由同一holder一次性转移，ordinary artifacts只由staging关闭，archive只由loader关闭。
 - RunHost 先重验 archive、manifest、API/ABI/domain，再加载 entry；插件 Kotlin 独占 JNA/native load、call、close。
 - 当前 `PluginBackendFlow` 仍是 Host `Flow` 适配器；是否让旧 Host `Flow/SequentialFlow` 退出是尚未批准的设计差异，不在本当前图中预先实施。
-- `:plugin:core` 的 v2 source 已能在 Android/Desktop JVM 解析和校验 manifest 2.0、计算 exact semantic root；`:plugin:api` 已定义独立的 v2 Java 17 runtime ABI、canonical value codec、handle/lifecycle/report contracts 与 raw-memory typed adapter，并由 committed reflection dump 锁定公开面。两者都尚未接入 catalog/verifier/loader；这不代表 Host-v2、UI API、testkit、真实插件或设备行为已实现。
+- `:plugin:core` 的 v2 source 已能在 Android/Desktop JVM 解析和校验 manifest 2.0、计算 exact semantic root；`:plugin:api` 已定义独立的 v2 Java 17 runtime ABI、公开唯一 `PluginValueWire`/scoped handle resolver、完整 `VerifiedWebBundleRef`、handle/lifecycle/report contracts 与 raw-memory typed adapter。既有 `FREE_UNKNOWN` 在首次 parent close 以 aggregate cleanup failure保留且不重试；committed reflection dump锁定公开面。两者都尚未接入 catalog/verifier/loader；这不代表 Host-v2、UI API、testkit、真实插件或设备行为已实现。
 
 ### 0.2 catalog 与一次运行状态
 
