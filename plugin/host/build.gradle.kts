@@ -2,6 +2,7 @@ plugins {
     id("org.jetbrains.kotlin.multiplatform")
     id("com.android.kotlin.multiplatform.library")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 kotlin {
@@ -32,6 +33,8 @@ kotlin {
             dependencies {
                 api(project(":plugin:api"))
                 api(project(":plugin:core"))
+                api(project(":plugin:ui-api"))
+                implementation("androidx.compose.runtime:runtime:1.12.1")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
                 implementation(kotlin("reflect"))

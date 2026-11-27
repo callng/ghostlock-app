@@ -1,8 +1,12 @@
 package dev.ghostlock.h2fixture
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import com.ghostlock.plugin.api.v2.ArtifactRef
 import com.ghostlock.plugin.api.v2.PluginContext
 import com.ghostlock.plugin.api.v2.PluginStateComponent
 import com.ghostlock.plugin.api.v2.ExecutionDomain
+import com.ghostlock.plugin.api.v2.ExtensionPointName
 import com.ghostlock.plugin.api.v2.OperationCall
 import com.ghostlock.plugin.api.v2.OperationCallResult
 import com.ghostlock.plugin.api.v2.OperationDescriptor
@@ -15,13 +19,22 @@ import com.ghostlock.plugin.api.v2.OperationSurfaceId
 import com.ghostlock.plugin.api.v2.OperationType
 import com.ghostlock.plugin.api.v2.PluginTypeId
 import com.ghostlock.plugin.api.v2.RunResources
+import com.ghostlock.plugin.api.v2.ServiceKey
 import com.ghostlock.plugin.api.v2.StateIssue
+import com.ghostlock.plugin.ui.v2.BackendRunDraft
+import com.ghostlock.plugin.ui.v2.BackendUiContext
+import com.ghostlock.plugin.ui.v2.BackendUiSession
+import com.ghostlock.plugin.ui.v2.CustomRunDraft
+import com.ghostlock.plugin.ui.v2.CustomUiSession
+import com.ghostlock.plugin.ui.v2.PluginUiContext
+import com.ghostlock.plugin.ui.v2.SurfaceSelection
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.serialization.Serializable
 
 interface OwnerContract {
@@ -50,8 +63,25 @@ object RuntimeEvents {
     var failExtensionClose = false
     var failServiceClose = false
     var blockServiceConstruction = false
+    var failContent = false
+    var failDraft = false
+    var failUiSessionClose = false
+    var failSessionCreate = false
+    var blockDraft = false
+    var cancelDraft = false
+    var blockUiSessionClose = false
+    var blockUiDispose = false
+    var blockServiceClose = false
     private var serviceConstructionStarted = CountDownLatch(1)
     private var releaseServiceConstruction = CountDownLatch(1)
+    private var draftStarted = CountDownLatch(1)
+    private var releaseDraft = CountDownLatch(1)
+    private var uiSessionCloseStarted = CountDownLatch(1)
+    private var releaseUiSessionClose = CountDownLatch(1)
+    private var uiDisposeStarted = CountDownLatch(1)
+    private var releaseUiDispose = CountDownLatch(1)
+    private var serviceCloseStarted = CountDownLatch(1)
+    private var releaseServiceClose = CountDownLatch(1)
 
     fun resetServiceConstructionBarrier() {
         serviceConstructionStarted = CountDownLatch(1)
@@ -71,7 +101,229 @@ object RuntimeEvents {
         check(releaseServiceConstruction.await(5, TimeUnit.SECONDS)) { "service construction release timed out" }
         blockServiceConstruction = false
     }
+
+    fun resetUi() {
+        events.clear()
+        failContent = false
+        failDraft = false
+        failUiSessionClose = false
+        failSessionCreate = false
+        blockDraft = false
+        cancelDraft = false
+        blockUiSessionClose = false
+        blockUiDispose = false
+        draftStarted = CountDownLatch(1)
+        releaseDraft = CountDownLatch(1)
+        uiSessionCloseStarted = CountDownLatch(1)
+        releaseUiSessionClose = CountDownLatch(1)
+        uiDisposeStarted = CountDownLatch(1)
+        releaseUiDispose = CountDownLatch(1)
+        blockServiceClose = false
+        serviceCloseStarted = CountDownLatch(1)
+        releaseServiceClose = CountDownLatch(1)
+    }
+
+    fun resetDraftBarrier() {
+        draftStarted = CountDownLatch(1)
+        releaseDraft = CountDownLatch(1)
+        blockDraft = true
+    }
+
+    fun resetDraftCancellation() {
+        draftStarted = CountDownLatch(1)
+        cancelDraft = true
+    }
+
+    fun awaitDraft(): Boolean = draftStarted.await(5, TimeUnit.SECONDS)
+
+    fun releaseDraft() = releaseDraft.countDown()
+
+    fun blockDraftIfRequested() {
+        if (!blockDraft) return
+        draftStarted.countDown()
+        check(releaseDraft.await(5, TimeUnit.SECONDS)) { "draft release timed out" }
+        blockDraft = false
+    }
+
+    suspend fun cancelDraftIfRequested() {
+        if (!cancelDraft) return
+        draftStarted.countDown()
+        awaitCancellation()
+    }
+
+    fun resetUiSessionCloseBarrier() {
+        uiSessionCloseStarted = CountDownLatch(1)
+        releaseUiSessionClose = CountDownLatch(1)
+        blockUiSessionClose = true
+    }
+
+    fun awaitUiSessionClose(): Boolean = uiSessionCloseStarted.await(5, TimeUnit.SECONDS)
+
+    fun releaseUiSessionClose() = releaseUiSessionClose.countDown()
+
+    fun blockUiSessionCloseIfRequested() {
+        if (!blockUiSessionClose) return
+        uiSessionCloseStarted.countDown()
+        check(releaseUiSessionClose.await(5, TimeUnit.SECONDS)) { "UI session close release timed out" }
+        blockUiSessionClose = false
+    }
+
+    fun resetUiDisposeBarrier() {
+        uiDisposeStarted = CountDownLatch(1)
+        releaseUiDispose = CountDownLatch(1)
+        blockUiDispose = true
+    }
+
+    fun awaitUiDispose(): Boolean = uiDisposeStarted.await(5, TimeUnit.SECONDS)
+
+    fun releaseUiDispose() = releaseUiDispose.countDown()
+
+    fun blockUiDisposeIfRequested() {
+        if (!blockUiDispose) return
+        uiDisposeStarted.countDown()
+        check(releaseUiDispose.await(5, TimeUnit.SECONDS)) { "UI dispose release timed out" }
+        blockUiDispose = false
+    }
+
+    fun resetServiceCloseBarrier() {
+        serviceCloseStarted = CountDownLatch(1)
+        releaseServiceClose = CountDownLatch(1)
+        blockServiceClose = true
+    }
+
+    fun awaitServiceClose(): Boolean = serviceCloseStarted.await(5, TimeUnit.SECONDS)
+
+    fun releaseServiceClose() = releaseServiceClose.countDown()
+
+    fun blockServiceCloseIfRequested() {
+        if (!blockServiceClose) return
+        serviceCloseStarted.countDown()
+        check(releaseServiceClose.await(5, TimeUnit.SECONDS)) { "service close release timed out" }
+        blockServiceClose = false
+    }
 }
+
+interface ProviderUi {
+    @Composable
+    fun Content()
+}
+
+class ProviderUiImpl(@Suppress("UNUSED_PARAMETER") context: PluginContext) : ProviderUi {
+    @Composable
+    override fun Content() {
+        RuntimeEvents.events += "provider-content"
+        DisposableEffect(Unit) {
+            onDispose { RuntimeEvents.events += "provider-dispose" }
+        }
+    }
+}
+
+data class BackendInput(val cpu: Int)
+
+class BackendUiFactory(
+    private val constructorContext: PluginContext,
+) : com.ghostlock.plugin.ui.v2.BackendUiFactory {
+    override fun create(context: BackendUiContext): BackendUiSession {
+        check(context.plugin === constructorContext) { "Backend UI context did not preserve PluginContext identity" }
+        check(context.extension.extensionId == "backend")
+        if (RuntimeEvents.failSessionCreate) {
+            context.plugin.services.service(ServiceKey(ScopedService::class.java))
+            error("session create failure")
+        }
+        RuntimeEvents.events += "backend-create:${context.plugin.module.id}"
+        RuntimeEvents.events += "backend-context:${System.identityHashCode(context.configurations)}:" +
+            "${System.identityHashCode(context.artifacts)}:${System.identityHashCode(context.navigation)}"
+        return BackendSession(context)
+    }
+
+    private class BackendSession(
+        private val context: BackendUiContext,
+    ) : BackendUiSession {
+        @Composable
+        override fun Content() {
+            if (RuntimeEvents.failContent) error("content failure")
+            val service = context.plugin.services.service(ServiceKey(ScopedService::class.java))
+            check(service === context.plugin.services.service(ServiceKey(ScopedService::class.java))) {
+                "UI session scope did not preserve service identity"
+            }
+            RuntimeEvents.events += "backend-content:${service.identity()}"
+            context.plugin.extensions.extensions(
+                ExtensionPointName("dev.ghostlock.h2fixture.providerUi", ProviderUi::class.java),
+            ).forEach { it.Content() }
+            DisposableEffect(service) {
+                onDispose {
+                    RuntimeEvents.blockUiDisposeIfRequested()
+                    RuntimeEvents.events += "backend-dispose:${service.identity()}"
+                }
+            }
+        }
+
+        override suspend fun buildRunDraft(): BackendRunDraft {
+            RuntimeEvents.cancelDraftIfRequested()
+            RuntimeEvents.blockDraftIfRequested()
+            if (RuntimeEvents.failDraft) error("draft failure")
+            RuntimeEvents.events += "backend-draft"
+            return BackendRunDraft(
+                typedInput = BackendInput(7),
+                configurations = emptyList(),
+                artifacts = emptyList(),
+                executionDomain = ExecutionDomain.DESKTOP_CHILD,
+            )
+        }
+
+        override fun close() {
+            RuntimeEvents.events += "backend-session-close"
+            RuntimeEvents.blockUiSessionCloseIfRequested()
+            if (RuntimeEvents.failUiSessionClose) error("backend session close failure")
+        }
+    }
+}
+
+class BackendUiFactoryWrongConstructor : com.ghostlock.plugin.ui.v2.BackendUiFactory {
+    override fun create(context: BackendUiContext): BackendUiSession = error("wrong constructor must be rejected")
+}
+
+class CustomUiFactory(
+    private val constructorContext: PluginContext,
+) : com.ghostlock.plugin.ui.v2.CustomUiFactory {
+    override fun create(context: PluginUiContext): CustomUiSession {
+        check(context.plugin === constructorContext) { "Custom UI context did not preserve PluginContext identity" }
+        check(context.extension.extensionId == "custom")
+        RuntimeEvents.events += "custom-create:${context.plugin.module.id}"
+        return CustomSession(context)
+    }
+
+    private class CustomSession(
+        private val context: PluginUiContext,
+    ) : CustomUiSession {
+        @Composable
+        override fun Content() {
+            val service = context.plugin.services.service(ServiceKey(ScopedService::class.java))
+            RuntimeEvents.events += "custom-content:${service.identity()}"
+            DisposableEffect(service) {
+                onDispose { RuntimeEvents.events += "custom-dispose:${service.identity()}" }
+            }
+        }
+
+        override suspend fun buildRunDraft(): CustomRunDraft = CustomRunDraft(
+            script = ArtifactRef("script-1", "script", "00".repeat(32)),
+            surfaces = SurfaceSelection.AllCompatible,
+            configurations = emptyList(),
+            artifacts = emptyList(),
+            executionDomain = ExecutionDomain.DESKTOP_CHILD,
+        )
+
+        override fun close() {
+            RuntimeEvents.events += "custom-session-close"
+        }
+    }
+}
+
+class CustomUiFactoryWrongConstructor : com.ghostlock.plugin.ui.v2.CustomUiFactory {
+    override fun create(context: PluginUiContext): CustomUiSession = error("wrong constructor must be rejected")
+}
+
+class CustomRuntime
 
 class ConsumerA(@Suppress("UNUSED_PARAMETER") context: PluginContext) : OwnerPoint, AutoCloseable {
     override fun source(): String = "a"
@@ -99,6 +351,7 @@ class ScopedServiceImpl(@Suppress("UNUSED_PARAMETER") context: PluginContext) : 
     override fun identity(): Int = id
 
     override fun close() {
+        RuntimeEvents.blockServiceCloseIfRequested()
         RuntimeEvents.events += "service-$id"
         if (RuntimeEvents.failServiceClose) error("service close failure")
     }

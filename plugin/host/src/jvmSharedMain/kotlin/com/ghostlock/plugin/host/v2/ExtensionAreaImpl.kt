@@ -364,11 +364,11 @@ private fun coreOwnedClassNames(
     model: ExtensionModel,
     properties: CoreExtensionPropertiesModel,
 ): List<String> = when (properties) {
-    is BackendExtensionBeanModel -> listOf(properties.uiFactoryClass)
+    is BackendExtensionBeanModel -> emptyList()
     is PreparationToolBeanModel -> listOfNotNull(properties.entryClass, properties.requestClass, properties.reportClass)
     is ExtractorBeanModel -> listOf(properties.catalogClass)
     ConfigurationTypeBeanModel, is ConfigurationExchangeBeanModel -> listOf(requireNotNull(model.implementationClass))
-    is CustomExecutorBeanModel -> listOf(properties.uiFactoryClass, properties.runtimeEntryClass)
+    is CustomExecutorBeanModel -> listOf(properties.runtimeEntryClass)
     is OperationSurfaceBeanModel -> listOf(properties.dispatcherClass)
 }
 
