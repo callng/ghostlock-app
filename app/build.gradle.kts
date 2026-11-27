@@ -779,4 +779,5 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest:1.12.1")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation(project(":plugin:host"))
 }

@@ -499,6 +499,19 @@ TYPE com.ghostlock.plugin.api.v2.ExitFactKind enum public final
   METHOD public static com.ghostlock.plugin.api.v2.ExitFactKind valueOf(java.lang.String)
   METHOD public static com.ghostlock.plugin.api.v2.ExitFactKind[] values()
 
+TYPE com.ghostlock.plugin.api.v2.ExtensionArea interface public abstract
+  METHOD public abstract java.util.List<T> extensions(com.ghostlock.plugin.api.v2.ExtensionPointName<T>)
+  KOTLIN_FUNCTION extensions(VALUE:point:com.ghostlock.plugin.api.v2.ExtensionPointName<T>:optional=false:vararg=false):kotlin.collections.List<T>:suspend=false:typeParameters=[0:T:INVARIANT:reified=false:bounds=kotlin.Any]
+
+TYPE com.ghostlock.plugin.api.v2.ExtensionPointName class public final
+  CTOR public ExtensionPointName(java.lang.String,java.lang.Class<T>)
+  METHOD public final java.lang.String getName()
+  METHOD public final java.lang.Class<T> getType()
+  KOTLIN_TYPE_PARAMETER 0:T:INVARIANT:reified=false:bounds=kotlin.Any
+  KOTLIN_CTOR(VALUE:name:kotlin.String:optional=false:vararg=false,VALUE:type:java.lang.Class<T>:optional=false:vararg=false):typeParameters=[0:T:INVARIANT:reified=false:bounds=kotlin.Any]
+  KOTLIN_PROPERTY name:kotlin.String
+  KOTLIN_PROPERTY type:java.lang.Class<T>
+
 TYPE com.ghostlock.plugin.api.v2.ExternalEffectState enum public final
   ENUM_CONSTANTS NONE,APPLIED,CLEANED,HELD,UNKNOWN
   FIELD public static final com.ghostlock.plugin.api.v2.ExternalEffectState APPLIED
@@ -578,6 +591,26 @@ TYPE com.ghostlock.plugin.api.v2.MaterializedArtifactLease interface public abst
   IMPLEMENTS java.lang.AutoCloseable
   METHOD public abstract void close() throws com.ghostlock.plugin.api.v2.PluginException
   METHOD public abstract java.lang.String opaquePath()
+
+TYPE com.ghostlock.plugin.api.v2.ModuleIdentity class public final
+  CTOR public ModuleIdentity(com.ghostlock.plugin.api.v2.PluginIdentity,java.lang.String)
+  METHOD public final com.ghostlock.plugin.api.v2.PluginIdentity component1()
+  METHOD public final java.lang.String component2()
+  METHOD public final com.ghostlock.plugin.api.v2.ModuleIdentity copy(com.ghostlock.plugin.api.v2.PluginIdentity,java.lang.String)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final java.lang.String getId()
+  METHOD public final com.ghostlock.plugin.api.v2.PluginIdentity getPlugin()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR(VALUE:plugin:com.ghostlock.plugin.api.v2.PluginIdentity:optional=false:vararg=false,VALUE:id:kotlin.String:optional=false:vararg=false):typeParameters=[]
+  KOTLIN_PROPERTY id:kotlin.String
+  KOTLIN_PROPERTY plugin:com.ghostlock.plugin.api.v2.PluginIdentity
+  KOTLIN_FUNCTION component1():com.ghostlock.plugin.api.v2.PluginIdentity:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION component2():kotlin.String:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION copy(VALUE:plugin:com.ghostlock.plugin.api.v2.PluginIdentity:optional=true:vararg=false,VALUE:id:kotlin.String:optional=true:vararg=false):com.ghostlock.plugin.api.v2.ModuleIdentity:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION equals(VALUE:other:kotlin.Any?:optional=false:vararg=false):kotlin.Boolean:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION hashCode():kotlin.Int:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION toString():kotlin.String:suspend=false:typeParameters=[]
 
 TYPE com.ghostlock.plugin.api.v2.OperationCall class public final
   CTOR public OperationCall(com.ghostlock.plugin.api.v2.OperationRef,com.ghostlock.plugin.api.v2.OperationValue)
@@ -1274,6 +1307,22 @@ TYPE com.ghostlock.plugin.api.v2.PluginComponentKind enum public final
   METHOD public static com.ghostlock.plugin.api.v2.PluginComponentKind valueOf(java.lang.String)
   METHOD public static com.ghostlock.plugin.api.v2.PluginComponentKind[] values()
 
+TYPE com.ghostlock.plugin.api.v2.PluginContext interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.ExtensionArea getExtensions()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginLogSink getLogs()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginMessages getMessages()
+  METHOD public abstract com.ghostlock.plugin.api.v2.ModuleIdentity getModule()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginPaths getPaths()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PluginIdentity getPlugin()
+  METHOD public abstract com.ghostlock.plugin.api.v2.ServiceContainer getServices()
+  KOTLIN_PROPERTY extensions:com.ghostlock.plugin.api.v2.ExtensionArea
+  KOTLIN_PROPERTY logs:com.ghostlock.plugin.api.v2.PluginLogSink
+  KOTLIN_PROPERTY messages:com.ghostlock.plugin.api.v2.PluginMessages
+  KOTLIN_PROPERTY module:com.ghostlock.plugin.api.v2.ModuleIdentity
+  KOTLIN_PROPERTY paths:com.ghostlock.plugin.api.v2.PluginPaths
+  KOTLIN_PROPERTY plugin:com.ghostlock.plugin.api.v2.PluginIdentity
+  KOTLIN_PROPERTY services:com.ghostlock.plugin.api.v2.ServiceContainer
+
 TYPE com.ghostlock.plugin.api.v2.PluginDocumentDescriptor record public final
   RECORD_COMPONENTS java.lang.String schemaId,com.ghostlock.plugin.api.v2.ContractVersion schemaVersion,java.lang.String objectId,com.ghostlock.plugin.api.v2.Sha256 contentSha256,com.ghostlock.plugin.api.v2.PluginProvenance provenance
   CTOR public PluginDocumentDescriptor(java.lang.String,com.ghostlock.plugin.api.v2.ContractVersion,java.lang.String,com.ghostlock.plugin.api.v2.Sha256,com.ghostlock.plugin.api.v2.PluginProvenance)
@@ -1295,6 +1344,22 @@ TYPE com.ghostlock.plugin.api.v2.PluginException class public final
   CTOR public PluginException(com.ghostlock.plugin.api.v2.PluginFailureCode,java.lang.String)
   METHOD public com.ghostlock.plugin.api.v2.PluginFailureCode code()
   METHOD public java.lang.String technicalDetail()
+
+TYPE com.ghostlock.plugin.api.v2.PluginFailure class public final
+  EXTENDS java.lang.RuntimeException
+  CTOR public PluginFailure(com.ghostlock.plugin.api.v2.PluginIdentity,com.ghostlock.plugin.api.v2.ModuleIdentity,java.lang.String,com.ghostlock.plugin.api.v2.PluginFailurePhase,java.lang.String,java.lang.Throwable)
+  CTOR public PluginFailure(com.ghostlock.plugin.api.v2.PluginIdentity,com.ghostlock.plugin.api.v2.ModuleIdentity,java.lang.String,com.ghostlock.plugin.api.v2.PluginFailurePhase,java.lang.String,java.lang.Throwable,int,kotlin.jvm.internal.DefaultConstructorMarker)
+  METHOD public final java.lang.String getDetail()
+  METHOD public final com.ghostlock.plugin.api.v2.ModuleIdentity getModule()
+  METHOD public final com.ghostlock.plugin.api.v2.PluginFailurePhase getPhase()
+  METHOD public final com.ghostlock.plugin.api.v2.PluginIdentity getPlugin()
+  METHOD public final java.lang.String getSubject()
+  KOTLIN_CTOR(VALUE:plugin:com.ghostlock.plugin.api.v2.PluginIdentity:optional=false:vararg=false,VALUE:module:com.ghostlock.plugin.api.v2.ModuleIdentity:optional=false:vararg=false,VALUE:subject:kotlin.String:optional=false:vararg=false,VALUE:phase:com.ghostlock.plugin.api.v2.PluginFailurePhase:optional=false:vararg=false,VALUE:detail:kotlin.String:optional=false:vararg=false,VALUE:cause:kotlin.Throwable?:optional=true:vararg=false):typeParameters=[]
+  KOTLIN_PROPERTY detail:kotlin.String
+  KOTLIN_PROPERTY module:com.ghostlock.plugin.api.v2.ModuleIdentity
+  KOTLIN_PROPERTY phase:com.ghostlock.plugin.api.v2.PluginFailurePhase
+  KOTLIN_PROPERTY plugin:com.ghostlock.plugin.api.v2.PluginIdentity
+  KOTLIN_PROPERTY subject:kotlin.String
 
 TYPE com.ghostlock.plugin.api.v2.PluginFailureCode enum public final
   ENUM_CONSTANTS INVALID_INPUT,NOT_READY,NOT_AUTHORIZED,UNSUPPORTED_API,UNSUPPORTED_TARGET,NOT_FOUND,AMBIGUOUS_BINDING,VERSION_CONFLICT,DEPENDENCY_CYCLE,STALE_REVISION,IDENTITY_MISMATCH,RESOURCE_EXHAUSTED,IO_FAILURE,CANCELLED,TIMED_OUT,OPERATION_REFUSED,UNKNOWN_EFFECT,CONTRACT_FAILURE,CLEANUP_FAILURE
@@ -1319,6 +1384,46 @@ TYPE com.ghostlock.plugin.api.v2.PluginFailureCode enum public final
   FIELD public static final com.ghostlock.plugin.api.v2.PluginFailureCode VERSION_CONFLICT
   METHOD public static com.ghostlock.plugin.api.v2.PluginFailureCode valueOf(java.lang.String)
   METHOD public static com.ghostlock.plugin.api.v2.PluginFailureCode[] values()
+
+TYPE com.ghostlock.plugin.api.v2.PluginFailurePhase enum public final
+  ENUM_CONSTANTS LOAD_CLASS,VALIDATE,CONSTRUCT,RESTORE_STATE,PERSIST_STATE,CLOSE
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailurePhase CLOSE
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailurePhase CONSTRUCT
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailurePhase LOAD_CLASS
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailurePhase PERSIST_STATE
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailurePhase RESTORE_STATE
+  FIELD public static final com.ghostlock.plugin.api.v2.PluginFailurePhase VALIDATE
+  METHOD public static kotlin.enums.EnumEntries<com.ghostlock.plugin.api.v2.PluginFailurePhase> getEntries()
+  METHOD public static com.ghostlock.plugin.api.v2.PluginFailurePhase valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.PluginFailurePhase[] values()
+
+TYPE com.ghostlock.plugin.api.v2.PluginIdentity class public final
+  CTOR public PluginIdentity(java.lang.String,long,com.ghostlock.plugin.api.v2.PluginRuntimeTarget,java.lang.String)
+  METHOD public final java.lang.String component1()
+  METHOD public final long component2()
+  METHOD public final com.ghostlock.plugin.api.v2.PluginRuntimeTarget component3()
+  METHOD public final java.lang.String component4()
+  METHOD public final com.ghostlock.plugin.api.v2.PluginIdentity copy(java.lang.String,long,com.ghostlock.plugin.api.v2.PluginRuntimeTarget,java.lang.String)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final java.lang.String getId()
+  METHOD public final java.lang.String getSemanticContentRoot()
+  METHOD public final com.ghostlock.plugin.api.v2.PluginRuntimeTarget getTarget()
+  METHOD public final long getVersionCode()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR(VALUE:id:kotlin.String:optional=false:vararg=false,VALUE:versionCode:kotlin.Long:optional=false:vararg=false,VALUE:target:com.ghostlock.plugin.api.v2.PluginRuntimeTarget:optional=false:vararg=false,VALUE:semanticContentRoot:kotlin.String:optional=false:vararg=false):typeParameters=[]
+  KOTLIN_PROPERTY id:kotlin.String
+  KOTLIN_PROPERTY semanticContentRoot:kotlin.String
+  KOTLIN_PROPERTY target:com.ghostlock.plugin.api.v2.PluginRuntimeTarget
+  KOTLIN_PROPERTY versionCode:kotlin.Long
+  KOTLIN_FUNCTION component1():kotlin.String:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION component2():kotlin.Long:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION component3():com.ghostlock.plugin.api.v2.PluginRuntimeTarget:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION component4():kotlin.String:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION copy(VALUE:id:kotlin.String:optional=true:vararg=false,VALUE:versionCode:kotlin.Long:optional=true:vararg=false,VALUE:target:com.ghostlock.plugin.api.v2.PluginRuntimeTarget:optional=true:vararg=false,VALUE:semanticContentRoot:kotlin.String:optional=true:vararg=false):com.ghostlock.plugin.api.v2.PluginIdentity:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION equals(VALUE:other:kotlin.Any?:optional=false:vararg=false):kotlin.Boolean:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION hashCode():kotlin.Int:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION toString():kotlin.String:suspend=false:typeParameters=[]
 
 TYPE com.ghostlock.plugin.api.v2.PluginJobIdentity record public final
   RECORD_COMPONENTS java.util.UUID instanceId,com.ghostlock.plugin.api.v2.ExactComponentRef component,java.lang.String jobId,long catalogGeneration
@@ -1373,10 +1478,22 @@ TYPE com.ghostlock.plugin.api.v2.PluginMessageRef record public final
   METHOD public java.lang.String namespace()
   METHOD public final java.lang.String toString()
 
+TYPE com.ghostlock.plugin.api.v2.PluginMessages interface public abstract
+  METHOD public abstract kotlinx.coroutines.flow.StateFlow<java.lang.String> getLocale()
+  METHOD public abstract java.lang.String message(java.lang.String,java.util.Map<java.lang.String, ? extends com.ghostlock.plugin.api.v2.PluginValue>)
+  KOTLIN_PROPERTY locale:kotlinx.coroutines.flow.StateFlow<kotlin.String>
+  KOTLIN_FUNCTION message(VALUE:key:kotlin.String:optional=false:vararg=false,VALUE:arguments:kotlin.collections.Map<kotlin.String, com.ghostlock.plugin.api.v2.PluginValue>:optional=true:vararg=false):kotlin.String:suspend=false:typeParameters=[]
+
+TYPE com.ghostlock.plugin.api.v2.PluginMessages$DefaultImpls class public static final
+
 TYPE com.ghostlock.plugin.api.v2.PluginOutputIOException class public final
   EXTENDS java.io.IOException
   CTOR public PluginOutputIOException(java.lang.String,java.lang.Throwable)
   METHOD public com.ghostlock.plugin.api.v2.PluginFailureCode code()
+
+TYPE com.ghostlock.plugin.api.v2.PluginPaths interface public abstract
+  METHOD public abstract java.nio.file.Path nativeLibrary(java.lang.String)
+  KOTLIN_FUNCTION nativeLibrary(VALUE:logicalName:kotlin.String:optional=false:vararg=false):java.nio.file.Path:suspend=false:typeParameters=[]
 
 TYPE com.ghostlock.plugin.api.v2.PluginPlatform enum public final
   ENUM_CONSTANTS ANDROID,DESKTOP_LINUX,DESKTOP_MACOS,DESKTOP_WINDOWS,UNIVERSAL
@@ -1408,6 +1525,30 @@ TYPE com.ghostlock.plugin.api.v2.PluginRunIdentity record public final
   METHOD public java.util.UUID instanceId()
   METHOD public final java.lang.String toString()
 
+TYPE com.ghostlock.plugin.api.v2.PluginRuntimeTarget class public final
+  CTOR public PluginRuntimeTarget(com.ghostlock.plugin.api.v2.PluginPlatform,com.ghostlock.plugin.api.v2.PluginArchitecture,java.lang.Integer)
+  METHOD public final com.ghostlock.plugin.api.v2.PluginPlatform component1()
+  METHOD public final com.ghostlock.plugin.api.v2.PluginArchitecture component2()
+  METHOD public final java.lang.Integer component3()
+  METHOD public final com.ghostlock.plugin.api.v2.PluginRuntimeTarget copy(com.ghostlock.plugin.api.v2.PluginPlatform,com.ghostlock.plugin.api.v2.PluginArchitecture,java.lang.Integer)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final com.ghostlock.plugin.api.v2.PluginArchitecture getArchitecture()
+  METHOD public final java.lang.Integer getMinimumPlatformVersion()
+  METHOD public final com.ghostlock.plugin.api.v2.PluginPlatform getPlatform()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR(VALUE:platform:com.ghostlock.plugin.api.v2.PluginPlatform:optional=false:vararg=false,VALUE:architecture:com.ghostlock.plugin.api.v2.PluginArchitecture:optional=false:vararg=false,VALUE:minimumPlatformVersion:kotlin.Int?:optional=false:vararg=false):typeParameters=[]
+  KOTLIN_PROPERTY architecture:com.ghostlock.plugin.api.v2.PluginArchitecture
+  KOTLIN_PROPERTY minimumPlatformVersion:kotlin.Int?
+  KOTLIN_PROPERTY platform:com.ghostlock.plugin.api.v2.PluginPlatform
+  KOTLIN_FUNCTION component1():com.ghostlock.plugin.api.v2.PluginPlatform:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION component2():com.ghostlock.plugin.api.v2.PluginArchitecture:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION component3():kotlin.Int?:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION copy(VALUE:platform:com.ghostlock.plugin.api.v2.PluginPlatform:optional=true:vararg=false,VALUE:architecture:com.ghostlock.plugin.api.v2.PluginArchitecture:optional=true:vararg=false,VALUE:minimumPlatformVersion:kotlin.Int?:optional=true:vararg=false):com.ghostlock.plugin.api.v2.PluginRuntimeTarget:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION equals(VALUE:other:kotlin.Any?:optional=false:vararg=false):kotlin.Boolean:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION hashCode():kotlin.Int:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION toString():kotlin.String:suspend=false:typeParameters=[]
+
 TYPE com.ghostlock.plugin.api.v2.PluginSessionIdentity record public final
   RECORD_COMPONENTS java.util.UUID instanceId,com.ghostlock.plugin.api.v2.ExactComponentRef component,long catalogGeneration
   CTOR public PluginSessionIdentity(java.util.UUID,com.ghostlock.plugin.api.v2.ExactComponentRef,long)
@@ -1429,6 +1570,17 @@ TYPE com.ghostlock.plugin.api.v2.PluginStageFact record public final
   METHOD public java.lang.String stageId()
   METHOD public com.ghostlock.plugin.api.v2.StageState state()
   METHOD public final java.lang.String toString()
+
+TYPE com.ghostlock.plugin.api.v2.PluginStateComponent interface public abstract
+  METHOD public abstract T getState()
+  METHOD public abstract kotlinx.coroutines.flow.StateFlow<T> getState()
+  METHOD public abstract void loadState(T)
+  METHOD public abstract java.util.List<com.ghostlock.plugin.api.v2.StateIssue> validate(T)
+  KOTLIN_TYPE_PARAMETER 0:T:INVARIANT:reified=false:bounds=kotlin.Any
+  KOTLIN_PROPERTY state:kotlinx.coroutines.flow.StateFlow<T>
+  KOTLIN_FUNCTION getState():T:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION loadState(VALUE:state:T:optional=false:vararg=false):kotlin.Unit:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION validate(VALUE:state:T:optional=false:vararg=false):kotlin.collections.List<com.ghostlock.plugin.api.v2.StateIssue>:suspend=false:typeParameters=[]
 
 TYPE com.ghostlock.plugin.api.v2.PluginTypeId class public final
   CTOR public PluginTypeId(java.lang.String,java.lang.String,java.lang.String)
@@ -1698,6 +1850,28 @@ TYPE com.ghostlock.plugin.api.v2.ScriptArtifact record public final
   METHOD public final java.lang.String toString()
   METHOD public java.util.Optional<com.ghostlock.plugin.api.v2.VerifiedWebBundleRef> verifiedWebBundle()
 
+TYPE com.ghostlock.plugin.api.v2.ServiceContainer interface public abstract
+  METHOD public abstract T service(com.ghostlock.plugin.api.v2.ServiceKey<T>)
+  KOTLIN_FUNCTION service(VALUE:key:com.ghostlock.plugin.api.v2.ServiceKey<T>:optional=false:vararg=false):T:suspend=false:typeParameters=[0:T:INVARIANT:reified=false:bounds=kotlin.Any]
+
+TYPE com.ghostlock.plugin.api.v2.ServiceKey class public final
+  CTOR public ServiceKey(java.lang.Class<T>)
+  METHOD public final java.lang.Class<T> getType()
+  KOTLIN_TYPE_PARAMETER 0:T:INVARIANT:reified=false:bounds=kotlin.Any
+  KOTLIN_CTOR(VALUE:type:java.lang.Class<T>:optional=false:vararg=false):typeParameters=[0:T:INVARIANT:reified=false:bounds=kotlin.Any]
+  KOTLIN_PROPERTY type:java.lang.Class<T>
+
+TYPE com.ghostlock.plugin.api.v2.ServiceScope enum public final
+  ENUM_CONSTANTS HOST,PLUGIN,UI_SESSION,PREPARATION_SESSION,RUN_SESSION
+  FIELD public static final com.ghostlock.plugin.api.v2.ServiceScope HOST
+  FIELD public static final com.ghostlock.plugin.api.v2.ServiceScope PLUGIN
+  FIELD public static final com.ghostlock.plugin.api.v2.ServiceScope PREPARATION_SESSION
+  FIELD public static final com.ghostlock.plugin.api.v2.ServiceScope RUN_SESSION
+  FIELD public static final com.ghostlock.plugin.api.v2.ServiceScope UI_SESSION
+  METHOD public static kotlin.enums.EnumEntries<com.ghostlock.plugin.api.v2.ServiceScope> getEntries()
+  METHOD public static com.ghostlock.plugin.api.v2.ServiceScope valueOf(java.lang.String)
+  METHOD public static com.ghostlock.plugin.api.v2.ServiceScope[] values()
+
 TYPE com.ghostlock.plugin.api.v2.Sha256 record public final
   RECORD_COMPONENTS java.lang.String value
   CTOR public Sha256(java.lang.String)
@@ -1734,6 +1908,26 @@ TYPE com.ghostlock.plugin.api.v2.StageState enum public final
   FIELD public static final com.ghostlock.plugin.api.v2.StageState UNKNOWN
   METHOD public static com.ghostlock.plugin.api.v2.StageState valueOf(java.lang.String)
   METHOD public static com.ghostlock.plugin.api.v2.StageState[] values()
+
+TYPE com.ghostlock.plugin.api.v2.StateIssue class public final
+  CTOR public StateIssue(java.lang.String,java.lang.String)
+  METHOD public final java.lang.String component1()
+  METHOD public final java.lang.String component2()
+  METHOD public final com.ghostlock.plugin.api.v2.StateIssue copy(java.lang.String,java.lang.String)
+  METHOD public boolean equals(java.lang.Object)
+  METHOD public final java.lang.String getCode()
+  METHOD public final java.lang.String getMessage()
+  METHOD public int hashCode()
+  METHOD public java.lang.String toString()
+  KOTLIN_CTOR(VALUE:code:kotlin.String:optional=false:vararg=false,VALUE:message:kotlin.String:optional=false:vararg=false):typeParameters=[]
+  KOTLIN_PROPERTY code:kotlin.String
+  KOTLIN_PROPERTY message:kotlin.String
+  KOTLIN_FUNCTION component1():kotlin.String:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION component2():kotlin.String:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION copy(VALUE:code:kotlin.String:optional=true:vararg=false,VALUE:message:kotlin.String:optional=true:vararg=false):com.ghostlock.plugin.api.v2.StateIssue:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION equals(VALUE:other:kotlin.Any?:optional=false:vararg=false):kotlin.Boolean:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION hashCode():kotlin.Int:suspend=false:typeParameters=[]
+  KOTLIN_FUNCTION toString():kotlin.String:suspend=false:typeParameters=[]
 
 TYPE com.ghostlock.plugin.api.v2.TargetVariant record public final
   RECORD_COMPONENTS com.ghostlock.plugin.api.v2.PluginPlatform platform,com.ghostlock.plugin.api.v2.PluginArchitecture architecture,java.lang.String abi,java.lang.String variant,int minimumPlatformVersion,boolean dataOnly

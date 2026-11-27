@@ -30,8 +30,11 @@ kotlin {
     sourceSets {
         val jvmSharedMain = getByName("jvmSharedMain") {
             dependencies {
+                api(project(":plugin:api"))
                 api(project(":plugin:core"))
+                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
+                implementation(kotlin("reflect"))
             }
         }
         getByName("androidMain").dependsOn(jvmSharedMain)

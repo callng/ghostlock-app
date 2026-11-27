@@ -99,6 +99,36 @@ class PluginManager(
         )
     }
 
+    fun buildRuntime(
+        classLoaders: ModuleClassLoaderFactory,
+        environment: PluginRuntimeEnvironment,
+    ): PluginRuntimeBuildResult {
+        val built = buildPluginSet()
+        if (built.minimalHostReason != null) {
+            built.pluginSet.close()
+            return PluginRuntimeBuildResult(
+                runtime = null,
+                unavailable = built.unavailable,
+                installedButUnselected = built.installedButUnselected,
+                corruptSelections = built.corruptSelections,
+                minimalHostReason = built.minimalHostReason,
+            )
+        }
+        val runtime = PluginRuntimeSet.open(
+            pluginSet = built.pluginSet,
+            stateRoot = root.resolve("plugin-state"),
+            classLoaders = classLoaders,
+            environment = environment,
+        )
+        return PluginRuntimeBuildResult(
+            runtime = runtime,
+            unavailable = built.unavailable,
+            installedButUnselected = built.installedButUnselected,
+            corruptSelections = built.corruptSelections,
+            minimalHostReason = null,
+        )
+    }
+
     fun markReady(pluginSet: PluginSet) = mutateState {
         val snapshot = selections.readAll()
         pluginSet.plugins.forEach { loaded ->
