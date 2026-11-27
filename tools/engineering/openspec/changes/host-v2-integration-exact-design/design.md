@@ -249,3 +249,134 @@ Custom走完全相同的owner链，只把factory/context/session类型换为Cust
 - plugin session close可控阻塞时，并发Host/runtime close均busy-refuse且下层owner仍存活；释放后scope cleanup完成、session转为CLOSED，上层close才可成功。多个session/Host按逆序关闭，并发close使每个attachment、plugin session、scope service和Host owner最多清理一次。
 - JVM tests、Android target compile、`:plugin:host:check`、相关OpenSpec strict、architecture verify与`git diff --check`通过。
 - 本批没有App可见production页面、Desktop window、真实manager、设备行为或攻击路径；UI目视、AVD、真机与端到端均保持`NOT_RUN`，不得以Compose fixture冒充。
+
+<a id="host-h4-exact-slice"></a>
+
+## 10. H4 exact slice：统一数据运行时与Preparation原子发布（待批准）
+
+### 10.1 CDA EVOLUTION事实、约束与裁决
+
+- **VERIFIED**：H1–H3已有固定`PluginSet`、安装目录lease、module ClassLoader、ExtensionArea、五scope services、generated serializer取法及真实UI caller；H3只注入manager接口，未造临时实现。
+- **VERIFIED**：现有manifest `ResourceModel(id,path,mediaType)`没有configuration type、artifact kind或显示元数据；H2.5 API没有Preparation source，`ArtifactManager`也不能列出package KO/firmware。直接实现会使data-only plugin必须靠Backend代码私下扫描文件，重新产生第二套配置仓。
+- **USER-STATED**：导入、提取、data-only package配置和用户自定义KO必须进入统一管理；插件可信，不要额外permission/guard系统；document对象对插件无感序列化；不使用单独Storage插件。
+- **DERIVED**：数据query view必须统一，但payload不应全塞数据库；package payload必须继续由安装目录持有，用户/Preparation数据必须独立于插件卸载。统一API不等于统一物理文件。
+- **UNKNOWN且H4不阻断**：Android/Desktop最终picker UI、真正child process协议和Extractor子Operation执行。H4的PreparationRunner在Host受控worker thread执行tool编排；平台picker接线及tool调用Extractor Operation所需的H5 transport不在本批伪造。
+
+选择一个与`PluginRuntimeSet`绑定的`PluginDataRuntime`，而不是数据库、Storage插件或每Backend自建store。它投影当前PluginSet的typed package resources，持有用户数据catalog/object roots，并拥有Configuration/Artifact manager和PreparationManager/Runner。H4将H3的`openUiHost(ConfigurationManager,ArtifactManager,Navigation)`替换为`openUiHost(dataRuntime,Navigation)`；Host验证DataRuntime属于同一PluginRuntimeSet并为UI Host持有data lease，再把三个manager注入`PluginUiContext`。runtime必须先关闭所有Preparation session和UI Host，再关闭DataRuntime与H2 owners；活动snapshot/reader/job使对应删除或runtime close明确busy/conflict，不产生悬空引用。
+
+H4分三个串行source子批但共用本节一个批准目标：
+
+1. **H4.1 contract convergence**：按SDK §14补API、manifest/core codec/semantic validation和fixtures；删除被替换的未发布签名，不留adapter。
+2. **H4.2 data runtime**：实现typed admission、package projection、filesystem catalog/object store、manager与exchange。
+3. **H4.3 preparation**：实现有限worker thread、PREPARATION_SESSION owner、staging、stop/terminal/cleanup和单commit发布。
+
+### 10.2 唯一存储权威与磁盘形状
+
+```text
+<host-data>/plugin-data-v2/
+├── catalog/commits/
+│   └── <monotonic-sequence>-<commit-id>.json
+├── objects/configuration/<sha256>.json
+├── objects/artifact/<sha256>.blob
+├── staging/<job-or-write-id>/...
+└── quarantine/<original-name>-<reason>/...
+
+<installed plugin root>/...                 # H1 authority，H4只读
+└── module resource declared by typed core contribution
+```
+
+`catalog/commits`是用户/Preparation record metadata、tombstone和selection revision的唯一持久化发布序列；启动按sequence重放到内存index/StateFlow，不另写第二份数据库或可漂移registry。每个commit manifest是自包含严格schema，带唯一sequence/id和`selfDigest`，不形成hash chain；同一进程单writer取磁盘最大sequence加一。sequence只决定重放顺序，gap允许存在且不表示“截断全部后继”；duplicate sequence/id的候选全部隔离。
+
+commit canonical bytes唯一：UTF-8、固定字段顺序、无BOM/无多余空白、整数十进制、数组保持event声明顺序；schema拒绝unknown/missing字段。`selfDigest`等于SHA-256(`selfDigest`字段完全省略后的整个commit object canonical bytes)，其中sequence/id/全部events及其payload digests均在计算域，filename与payload文件bytes不在域内。验证时先strict parse，重编码无digest对象核hash，再重编码含digest完整对象并要求与磁盘bytes逐字节相等；因此不能用不同JSON拼写或把selfDigest递归包含进自身。
+
+每个commit内的operation都有显式前置条件：record create要求id未存在且payload已finalize并匹配type/kind/digest；PackageSeen要求相同id的metadata逐值相等；tombstone要求目标record当前存在、未删除且metadata digest匹配；selection update要求该key当前revision/ref逐值等于expected previous state。重放时先验证该commit全部schema、payload和前置条件，再整批apply；任一失败隔离整个commit但不改变replay state。后续commit继续按自身前置条件判断：依赖被隔离record/revision的批同样隔离，独立record批仍可恢复。因此损坏不会被解释成空库，也不会在缺前序时猜测tombstone或selection结果。
+
+configuration/artifact payload先写`staging`、flush、校验digest，再以content-addressed名称原子发布到对应immutable object pool；最后一次atomic rename+directory flush发布commit manifest。因此崩溃可能留下不可见orphan object，但不会出现record指向缺失payload或selection先于record。启动按上段逐commit前置条件算法恢复所有可独立应用的批，再删除过期staging；orphan只在确认没有任何已应用commit、活动snapshot或package projection引用后回收。
+
+package resource不复制进object pool：`ghostlock.configurationResource`/`ghostlock.artifactResource`从当前PluginSet的exact module/resource和H1 file digest生成确定record identity，DataRuntime打开期间由PluginRuntimeSet目录lease保证路径存活。DataRuntime首次见到该identity时，在对外发布前用幂等`PackageSeen` commit保存type/kind、exact origin、display/media和digest等轻量metadata，但不保存payload；这样卸载后旧record仍能在统一query view中显示为`available=false`，而不是只剩无法解释的selection裸ref。更新产生另一exact record；旧exact package不在当前set时selection不改写、不猜测新版本。package record不可delete，只能fork或改变selection；`fork`把当前snapshot复制为user configuration object，之后不依赖producer。用户import/created/preparation records和artifacts不因插件卸载删除。
+
+### 10.3 Admission、无感序列化与统一query view
+
+DataRuntime按PluginSet顺序admit：
+
+1. `ghostlock.configurationType` implementation必须由声明module定义、实现精确parent `ConfigurationType`、只有public `(PluginContext)`构造器；`id`全局唯一且`ownerPluginId`与声明plugin一致，`valueClass`必须由该module或其声明依赖的可见owner定义。
+2. Host从`valueClass`实际ClassLoader取得compiler-generated `KSerializer`；一次默认/fixture round-trip和validation只证明codec身份，不让Host反射字段或要求插件提供StorageCodec。
+3. typed configuration resource必须引用同module已声明resource及一个可见、唯一configuration type；JSON deserialize、digest和type validation全部通过后才投影record。typed artifact resource同样引用本module resource，kind/mediaType/display key完整。
+4. required module任一H4 contribution失败使DataRuntime创建失败；optional module隔离其完整H4 fragment并记录`PluginFailure`，不发布半个type/resource/exchange/tool。
+5. Importer/Exporter exact contribution的implementation与generic `ConfigurationType<T>`必须在相同loader身份下闭合；Preparation request/report serializer和entry constructor同理。裸local id、class name相同或stable ref不能代替exact admission。
+
+`ConfigurationManager.observe(type)`合并当前package projection与commit catalog records；`available`由当前PluginSet exact producer和payload健康状态实时投影，不改写origin。`load/snapshot`逐值核record id/type/digest再解码；一个payload损坏只隔离该record并保留其metadata/文件供诊断。UI session取得按其Backend/Custom exact ref绑定的manager facade；`save`只生成`UserCreated(callerRef)`，无插件caller的Host管理facade生成null owner。PackageSeen/import/preparation/fork的origin只由对应Host流程生成。`save/fork/delete/select`都在单writer中生成commit；selection revision从0单调增加，expected revision与record availability在同一临界区复核。被selection引用的configuration delete返回Conflict；ConfigurationSnapshot已复制immutable JSON bytes，发布tombstone后不影响既有snapshot。
+
+`ArtifactManager.observe(kind)`使用同一catalog投影package和持久化artifact records；`import`通过调用者注入的platform I/O port把一次性reader复制进artifact object pool，成功commit后才返回ref。`open`返回closeable reader；`snapshot`返回closeable owner并持有payload lease，后续`source.open()`只在snapshot存活时有效。artifact delete可先tombstone阻止新reader，物理object在全部reader/snapshot lease释放后回收；`export`在finally关闭自己的snapshot。Host不把KO/SO/raw bytes放进JSON catalog。
+
+Configuration exchange通过`ConfigurationManager.exchanges/import/export`由Host按exact importer/exporter运行：picker只产生一次性外部reader/writer，插件只转换typed value；Importer Success后Host使用绑定type serializer/validator和`UserImport(exactRef)`发布并只把最终ref返回UI，Unsupported/Failed/Cancelled零写入；Exporter从已冻结snapshot解码typed value，只有Success finish外部writer。插件/UI不接触任意filesystem path。
+
+### 10.4 Preparation owner、调用链与H5边界
+
+```text
+Backend/Provider UI
+  -> PluginDataRuntime.preparations.start(exactTool, PreparationRequest)
+  -> freeze tool contribution + request bytes + request-declared config/artifact snapshots + current token
+  -> Host-owned finite worker thread
+       -> PREPARATION_SESSION scope-bound PluginContext
+       -> construct PreparationTool
+       -> execute(PreparationContext, request) exactly once
+       -> optional requestStop() at most once from control thread
+       -> tool.close -> PREPARATION_SESSION services.close
+  -> validate terminal/result/sealed-token exact set
+  -> finalize immutable objects
+  -> publish one catalog commit(records + selection updates)
+  -> expose terminal report
+```
+
+`PreparationManager.entries()`列出admitted exact tool refs；bean request class必须实现`PreparationRequest`。`start(exactTool,request)`先用bean serializer制作worker-owned copy，从copy声明的两个input列表枚举并冻结configuration/artifact snapshots，再返回Host-owned `PreparationSession`；任何missing/unavailable/type/digest mismatch在tool和PREPARATION_SESSION service构造前失败。调用者观察只读StateFlow、用suspend `await()`取得一次terminal，并显式`requestStop/close`，不轮询。request/current token保证已被同session stop/close判定过期的结果即使后来SUCCESS也不能发布。tool通过`PreparationContext.inputConfiguration/inputArtifact`读取冻结输入，通过`configuration`产生Host序列化的输出descriptor，并通过session writer写artifact staging；未列出的嵌套ref不能读取且无live manager fallback，它拿不到catalog writer或已发布ArtifactRef。Runner登记Context产生的所有reader/writer；execute后先兜底关闭未关闭context资源，再关闭tool、PREPARATION_SESSION services及input snapshots，任一cleanup失败均零发布，terminal前不遗留data lease。
+
+合法发布同时满足：completion=SUCCESS；request仍current；execute、tool close、scope close及worker transport都无失败；result configuration列表来自本context且type/digest/validation正确；result artifact token集合与本session sealed集合完全相等且kind/media/digest一致；每个selection key最多更新一次且expected revision仍匹配。满足后一个catalog commit同时加入全部configuration/artifact records和selection updates。任一不满足为FAILED/CANCELLED/UNKNOWN事实，清理staging且发布零record、零selection；cleanup failure不能把失败改成SUCCESS。
+
+H4 `PreparationRunner`直接拥有一个有限worker executor；tool Kotlin编排、PREPARATION_SESSION services和staging都在Host进程内，插件UI不直接管理thread。tool若需要调用Extractor算法，H5再提供子Operation RUN_SESSION与APP/SHIZUKU/Desktop transport；这不会改变Preparation owner。H4证明原子数据行为、stop/close顺序、execute异常以及App进程死亡后遗留staging的启动恢复，不声称Extractor或设备准备已端到端可用。
+
+### 10.5 生命周期、失败与并发
+
+- 一个PluginRuntimeSet最多打开一个DataRuntime；UI Host必须使用同一DataRuntime managers，避免两个catalog authority。每个UI Host持有data lease，故DataRuntime close在UI Host或Preparation session活动时busy-refuse；runtime close在任一DataRuntime/UI Host/Preparation child活动时busy-refuse。
+- manager调用在DataRuntime `OPEN`时取得operation lease；close先赢则新调用拒绝，调用先赢则close busy-refuse。closeable artifact reader/snapshot及Preparation input snapshots也是active child；未关闭时DataRuntime close busy-refuse。插件代码、picker I/O、worker execute及文件hash不在owner锁内执行；catalog commit由单writer串行化。
+- Preparation session采用`OPEN→STOP_REQUESTED/EXECUTING→CLOSING→CLOSED`的单终结owner；stop最多调用一次，cancel不等于rollback。context reader/writer、tool、scope、input snapshots按本节顺序全部尝试且exact-once close，首失败为主、后续suppressed；cleanup结束前session保持CLOSING/DataRuntime保持busy。execute异常或Host进程在外部effect后死亡时仍零发布；存活Host用UNKNOWN terminal表达不确定effect，进程死亡由下次启动清理未提交staging，均不得写成已回滚。
+- commit前失败可重试为新job；Host不自动重放tool execute。commit manifest一旦发布即为成功事实，返回UI前崩溃由启动重放恢复，不能再次执行tool。
+- package payload、user data、catalog和staging使用NOFOLLOW/regular-file检查；这是文件完整性，不引入插件权限模型。
+
+### 10.6 逐文件范围与非目标
+
+| 动作 | 文件/模块 | 内容 |
+|---|---|---|
+| MODIFY | `plugin/api/.../RunResources.kt`并按职责拆分新增API文件 | SDK §14 manager record/exchange/preparation合同；更新API tests/dump。 |
+| MODIFY | `plugin/core/...PluginPackageManifestV2.kt`、codec、validator、schema与tests | 两个typed resource core bean及引用/可见性验证。 |
+| ADD | `plugin/host/.../PluginDataRuntime.kt`、`ConfigurationStore.kt`、`ArtifactStore.kt`、`PreparationRunner.kt`及窄文件I/O helpers | catalog/object/staging/admission/manager/有限worker实现。 |
+| MODIFY | `PluginRuntimeSet.kt`、`PluginUiHost.kt`、`:plugin:ui-api` context | DataRuntime唯一child owner；以same-runtime DataRuntime替换H3 manager参数，注入Configuration/Artifact/Preparation三个manager，不接第二store。 |
+| MODIFY/ADD | Host fixture archive与H4 tests | data-only resources、type/import/export/tool、crash/corruption/race/cleanup fixtures。 |
+| MODIFY | schema/API fixtures、architecture checker、当前UML | 新core point和已实现current owner；不改活跃目标拓扑。 |
+
+非目标：Android/Desktop实际picker页面、App production接线、Extractor operation执行、RunResources物化、APP/SHIZUKU/Desktop transport、Diagnose迁移、43499/43284/98260真实provider、数据库、catalog compaction UI、插件市场更新。H4不需要AVD/真机；涉及平台worker/设备行为全部`NOT_RUN`并由H5/H6保留原门禁。
+
+### 10.7 备选、代价与失效条件
+
+- **选择 filesystem immutable objects + append-only commit catalog。** 单目录atomic publish使Preparation多record/selection具备一个可验证提交点；payload可检查/导出，索引可重建，跨Android/Desktop JVM不引入数据库driver。
+- **拒绝把所有payload放SQLite。** 大KO/固件BLOB不利于人工恢复且与用户要求冲突；当前没有查询规模证明需要数据库。
+- **拒绝“每record一个metadata文件 + 多次rename selection”。** 无法让Preparation records、artifacts和selection形成一个原子可见批次。
+- **拒绝Storage/provider插件。** 存储生命周期、commit和选择是Host authority；Provider仍是Backend-owned业务/UI extension，只生产或选择typed data。
+- **拒绝Backend自己扫描package resource。** 会让data-only package与导入/提取配置进入不同query view，并复制ClassLoader/serializer/origin规则。
+- **拒绝H4私有Preparation DTO或第二个Preparation进程抽象。** 前者导致H5/插件再迁移；后者与既定Host worker-thread owner重复。H5隔离的是tool调用的Operation/RunHost，不重新拥有Preparation提交。
+
+若实测commit数量使启动重放超出产品可接受时间，再基于测量增加由commit前缀验证生成、可删除重建的checkpoint；checkpoint永不成为第二authority。若非JVM target需要直接运行插件Kotlin，serializer/ClassLoader与filesystem实现另行设计，不在H4假设支持。
+
+### 10.8 验收矩阵
+
+- configuration/artifact typed package resources在同一query view出现；升级形成新exact record，旧selection不自动改写；卸载后package record unavailable，user fork仍load。
+- Backend UI经同一`PluginUiContext`实际列举/调用exchange和Preparation；Provider UI继续由Backend嵌入，并由Backend按自己的typed point接口传递manager或经UI_SESSION service共享，不新增Host Provider route。不同PluginRuntimeSet的DataRuntime被`openUiHost`拒绝，旧manager参数重载不存在。
+- type value class/serializer owner、resource/type visibility、display metadata、digest或required/optional fragment错误在DataRuntime发布前按规则拒绝/隔离。
+- save/import/fork/load/snapshot/select/delete round-trip真实plugin-loader DTO；Host不访问字段、不用Java serialization或手写StorageCodec。ConfigurationSnapshot复制bytes不持lease；ArtifactSnapshot/readers close前阻止物理回收且exact-once release。
+- package configuration不复制，用户/Preparation configuration进入configuration object pool；KO/firmware进入artifact object pool；catalog只保存metadata/commit，不保存大BLOB。
+- crash点覆盖object finalize前、object finalize后commit前、commit rename后返回前，以及进程死亡遗留staging：分别零可见、orphan不可见、重启恢复一次成功或清理未提交staging；损坏单payload/单commit不清空无关数据。
+- two concurrent selection writers只有一个expected revision成功；Preparation request round-trip、显式input snapshot与context读取覆盖正常、缺失、type/digest mismatch和重复id漂移；多configuration/artifact/selection为全有或全无，sealed token缺失/多余/重复、digest错误、revision race、cancel、throw、进程死亡恢复、tool/scope close failure均零发布。
+- stop至多一次、execute不自动重试；未关闭context reader/writer由Runner兜底后，再关闭plugin tool→PREPARATION services→input snapshots→session/staging；cleanup failure阻止commit且首失败/suppressed稳定。活动reader/snapshot/job使delete/runtime close返回明确conflict/busy，terminal前无input/context lease残留。
+- importer/exporter exact identity和type generic闭合；import非Success不建record，export非Success不保留外部目标。
+- H4.1后API/core/testkit gates先绿再进入H4.2；H4.2后store/crash gates先绿再进入H4.3。一批失败连续两次回debug，不并行写同一构建树。
+- 最终`:plugin:api/:plugin:core/:plugin:testkit/:plugin:host:check`、strict OpenSpec、architecture tests/verify、API/schema golden和`git diff --check`通过；当前UML只画已实现子批。无App UI、AVD、真机、Extractor或攻击成功声明。

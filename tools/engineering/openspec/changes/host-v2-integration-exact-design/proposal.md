@@ -10,8 +10,9 @@
 - ConfigurationManager/ArtifactManager/PreparationRunner独立于PluginManager。
 - RunHost按Backend primary operation装载，冻结单次run的typed input、configuration/artifact snapshots与精确plugin/module dependency closure；Shizuku使用PFD物化workspace。正常Run与Custom调用同一RUN_SESSION service，不保留插件自定义第二入口。
 - App只抽最小KMP plugin shell；Diagnose最后单线cutover。
-- H3把最小KMP plugin shell冻结为现有`:plugin:host`内Android/JVM共用的`PluginUiHost`，复用PluginSet、exact contribution、UI_SESSION scope和PluginContext；不提前创建尚待另批设计的`:app:shared/:app:desktop`或迁移现有App页面。
+- H3已把最小KMP plugin shell实现为现有`:plugin:host`内Android/JVM共用的`PluginUiHost`，复用PluginSet、exact contribution、UI_SESSION scope和PluginContext；未提前创建尚待另批设计的`:app:shared/:app:desktop`或迁移现有App页面。
+- H4以一个PluginRuntimeSet-bound `PluginDataRuntime`统一投影package configuration/artifact resources、用户导入与Preparation输出；文件系统immutable objects保存payload，单一append-only commit catalog原子发布metadata/selection，不引入数据库或Storage插件。
 
 ## Impact
 
-本change随Decision06于2026-11-26获用户明确认可；H1、H2与H2.5已实施，H3 exact差异已通过独立design-critic，仍须用户明确批准后才可写source。当前`diagnostic-v1` production truth与设备状态不因设计更新改变，批准记录不冒充cutover。
+本change随Decision06于2026-11-26获用户明确认可；H1、H2、H2.5与H3已实施。H4 exact差异仍须作者自检、独立design-critic及用户明确批准后才可写source。当前`diagnostic-v1` production truth与设备状态不因设计更新改变，批准记录不冒充cutover。

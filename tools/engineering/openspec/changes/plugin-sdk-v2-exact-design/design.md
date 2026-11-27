@@ -198,6 +198,7 @@ sealed interface ConfigurationOrigin {
     data class UserImport(val importer: ExactExtensionRef?) : ConfigurationOrigin
     data class Preparation(val tool: ExactExtensionRef) : ConfigurationOrigin
     data class UserFork(val source: ConfigurationRecordId) : ConfigurationOrigin
+    data class UserCreated(val owner: ExactExtensionRef?) : ConfigurationOrigin
 }
 data class ConfigurationRef<T : Any>(
     val recordId: ConfigurationRecordId,
@@ -241,7 +242,7 @@ interface ConfigurationManager {
     fun <T : Any> observe(type: ConfigurationType<T>): Flow<List<ConfigurationRecord<T>>>
     suspend fun <T : Any> load(ref: ConfigurationRef<T>): T
     suspend fun <T : Any> save(
-        type: ConfigurationType<T>, value: T, origin: ConfigurationOrigin
+        type: ConfigurationType<T>, value: T, displayName: String
     ): ConfigurationRef<T>
     suspend fun <T : Any> fork(ref: ConfigurationRef<T>): ConfigurationRef<T>
     suspend fun delete(ref: ConfigurationRef<*>): DeleteResult
@@ -329,6 +330,10 @@ interface PreparationTool : AutoCloseable {
     fun execute(context: PreparationContext, request: Any): PreparationResult
     fun requestStop()
 }
+interface PreparationRequest {
+    val configurationInputs: List<ConfigurationRef<*>>
+    val artifactInputs: List<ArtifactRef>
+}
 data class PreparedConfiguration(
     val typeId: ConfigurationTypeId,
     val jsonBytes: ByteArray,
@@ -355,6 +360,8 @@ interface PreparationArtifactWriter : AutoCloseable {
 }
 interface PreparationContext {
     val plugin: PluginContext
+    fun <T : Any> inputConfiguration(ref: ConfigurationRef<T>, type: ConfigurationType<T>): T
+    fun inputArtifact(ref: ArtifactRef): ArtifactReader
     fun <T : Any> configuration(
         type: ConfigurationType<T>,
         value: T,
@@ -739,7 +746,7 @@ StableExtensionRef
 
 `:plugin:ui-api`原子替换为批准的两类Host顶层UI seam：`BackendUiFactory/BackendUiSession/BackendRunDraft`与`CustomUiFactory/CustomUiSession/CustomRunDraft`。factory class仍只有public `(PluginContext)` constructor；Host把该contribution的`ExactExtensionRef`、`ConfigurationManager`、`ArtifactManager`和`PluginNavigation`放进`PluginUiContext`。session只公开Compose `Content`、suspend `buildRunDraft`和`close`。Backend-owned Provider和Tool UI使用Backend自己声明的typed extension point/interface，由Backend查询和嵌入；Host UI API不再发布Provider/Tool角色、页面、选择目录或schema fallback。
 
-H4 public contract同批补齐来源identity，但不实现manager：`ConfigurationOrigin.UserImport`携带nullable `ExactExtensionRef`，`Preparation`携带tool的`ExactExtensionRef`，package origin携带精确`PluginResourceRef(plugin,moduleId,resourceId)`，user fork携带source record id。Artifact record同样有`ArtifactOrigin`（package/plugin resource、user import nullable importer ref、preparation tool ref、user-created/custom script或derived source ref）；`ArtifactRef`自身仍只是Host record id/kind/digest，run membership由冻结snapshot证明，不把provenance重复塞进每个调用值。
+H4 public contract同批补齐来源identity，但不实现manager：`ConfigurationOrigin.UserImport`携带nullable `ExactExtensionRef`，`Preparation`携带tool的`ExactExtensionRef`，package origin携带精确`PluginResourceRef(plugin,moduleId,resourceId)`，user fork携带source record id，普通UI保存由caller-bound manager产生`UserCreated(owner)`。Artifact record同样有`ArtifactOrigin`（package/plugin resource、user import nullable importer ref、preparation tool ref、user-created/custom script或derived source ref）；`ArtifactRef`自身仍只是Host record id/kind/digest，run membership由冻结snapshot证明，不把provenance重复塞进每个调用值。
 
 旧`PluginValueWire`、Document/Object Store handle、legacy capability/export/session/job/preparation/context及raw-memory adapter没有production consumer，且已被`OperationValue`、`ConfigurationRef`、`ArtifactRef`、formal operation和五scope runtime取代；本批删除该闭包，不迁移它的wire。`OperationValue`继续按现有generated converter/descriptor路径工作；H5为其真实transport定义canonical bytes，H2.5不预造第二套wire。
 
@@ -774,3 +781,118 @@ H4 public contract同批补齐来源identity，但不实现manager：`Configurat
 验收：全仓production/test source不再引用旧package/component role、Document/Object Store、capability或`PluginValueWire`闭包；API/UI ABI dump与Android AAR边界只暴露Decision06 seam；exact/stable extension ref覆盖point/id/module/plugin边界；Configuration/Artifact origin不能以裸extension id进入manager；Backend/Custom factory、session、draft在Android/JVM KMP均可编译且Provider/Tool没有Host顶层route；相关API/UI/testkit/core/host tests、OpenSpec strict与architecture门通过。此批没有Host UI runtime、Compose可见页面、manager存储、设备行为或production Diagnose切换，AVD/真机均`NOT_RUN`。
 
 边界用例必须覆盖：同module不同point同id不相等；同point/id不同module或plugin不相等；exact引用在version、target或content root任一变化时不相等；stable引用只忽略这些release字段且仍保留point/module；引用无法逐值匹配loaded contribution时Host投影拒绝。Configuration/Artifact origin覆盖同名Importer/Tool位于不同plugin/module、producer升级、producer卸载和opaque Artifact restore；升级不静默改写exact origin，卸载只改变availability，用户fork/import payload继续按其自身生命周期保留。Operation identity不改为exact extension ref：`OperationSurfaceId(pluginId, localId)`和`PluginTypeId(pluginId,moduleId,className)`继续是公开stable contract，活动PluginSet/RunHost snapshot负责绑定精确版本与content root。
+
+<a id="h4-contract-convergence"></a>
+
+## 14. H4 contract convergence：可实现的数据资源与Preparation合同（待批准）
+
+H4实施侦查确认H2.5只发布了最小manager/ref/origin seam，尚不足以实现既定数据流：manifest通用`resources`没有把文件绑定到configuration type或artifact kind；`ConfigurationManager.save`没有display name；`ArtifactManager`不能观察package KO/firmware等data-only records；Preparation、Importer/Exporter public source尚不存在。H4不得用Host私有临时DTO绕过这些缺口。
+
+本节只补H4真实消费者需要的public合同，不改变Decision06身份、Operation或UI owner：
+
+1. core manifest增加`ghostlock.configurationResource` bean（`configurationTypeId/resourceId/displayNameKey`）和`ghostlock.artifactResource` bean（`kind/resourceId/mediaType/displayNameKey`）。它们只是对同module既有`resources`的typed contribution；不新增component role、Storage插件或第二套provider关系。
+2. `ConfigurationOrigin`增加Host产生的`UserCreated(owner: ExactExtensionRef?)`；公开`ConfigurationManager.save(type,value,displayName)`不再接受origin。UI获得caller-bound manager facade，Host用当前Backend/Custom exact ref产生UserCreated；无插件caller的Host管理UI使用null owner。PackageSeen、Importer、Preparation和fork分别只能由对应Host路径产生Package/UserImport/Preparation/UserFork，插件不能自报provenance。`observe/load/fork/delete/selection/select/snapshot`保持原语义。
+3. 增加Host调用的configuration exchange seam并直接挂在`ConfigurationManager`：`exchanges(typeId)`列出`ConfigurationExchangeEntry(exactRef,typeId,direction)`；`import(type,exactImporter)`返回只含最终`ConfigurationRef`或Unsupported/Failed/Cancelled的`ConfigurationImportOutcome`；`export(ref,exactExporter)`返回`ExportResult`。Importer获得一次性外部`ArtifactReader`并返回`ImportResult<T>`；Host仅在Success后validate并保存，失败/取消不产生record。Exporter读取immutable configuration snapshot，写一次性外部`ArtifactWriter`；只有Success保留目标。UI不直接管理picker路径，也不取得未保存的导入对象。
+4. `ArtifactRecord`补`displayName/mediaType`，`ArtifactManager.observe(kind)`列出package/user/preparation/derived records；`import(kind)`继续表示用户选择并持久化一个file-backed artifact，`open/export/snapshot`不变。package artifact由typed resource bean自动投影，不要求插件复制到用户store。
+5. 将既定`PreparationTool`、`PreparedConfiguration`、`PreparationResult`、`PreparationCompletion`、`PreparedArtifact`、`PreparationArtifactWriter`和`PreparationContext`加入`:plugin:api`，并增加UI可消费的`PreparationManager.entries/start`与`PreparationSession.state/await/requestStop/close`；`await`是suspend终结，不提供轮询。tool仍只有public `(PluginContext)`构造器，有限blocking `execute`、并发至多一次`requestStop`、一次execute后关闭；typed configuration由Host使用声明type的generated serializer产生，artifact seal只产生本session opaque token。
+6. 插件仍是主动安装的可信代码，不增加permission/guard系统。Host对type/class/serializer、digest、exact ref、token集合与selection revision的核对属于数据一致性和ClassLoader身份，不是安全沙箱。Preparation origin由Runner冻结的tool exact ref写入commit；普通manager `save`不会加入Preparation的原子batch。
+
+`ConfigurationType<T>`继续只声明`valueClass`与validation，不要求插件实现`StorageCodec`。Host像H2 `PersistentStateStore`一样，从声明module的ClassLoader和compiler-generated serializer取得`KSerializer<T>`；缺serializer或class owner漂移在DataRuntime admission失败。由此满足“插件只定义document类/注解，存取时无感序列化”，不使用Java serialization、字段猜测或中间conf/json。
+
+H4新增/收口的公共形状固定为以下语义（命名可在实现时只作机械Kotlin整理，不能改变owner或终态）：
+
+```kotlin
+enum class ConfigurationExchangeDirection { IMPORT, EXPORT }
+data class ConfigurationExchangeEntry(
+    val extension: ExactExtensionRef,
+    val typeId: ConfigurationTypeId,
+    val direction: ConfigurationExchangeDirection,
+)
+sealed interface ConfigurationImportOutcome<out T : Any> {
+    data class Imported<T : Any>(val ref: ConfigurationRef<T>) : ConfigurationImportOutcome<T>
+    data class Unsupported(val reason: String) : ConfigurationImportOutcome<Nothing>
+    data class Failed(val code: String, val message: String) : ConfigurationImportOutcome<Nothing>
+    data object Cancelled : ConfigurationImportOutcome<Nothing>
+}
+interface ConfigurationManager {
+    fun <T : Any> observe(type: ConfigurationType<T>): Flow<List<ConfigurationRecord<T>>>
+    fun exchanges(typeId: ConfigurationTypeId): List<ConfigurationExchangeEntry>
+    suspend fun <T : Any> import(
+        type: ConfigurationType<T>, importer: ExactExtensionRef,
+    ): ConfigurationImportOutcome<T>
+    suspend fun export(ref: ConfigurationRef<*>, exporter: ExactExtensionRef): ExportResult
+    suspend fun <T : Any> save(
+        type: ConfigurationType<T>, value: T, displayName: String,
+    ): ConfigurationRef<T>
+    // load/fork/delete/selection/select/snapshot保持§6合同
+}
+data class ArtifactRecord(
+    val ref: ArtifactRef,
+    val origin: ArtifactOrigin,
+    val displayName: String,
+    val mediaType: String,
+    val available: Boolean,
+)
+sealed interface ArtifactDeleteResult {
+    data object Deleted : ArtifactDeleteResult
+    data class Conflict(val reason: String) : ArtifactDeleteResult
+    data class Missing(val artifactId: String) : ArtifactDeleteResult
+}
+interface ArtifactManager {
+    fun observe(kind: String): Flow<List<ArtifactRecord>>
+    suspend fun delete(ref: ArtifactRef): ArtifactDeleteResult
+    // import/open/export/snapshot保持§7合同
+}
+interface ArtifactSnapshot : AutoCloseable {
+    val ref: ArtifactRef
+    val mediaType: String
+    val size: Long
+    val digest: String
+    val source: ReadablePayload
+}
+data class PreparationEntry(
+    val extension: ExactExtensionRef,
+    val requestClass: KClass<*>,
+    val reportClass: KClass<*>?,
+)
+interface PreparationRequest {
+    val configurationInputs: List<ConfigurationRef<*>>
+    val artifactInputs: List<ArtifactRef>
+}
+sealed interface PreparationSessionState {
+    data object Starting : PreparationSessionState
+    data object Executing : PreparationSessionState
+    data object StopRequested : PreparationSessionState
+    data class Terminal(val result: PreparationTerminal) : PreparationSessionState
+}
+sealed interface PreparationTerminal {
+    data class Succeeded(
+        val configurations: List<ConfigurationRef<*>>,
+        val artifacts: List<ArtifactRef>,
+        val report: Any?,
+    ) : PreparationTerminal
+    data class NotPublished(
+        val completion: PreparationCompletion,
+        val code: String,
+        val message: String,
+        val report: Any?,
+    ) : PreparationTerminal
+}
+interface PreparationSession : AutoCloseable {
+    val state: StateFlow<PreparationSessionState>
+    suspend fun await(): PreparationTerminal
+    fun requestStop()
+}
+interface PreparationManager {
+    fun entries(): List<PreparationEntry>
+    fun start(tool: ExactExtensionRef, request: PreparationRequest): PreparationSession
+}
+```
+
+bean `requestClass`必须实现`PreparationRequest`并可由generated serializer处理。`start`在返回session前验证request的exact class，用该serializer round-trip成worker-owned request copy，再从copy的两个input列表枚举并snapshot全部refs；request DTO可在任意嵌套字段保存这些ref，但其合同必须把每个将被tool读取的ref列入对应input列表，重复id必须逐值相同。`PreparationContext.inputConfiguration(ref,type)`和`inputArtifact(ref)`只读取冻结集合，未列出的ref无法回退live manager。Context创建的每个ArtifactReader及output writer均登记到session；插件可主动close，Runner在execute返回/抛出后对仍打开的context资源exact-once兜底关闭，再依次关闭tool、PREPARATION_SESSION services和input snapshots。任一close失败阻止成功commit并进入`NotPublished`，所以插件漏关reader不会遗留DataRuntime lease。terminal report非空时验证exact report class。`Succeeded`只在上述cleanup全部成功且catalog commit已发布后构造，其refs就是该commit产生的最终refs；所有FAILED/CANCELLED/UNKNOWN、stop、异常、死亡或cleanup failure都只能构造`NotPublished`。`await()`对所有调用者返回同一terminal，不再次执行tool；`requestStop()`并发多次只向tool转发一次，terminal后为空操作。同步`close()`在execute/cleanup仍活跃时busy-refuse，不等待；terminal前request/input/context leases已经由Runner释放，调用者`await()`后close只释放terminal/session owner且不隐式伪造SUCCESS。
+
+H2.5暂存的`ArtifactSnapshot` data class在H4.1原子替换为上列closeable owner：创建snapshot即取得artifact payload lease，`source.open()`只能在snapshot未关闭时创建同一payload reader；reader和snapshot各自exact-once close。ConfigurationSnapshot已经携带完整immutable JSON bytes，不持有文件lease。artifact delete可先发布tombstone阻止新open，但物理object必须等所有reader/snapshot lease释放后回收；因此不存在无法释放的“永久active snapshot”。
+
+H4的API/manifest收口是H4.1，必须先于manager/storage实现；仓库尚未发布，不保留旧重载、adapter或双合同。Preparation entry由H4 Host在受控worker thread执行；H5只消费本节snapshot并为tool后续调用的Extractor/Operation提供APP/SHIZUKU/Desktop transport，不再改写数据合同或再包一层Preparation worker。
+
+`:plugin:ui-api`的`PluginUiContext`同批增加`preparations: PreparationManager`。H3 `PluginRuntimeSet.openUiHost(ConfigurationManager,ArtifactManager,Navigation)`被原子替换为`openUiHost(PluginDataRuntime,Navigation)`的Host形状；打开session时DataRuntime按该Backend/Custom exact ref生成caller-bound ConfigurationManager facade，并提供同catalog Artifact/Preparation manager。测试fake只实现H4 public contracts，不保留旧生产重载。这样Backend及其嵌入Provider UI能直接import/export、选择artifact、启动tool并用StateFlow/await显示准备状态，Host仍不解释Backend/Provider业务关系。

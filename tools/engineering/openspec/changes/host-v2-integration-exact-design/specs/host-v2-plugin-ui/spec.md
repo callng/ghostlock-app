@@ -74,3 +74,17 @@ Content failure SHALL propagate without automatically closing an otherwise open 
 
 - **WHEN** factory construction or session creation throws
 - **THEN** Host closes the acquired UI_SESSION scope, preserves the original failure and attaches any cleanup failure without publishing a usable session.
+
+### Requirement: Plugin UI uses the runtime's single data authority
+
+H4 SHALL replace caller-supplied independent managers with one PluginDataRuntime owned by the same PluginRuntimeSet. PluginUiContext SHALL expose that runtime's ConfigurationManager, ArtifactManager and PreparationManager. A UI Host SHALL retain a data lease until all its sessions and the Host are closed; a DataRuntime from another PluginRuntimeSet SHALL be rejected.
+
+#### Scenario: Backend embeds a provider preparation page
+
+- **WHEN** Backend passes its Configuration/Artifact/Preparation managers through its own typed provider UI contract
+- **THEN** provider import, artifact selection and preparation state use the same catalog and session owner as the Backend, without a Host-level Provider route.
+
+#### Scenario: Caller mixes runtime generations
+
+- **WHEN** a caller attempts to open a UI Host with a DataRuntime owned by another fixed PluginRuntimeSet
+- **THEN** Host rejects it before constructing any plugin factory or UI_SESSION scope.

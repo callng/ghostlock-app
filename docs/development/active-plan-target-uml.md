@@ -4,7 +4,7 @@
 
 > **时间视点**：当前有效活跃计划按依赖顺序完成后的合并目标。当前事实见[当前状态全局 UML](full-process-uml.md#global-current-view)。
 >
-> **状态边界（2026-11-26）**：本图投影[P-BACKEND-X-002/决策06](../../tools/engineering/openspec/changes/plugin-architecture/design.md#p-backend-x-002-decision-06)。统一operation surface的D6-OPS-01及进一步设计的D6-OPX-01/02均已由非作者critic关闭，用户已明确认可`P-BACKEND-X-002/决策06`，现按设计§12.2开放串行source replacement。决策05未获批准并被取代；当前旧v2 source/convention仍是待迁移事实，`diagnostic-v1`仍是唯一production runtime；设计批准不代表source、AVD或真机通过。
+> **状态边界（2026-11-27）**：本图投影[P-BACKEND-X-002/决策06](../../tools/engineering/openspec/changes/plugin-architecture/design.md#p-backend-x-002-decision-06)及已批准串行实施的合并最终目标。H1、H2、H2.5、H3已实现；H4 exact差异正在设计，尚未获用户实施批准；H5/H6仍是后继目标。`diagnostic-v1`仍是唯一production runtime；设计或前批通过不代表H4–H6 source、AVD或真机通过。
 
 ## 1. 最终目标
 
@@ -40,9 +40,11 @@ flowchart TB
 
   subgraph HOST[Host additions]
     UI[KMP Compose PluginUiHost]
-    CFG[ConfigurationManager]
-    ART[ArtifactManager]
-    PREP[PreparationRunner]
+    DATA[PluginDataRuntime<br/>one per fixed PluginSet]
+    CFG[ConfigurationManager<br/>typed package + user records]
+    ART[ArtifactManager<br/>file-backed objects]
+    PREP[PreparationManager / Runner<br/>atomic batch commit]
+    CAT[append-only commit catalog<br/>rebuildable in-memory indexes]
     RUN[BackendRunHostAdapter]
     CUSTOM[Custom Executor<br/>OperationRegistry]
     OPS[Public operation surfaces<br/>generated typed/dynamic dispatch]
@@ -67,7 +69,12 @@ flowchart TB
 
   SET --> DESC
   SET --> UI
-  SET --> PREP
+  SET --> DATA
+  DATA --> CFG
+  DATA --> ART
+  DATA --> PREP
+  DATA --> CAT
+  DATA --> UI
   SET --> RUN
   EP --> B
   EP --> P
@@ -96,7 +103,8 @@ flowchart TB
 - Provider通过Backend-owned extension point严格归属；Backend决定Provider UI位置。
 - Host负责Compose平台壳，插件只做响应式UI并声明target。
 - Host core、builtin和external plugin通过同一namespaced UTF-8 bundle registry取得i18n资源。
-- Settings由PersistentStateStore托管；可交换配置和大文件分别进入ConfigurationManager/ArtifactManager。
+- Settings由PersistentStateStore托管；一个PluginSet-bound PluginDataRuntime把typed package resources、用户导入与Preparation输出投影到同一查询面，可交换配置和大文件分别进入ConfigurationManager/ArtifactManager。
+- package payload留在只读插件目录，用户configuration JSON与大artifact分别进入immutable object目录；append-only commit catalog只保存metadata/selection并原子发布Preparation batch，不把KO/固件BLOB塞进数据库。
 - Importer/Exporter是普通extensions，Extractor公开content/algorithm目录并以正式operation实现算法；正常Preparation直接把typed value交给ConfigurationManager，不额外建立Storage插件。
 - 文件系统展开目录是installed payload权威；registry选择版本，disabled状态决定启用；启动/reload构造固定PluginSet。
 - Android以安装器封存的只读code roots建立DexClassLoader；内置ZIP首次启动也走同一安装路径。
@@ -114,7 +122,8 @@ sequenceDiagram
   participant Host as Compose Host
   participant Backend as 43499 Backend extension
   participant Provider as 43499 Provider extension
-  participant Tool as Extractor extension/service
+  participant Prep as Preparation tool
+  participant Operation as Extractor Operation via H5 RunHost
   participant Config as ConfigurationManager
   participant RunHost as Backend RunHost
   participant Native as Plugin native
@@ -123,8 +132,12 @@ sequenceDiagram
   Backend->>Backend: observe persistent CPU/attempt state
   Backend->>Provider: query backend-owned provider point
   Backend->>Provider: embed responsive Compose UI
-  Provider->>Tool: call typed extension/service
-  Tool->>Config: publish extracted profile
+  Provider->>Host: PreparationManager.start(exact tool, typed request)
+  Host->>Prep: PREPARATION_SESSION execute once
+  Prep->>Operation: invoke declared extractor algorithm
+  Operation-->>Prep: typed configuration value
+  Prep-->>Host: typed configuration + sealed artifact tokens
+  Host->>Config: atomically commit records + selection
   Backend-->>Host: typed run input + selected refs
   Host->>Host: serialize input + snapshot config/artifact + freeze dependency closure
   Host->>RunHost: APP pinned roots / SHIZUKU PFD workspace / Desktop roots
