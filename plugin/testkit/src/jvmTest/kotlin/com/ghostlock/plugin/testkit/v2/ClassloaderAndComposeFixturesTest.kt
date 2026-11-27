@@ -1,10 +1,6 @@
 package com.ghostlock.plugin.testkit.v2
 
-import com.ghostlock.plugin.ui.v2.UiReadiness
-import com.ghostlock.plugin.ui.v2.UiStatus
 import androidx.compose.runtime.DisposableEffect
-import java.util.concurrent.CountDownLatch
-import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -95,50 +91,6 @@ class ClassloaderAndComposeFixturesTest {
                 RuntimeNativeOwnershipFixture(FixtureNativeOwner.PLUGIN_RUNTIME_CHILD, FixtureNativeOwner.HOST),
             )
         }
-    }
-
-    @Test
-    fun observableStatusInvalidatesCompositionWithoutPolling() {
-        val status = ObservableUiStatusFixture(UiStatus(0, UiReadiness.NOT_READY, null))
-        var observed = UiReadiness.FAILED
-        var compositions = 0
-        ComposeFixtureHost().use { host ->
-            host.setContent {
-                observed = status.read().state
-                compositions++
-            }
-            assertEquals(UiReadiness.NOT_READY, observed)
-            val before = compositions
-
-            status.publish(UiStatus(1, UiReadiness.READY, null))
-            host.awaitIdle()
-
-            assertEquals(UiReadiness.READY, observed)
-            assertTrue(compositions > before)
-        }
-    }
-
-    @Test
-    fun observableStatusRejectsNonIncreasingRevision() {
-        val status = ObservableUiStatusFixture(UiStatus(2, UiReadiness.READY, null))
-        assertFailsWith<IllegalArgumentException> {
-            status.publish(UiStatus(2, UiReadiness.BUSY, null))
-        }
-    }
-
-    @Test
-    fun concurrentStatusPublishCannotRegressRevision() {
-        val status = ObservableUiStatusFixture(UiStatus(0, UiReadiness.NOT_READY, null))
-        val start = CountDownLatch(1)
-        val threads = listOf(1L, 2L).map { revision ->
-            thread(start = true) {
-                start.await()
-                runCatching { status.publish(UiStatus(revision, UiReadiness.READY, null)) }
-            }
-        }
-        start.countDown()
-        threads.forEach { it.join() }
-        assertEquals(2, status.currentRevision())
     }
 
     @Test

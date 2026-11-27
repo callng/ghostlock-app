@@ -26,9 +26,7 @@ public abstract class PluginValue {
         STRING,
         BYTES,
         LIST,
-        OBJECT,
-        DOCUMENT_REF,
-        ARTIFACT_REF
+        OBJECT
     }
 
     private PluginValue() {}
@@ -89,14 +87,6 @@ public abstract class PluginValue {
         return new Value(Tag.OBJECT, Collections.unmodifiableMap(ordered));
     }
 
-    public static PluginValue ofDocument(PluginDocumentHandle value) {
-        return new Value(Tag.DOCUMENT_REF, ApiValidation.nonNull(value, "value"));
-    }
-
-    public static PluginValue ofArtifact(PluginArtifactHandle value) {
-        return new Value(Tag.ARTIFACT_REF, ApiValidation.nonNull(value, "value"));
-    }
-
     public boolean booleanValue() {
         return (Boolean) require(Tag.BOOLEAN);
     }
@@ -133,14 +123,6 @@ public abstract class PluginValue {
     @SuppressWarnings("unchecked")
     public Map<String, PluginValue> objectValue() {
         return (Map<String, PluginValue>) require(Tag.OBJECT);
-    }
-
-    public PluginDocumentHandle documentValue() {
-        return (PluginDocumentHandle) require(Tag.DOCUMENT_REF);
-    }
-
-    public PluginArtifactHandle artifactValue() {
-        return (PluginArtifactHandle) require(Tag.ARTIFACT_REF);
     }
 
     private Object require(Tag expected) {

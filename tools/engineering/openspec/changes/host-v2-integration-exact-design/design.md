@@ -100,11 +100,12 @@ Custom复用同一transport/lifecycle：draft选择script、execution domain、A
 1. SDK decision06 schema/API/testkit replacement。
 2. H1 installer/scanner/per-plugin selection/disabled/recovery/dependency/PluginSet。
 3. H2 module ClassLoader/ExtensionArea/ServiceContainer/PersistentStateStore。
-4. H3 Compose UI + minimal KMP shell。
-5. H4 Configuration/Artifact/Preparation。
-6. H5 BackendRunHost APP/SHIZUKU/Desktop fixture。
-7. H6 Diagnose atomic cutover/delete v1。
-8. 43499/provider/extractor、43284/98260、Custom。
+4. H2.5 SDK seam收口：按[SDK §13](../plugin-sdk-v2-exact-design/design.md#identity-convergence-before-h3)以format-2 extension identity替换旧package/component role，切换Decision06 UI与Configuration/Artifact public seam并删除旧Object Store/capability/wire闭包；不实现Host UI或manager。
+5. H3 Compose UI + minimal KMP shell。
+6. H4 Configuration/Artifact/Preparation。
+7. H5 BackendRunHost APP/SHIZUKU/Desktop fixture。
+8. H6 Diagnose atomic cutover/delete v1。
+9. 43499/provider/extractor、43284/98260、Custom。
 
 每批只实现到该批可观察合同；前批通过再进入下一批。
 

@@ -2,6 +2,7 @@ package com.ghostlock.plugin.host.v2
 
 import com.ghostlock.plugin.api.v2.ExtensionArea
 import com.ghostlock.plugin.api.v2.ExtensionPointName
+import com.ghostlock.plugin.api.v2.ExactExtensionRef
 import com.ghostlock.plugin.api.v2.PluginContext
 import com.ghostlock.plugin.api.v2.PluginFailure
 import com.ghostlock.plugin.api.v2.PluginFailurePhase
@@ -115,6 +116,21 @@ class PluginExtensionRuntime internal constructor(
 
     internal fun coreContributions(point: String): List<CoreRuntimeContribution> =
         Collections.unmodifiableList(core[point].orEmpty().toList())
+
+    internal fun coreExtensionRefs(point: String): List<ExactExtensionRef> =
+        Collections.unmodifiableList(core[point].orEmpty().map(CoreRuntimeContribution::exactRef))
+
+    internal fun requireCoreContribution(ref: ExactExtensionRef): CoreRuntimeContribution {
+        val matches = core[ref.extensionPointId].orEmpty().filter { contribution ->
+            contribution.model.id == ref.extensionId &&
+                contribution.owner.module.id == ref.moduleId &&
+                contribution.owner.plugin.toApiIdentity() == ref.plugin
+        }
+        check(matches.size == 1) {
+            "exact extension reference does not identify one admitted core contribution"
+        }
+        return matches.single()
+    }
 
     internal fun removeCoreContribution(contribution: CoreRuntimeContribution) {
         core[contribution.model.point]?.remove(contribution)
@@ -274,6 +290,13 @@ internal data class CoreRuntimeContribution(
     val order: Int,
     val moduleIndex: Int,
     val declarationIndex: Int,
+)
+
+internal fun CoreRuntimeContribution.exactRef(): ExactExtensionRef = ExactExtensionRef(
+    plugin = owner.plugin.toApiIdentity(),
+    moduleId = owner.module.id,
+    extensionPointId = model.point,
+    extensionId = model.id,
 )
 
 private data class RuntimePoint(

@@ -32,3 +32,31 @@ State classes SHALL use `@Serializable`; Host SHALL obtain the compiler-generate
 
 - **WHEN** Host loads the 43499 state component after restart
 - **THEN** it deserializes the namespaced JSON into the declared state class and publishes that typed state to the plugin UI.
+
+### Requirement: UI extension identity uses the loaded format-2 module
+
+UI, Preparation and Custom contracts SHALL identify an extension by the exact format-2 `PluginIdentity`, declaring `moduleId`, extension point id and extension id. Host SHALL derive this reference from an admitted loaded contribution; plugins SHALL NOT self-report it. Legacy publisher/package references and four-role component enums SHALL NOT form a second identity authority.
+
+#### Scenario: Host opens a Backend UI session
+
+- **WHEN** a loaded Backend core contribution declares `uiFactoryClass`
+- **THEN** Host constructs the session identity from that contribution's exact plugin, module, point and id without parsing or rewriting the plugin id.
+
+#### Scenario: Two modules reuse a local extension id
+
+- **WHEN** the same local extension id appears under another point, module or plugin
+- **THEN** the exact extension references remain distinct because point, module and complete plugin identity participate in equality.
+
+#### Scenario: A selected extension survives a plugin update
+
+- **WHEN** Host retains a stable extension selection while the selected plugin release changes
+- **THEN** point/module/id remain unchanged, Host resolves the stable reference only against the current PluginSet, and the old exact reference is not rewritten into the new release.
+
+### Requirement: H3 consumes only Decision06 UI sessions
+
+The public UI API SHALL expose Host top-level Backend and Custom factory/session/draft contracts plus shared plugin context. Backend-owned Provider and Tool UI SHALL remain ordinary typed extensions selected and embedded by Backend code; Host SHALL expose no Provider/Tool route, field schema or fallback form. Superseded freeze snapshots, Document/Object Store handles and legacy capability/WebUI session bridges SHALL NOT remain parallel public contracts.
+
+#### Scenario: Backend embeds its provider
+
+- **WHEN** Backend Compose needs the selected provider settings
+- **THEN** Backend queries its own declared extension point and embeds that provider's typed Compose content without Host interpreting the fields.

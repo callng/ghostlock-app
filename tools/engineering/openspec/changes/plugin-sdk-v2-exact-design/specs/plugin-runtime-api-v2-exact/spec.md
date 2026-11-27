@@ -56,6 +56,20 @@ RUN_SESSION SHALL provide RunResources for the selected execution domain and fro
 - **WHEN** an operation request references an artifact absent from the Custom snapshot
 - **THEN** dispatch returns REFUSED with no external effect before constructing the provider service or invoking its method.
 
+### Requirement: Configuration and artifact origins identify real producers
+
+Configuration and artifact metadata SHALL identify package resources by exact plugin/module/resource and producing Importer or PreparationTool by exact extension reference. ArtifactRef SHALL remain an opaque Host record identity; its origin SHALL live in Host-owned record metadata rather than being copied into operation arguments. Plugin update or uninstall SHALL NOT silently rewrite an old exact origin.
+
+#### Scenario: Two plugins declare the same tool id
+
+- **WHEN** each tool publishes an output with the same local id
+- **THEN** their origins remain distinct by plugin, module, point and extension id.
+
+#### Scenario: A producer is uninstalled
+
+- **WHEN** a record's exact producer is absent from the next PluginSet
+- **THEN** Host keeps the record and payload under its normal lifecycle, marks producer-dependent availability false, and does not reassign the origin to a same-named extension.
+
 ### Requirement: Operation cancellation has no polling API
 
 RequestStop SHALL cancel all operation child coroutines in that Custom run and use the existing RunHost stop path. OperationRegistry SHALL add no retry, queue, timeout or caller polling API; blocking native calls remain subject to process termination and unknown-effect reporting.

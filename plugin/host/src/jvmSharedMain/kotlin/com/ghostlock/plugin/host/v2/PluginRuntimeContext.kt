@@ -75,7 +75,7 @@ private object UnavailablePluginPaths : PluginPaths {
         throw IllegalStateException("native libraries are available only from a materialized run workspace")
 }
 
-private fun InstalledPluginPackage.toApiIdentity(): PluginIdentity = PluginIdentity(
+internal fun InstalledPluginPackage.toApiIdentity(): PluginIdentity = PluginIdentity(
     id = identity.pluginId,
     versionCode = identity.versionCode,
     target = PluginRuntimeTarget(

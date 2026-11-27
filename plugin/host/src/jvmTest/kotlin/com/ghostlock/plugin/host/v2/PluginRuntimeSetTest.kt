@@ -1,6 +1,7 @@
 package com.ghostlock.plugin.host.v2
 
 import com.ghostlock.plugin.api.v2.ExtensionPointName
+import com.ghostlock.plugin.api.v2.PluginArchitecture
 import com.ghostlock.plugin.api.v2.ServiceKey
 import com.ghostlock.plugin.api.v2.ServiceScope
 import com.ghostlock.plugin.core.v2.ArchitectureModel
@@ -91,6 +92,30 @@ class PluginRuntimeSetTest {
                 listOf("attack"),
                 runtime.extensions.coreContributions("ghostlock.operationSurface").map { it.model.id },
             )
+            val exact = runtime.extensions.coreExtensionRefs("ghostlock.operationSurface").single()
+            assertEquals(runtime.pluginContext(H2_PLUGIN_ID, "main").plugin, exact.plugin)
+            assertEquals("main", exact.moduleId)
+            assertEquals("ghostlock.operationSurface", exact.extensionPointId)
+            assertEquals("attack", exact.extensionId)
+            assertEquals("attack", runtime.extensions.requireCoreContribution(exact).model.id)
+
+            listOf(
+                exact.copy(extensionPointId = "ghostlock.backend"),
+                exact.copy(extensionId = "missing"),
+                exact.copy(moduleId = "consumerA"),
+                exact.copy(plugin = exact.plugin.copy(id = "dev.ghostlock.other")),
+                exact.copy(plugin = exact.plugin.copy(versionCode = exact.plugin.versionCode + 1)),
+                exact.copy(
+                    plugin = exact.plugin.copy(
+                        target = exact.plugin.target.copy(architecture = PluginArchitecture.ARM64),
+                    ),
+                ),
+                exact.copy(plugin = exact.plugin.copy(semanticContentRoot = "ff".repeat(32))),
+            ).forEach { drifted ->
+                assertFailsWith<IllegalStateException> {
+                    runtime.extensions.requireCoreContribution(drifted)
+                }
+            }
         }
     }
 

@@ -151,6 +151,7 @@ data class BackendRunDraft(
 )
 interface PluginUiContext {
     val plugin: PluginContext
+    val extension: ExactExtensionRef
     val configurations: ConfigurationManager
     val artifacts: ArtifactManager
     val navigation: PluginNavigation
@@ -175,10 +176,27 @@ Host core、builtin和external plugin通过同一`PluginMessages`/MessageRegistr
 ```kotlin
 data class ConfigurationTypeId(val ownerPluginId: String, val localId: String)
 data class ConfigurationRecordId(val value: String)
+data class ExactExtensionRef(
+    val plugin: PluginIdentity,
+    val moduleId: String,
+    val extensionPointId: String,
+    val extensionId: String,
+)
+data class StableExtensionRef(
+    val pluginId: String,
+    val moduleId: String,
+    val extensionPointId: String,
+    val extensionId: String,
+)
+data class PluginResourceRef(
+    val plugin: PluginIdentity,
+    val moduleId: String,
+    val resourceId: String,
+)
 sealed interface ConfigurationOrigin {
-    data class Package(val plugin: PluginIdentity, val resourceId: String) : ConfigurationOrigin
-    data class UserImport(val importerExtensionId: String?) : ConfigurationOrigin
-    data class Preparation(val toolExtensionId: String) : ConfigurationOrigin
+    data class Package(val resource: PluginResourceRef) : ConfigurationOrigin
+    data class UserImport(val importer: ExactExtensionRef?) : ConfigurationOrigin
+    data class Preparation(val tool: ExactExtensionRef) : ConfigurationOrigin
     data class UserFork(val source: ConfigurationRecordId) : ConfigurationOrigin
 }
 data class ConfigurationRef<T : Any>(
@@ -186,7 +204,7 @@ data class ConfigurationRef<T : Any>(
     val typeId: ConfigurationTypeId,
     val payloadDigest: String,
 )
-data class ConfigurationSelectionKey(val backendId: String, val slotId: String)
+data class ConfigurationSelectionKey(val backend: StableExtensionRef, val slotId: String)
 data class ConfigurationSelection(
     val key: ConfigurationSelectionKey,
     val ref: ConfigurationRef<*>?,
@@ -239,6 +257,8 @@ interface ConfigurationManager {
 
 Record metadata含type、origin、payload digest、display metadata和availability；JSON payload使用type module generated serializer。save先validate、临时写、flush、rename后才发布record。selection由ConfigurationManager单一管理，compare-revision避免Preparation/UI互相覆盖。
 
+`ExactExtensionRef`用于审计、当前availability与冻结执行；`StableExtensionRef`只用于跨版本的用户选择意图或查询，不自行挑选版本。manager恢复stable选择时只在当前`PluginSet`中解析；零个或多个候选都保持missing/ambiguous，不能猜。package resource origin精确到plugin/module/resource；插件升级产生新的origin与record，不覆盖旧record。Importer/Preparation卸载或不在当前set时，既有record仍保留payload与exact origin，但availability按当前set变为false；用户fork不继承producer availability。
+
 Package-origin identity包含plugin id/version/target/resource id，payload留在被PluginSet持有的只读安装目录，index可重建；同一API/query view并不要求物理位置相同。更新产生新record identity，不静默替换selection；卸载/disable后下一PluginSet将旧package record标为unavailable，selection显式变为missing，不能自动选择另一个profile。用户可fork成user-origin副本；user/import/preparation records不随插件payload卸载。活动run只使用已经物化并带digest的`ConfigurationSnapshot`，不依赖后续record availability。
 
 ```kotlin
@@ -269,6 +289,18 @@ Importer只在Success时把value交给type validation与ConfigurationManager.sav
 
 ```kotlin
 data class ArtifactRef(val id: String, val kind: String, val digest: String)
+sealed interface ArtifactOrigin {
+    data class Package(val resource: PluginResourceRef) : ArtifactOrigin
+    data class UserImport(val importer: ExactExtensionRef?) : ArtifactOrigin
+    data class Preparation(val tool: ExactExtensionRef) : ArtifactOrigin
+    data class UserCreated(val owner: ExactExtensionRef?) : ArtifactOrigin
+    data class Derived(val source: ArtifactRef, val producer: ExactExtensionRef) : ArtifactOrigin
+}
+data class ArtifactRecord(
+    val ref: ArtifactRef,
+    val origin: ArtifactOrigin,
+    val available: Boolean,
+)
 interface ArtifactManager {
     suspend fun import(kind: String): ArtifactRef?
     suspend fun open(ref: ArtifactRef): ArtifactReader
@@ -332,6 +364,8 @@ interface PreparationContext {
     fun artifact(kind: String, mediaType: String): PreparationArtifactWriter
 }
 ```
+
+`ArtifactRef`保持Host opaque record identity；origin只存于Host-owned `ArtifactRecord` metadata，不复制进operation参数。snapshot/restore先按id取得record，再逐值核digest；package/extension producer不在当前`PluginSet`时record保留但标为unavailable，用户导入/创建的file-backed payload不因插件卸载而删除。Preparation发布时Host从冻结job填入tool exact ref，插件不能自报origin。
 
 Preparation entry在PREPARATION_SESSION worker thread以`(PluginContext)`构造；Host按bean的request class generated serializer传入，非空report按可选reportClass生成serializer传回。`PreparationContext.configuration(type,value,...)`在worker内使用type module的generated serializer直接形成JSON bytes/digest，因此插件不手写codec也不需要中间文件。PreparationArtifactWriter写入Host-owned staging，`seal()`只返回不可枚举的staging token/descriptor，不返回ArtifactRef；未seal或close只丢弃staging。execute有限阻塞且每session只调用一次；`requestStop`可由control thread至多调用一次并须线程安全；execute返回或抛出后，同一worker在终态报告前逆序close entry/services。异常、进程死亡或非法result映射为FAILED/UNKNOWN，不发布输出。
 
@@ -663,3 +697,80 @@ plugin/packages/diagnose/
 | preparation staged artifact | seal then FAILED/revision race | no ArtifactRef/record becomes queryable; selection unchanged; staging cleared | H4 |
 
 OpenSpec/schema/ABI/KMP/Gradle TestKit只证明静态与host fixtures；AVD证明Android loader/PFD/process path；真实攻击与device-specific效果仍须后继真机门。
+
+<a id="identity-convergence-before-h3"></a>
+
+## 13. H3 前 SDK seam 收口（待本差异批准）
+
+### 13.1 现状、调用者与约束
+
+H2 后的 format-2 manifest、`PluginSet`、module loader、`PluginContext`与operation type均以`PluginIdentity(id, versionCode, target, semanticContentRoot)`、`moduleId`及manifest的`(extensionPointId, extensionId)`为真实运行身份。core也按`(point, id)`判定extension唯一性。H3 的真实调用链必须从已加载的Backend或Custom core contribution取得这四段身份，再以同一module的`PluginContext`和`UI_SESSION` service scope实例化`uiFactoryClass`。
+
+当前`:plugin:ui-api`却要求`ExactComponentRef(ExactPackageRef(PackageReleaseRef(StablePackageRef(publisherId, packageId), ...), ...), componentId, PluginComponentKind)`；format-2 manifest既没有`publisherId/packageId`拆分，也没有四角色枚举覆盖的统一component universe。PreparationTool、Extractor、Importer、Exporter、OperationSurface和backend-owned Provider point都不能由该枚举无歧义表示。更重要的是，现有UI API仍暴露已被Decision06取代的`freeze` snapshot、Host-owned Provider/Tool顶层目录、Document/Object Store handle和旧Preparation/WebUI桥；它不是可供H3真实调用者使用的合同。
+
+约束如下：
+
+- 当前API尚未发布，不保留旧ABI、旧wire或旧持久化数据兼容；
+- format-2 manifest和`PluginIdentity`继续是插件版本、target及content root的唯一权威；
+- extension身份必须包含point与id；exact引用另含完整plugin和声明module，stable引用仅去掉会随安装版本变化的plugin version/target/content root；
+- H3前的UI API必须等于已批准§5/§11 seam，不能保留无法被新Host调用的临时旧接口；
+- H4所需manager、record、origin、ref只在本批发布合同，不实现存储、picker或preparation worker；
+- 本修正不实现H3 UI runtime/KMP shell、H4 manager、H5 transport或Diagnose cutover。
+
+### 13.2 选择
+
+以extension而非旧component role为统一身份，替换为：
+
+```text
+ExactExtensionRef
+  plugin: PluginIdentity
+  moduleId: String
+  extensionPointId: String
+  extensionId: String
+
+StableExtensionRef
+  pluginId: String
+  moduleId: String
+  extensionPointId: String
+  extensionId: String
+```
+
+`ExactExtensionRef`由Host从loaded core/custom contribution生成；插件不自报。它的plugin必须等于module所属`PluginIdentity`，module/point/id必须逐值等于admit后的manifest declaration。`StableExtensionRef`保留同一module/point/id，只把exact plugin换成`pluginId`；版本选择仍由`PluginSet`负责。四值`PluginComponentKind`以及`StablePackageRef`、`PackageReleaseRef`、`ExactPackageRef`全部删除。
+
+`:plugin:ui-api`原子替换为批准的两类Host顶层UI seam：`BackendUiFactory/BackendUiSession/BackendRunDraft`与`CustomUiFactory/CustomUiSession/CustomRunDraft`。factory class仍只有public `(PluginContext)` constructor；Host把该contribution的`ExactExtensionRef`、`ConfigurationManager`、`ArtifactManager`和`PluginNavigation`放进`PluginUiContext`。session只公开Compose `Content`、suspend `buildRunDraft`和`close`。Backend-owned Provider和Tool UI使用Backend自己声明的typed extension point/interface，由Backend查询和嵌入；Host UI API不再发布Provider/Tool角色、页面、选择目录或schema fallback。
+
+H4 public contract同批补齐来源identity，但不实现manager：`ConfigurationOrigin.UserImport`携带nullable `ExactExtensionRef`，`Preparation`携带tool的`ExactExtensionRef`，package origin携带精确`PluginResourceRef(plugin,moduleId,resourceId)`，user fork携带source record id。Artifact record同样有`ArtifactOrigin`（package/plugin resource、user import nullable importer ref、preparation tool ref、user-created/custom script或derived source ref）；`ArtifactRef`自身仍只是Host record id/kind/digest，run membership由冻结snapshot证明，不把provenance重复塞进每个调用值。
+
+旧`PluginValueWire`、Document/Object Store handle、legacy capability/export/session/job/preparation/context及raw-memory adapter没有production consumer，且已被`OperationValue`、`ConfigurationRef`、`ArtifactRef`、formal operation和五scope runtime取代；本批删除该闭包，不迁移它的wire。`OperationValue`继续按现有generated converter/descriptor路径工作；H5为其真实transport定义canonical bytes，H2.5不预造第二套wire。
+
+不选择以下方案：
+
+- 把`plugin.id`按点号拆成publisher/package：manifest未定义该语义，不能无损且形成第二权威；
+- 给format-2 manifest补回publisher/package：只为迁就未发布旧API重复`plugin.id`，并扩大installer/schema/build convention；
+- H3局部adapter：H4/H5仍会在origin和旧UI seam再次遇到同一冲突；
+- 保留`ExactComponentRef + kind`：point才是IntelliJ式extension的类型authority，枚举不能表示plugin-owned point；
+- 给旧`PluginValueWire`改编码：它只有旧SDK/test的自循环消费者；round-trip或新golden只会固化已取代的Object Store协议。
+
+### 13.3 具体调用链
+
+以`com.ghostlock.diagnose` main module中的Backend extension `diagnose`为例：
+
+1. `PluginSet`持有loaded module及其format-2 `PluginIdentity`；ExtensionArea已验证Backend bean的`uiFactoryClass`由该module loader拥有。
+2. H3 UI runtime读取该core contribution，生成`ExactExtensionRef(pluginIdentity, "main", "ghostlock.backend", "diagnose")`；不解析id字符串，也不推断kind。
+3. Host为该module打开`UI_SESSION` scope，创建scope-bound `PluginContext`，以唯一public `(PluginContext)` constructor构造`BackendUiFactory`，再传入实现`PluginUiContext`、包含同一exact ref和Host manager/navigation ports的`BackendUiContext`。
+4. Backend UI通过自身`PluginContext.extensions`查询其plugin-owned Provider point并在自己的`Content`中嵌入返回的Compose接口；Host只托管Backend session，不识别Provider字段或页面。
+5. `buildRunDraft()`返回typed input及`ConfigurationRef/ArtifactRef`；H4/H5按固定`PluginSet`和manager snapshot验证origin、type、digest与membership，任一不匹配在service/native入口前拒绝。session关闭时先关闭插件session，再逆序关闭`UI_SESSION` services；extension ref不拥有资源。
+
+### 13.4 实施范围与顺序
+
+本修正作为H2与H3之间的单独source批，完成后才进入Host H3：
+
+1. `:plugin:api`新增exact/stable extension ref及H4 manager/origin contract，删除legacy package/component/object-store/capability/wire闭包，更新ABI与operation fixtures；
+2. `:plugin:ui-api`用Backend/Custom factory-session-draft和共同`PluginUiContext`替换旧四角色UI、freeze、Document、Provider/Tool Host目录及旧WebUI桥，更新ABI/AAR边界；
+3. `:plugin:testkit`删除旧rebind/object-store fixtures，增加extension ref与Backend/Custom UI compile fixtures；证明同local id不同point/module/plugin不相等，stable/exact只差plugin release identity；
+4. `:plugin:core`、`:plugin:host`只修正受影响的编译消费者和core contribution identity投影；不新增UI runtime或manager实现；
+5. 更新当前UML的identity事实；活跃目标拓扑不变，无需增加平行图。
+
+验收：全仓production/test source不再引用旧package/component role、Document/Object Store、capability或`PluginValueWire`闭包；API/UI ABI dump与Android AAR边界只暴露Decision06 seam；exact/stable extension ref覆盖point/id/module/plugin边界；Configuration/Artifact origin不能以裸extension id进入manager；Backend/Custom factory、session、draft在Android/JVM KMP均可编译且Provider/Tool没有Host顶层route；相关API/UI/testkit/core/host tests、OpenSpec strict与architecture门通过。此批没有Host UI runtime、Compose可见页面、manager存储、设备行为或production Diagnose切换，AVD/真机均`NOT_RUN`。
+
+边界用例必须覆盖：同module不同point同id不相等；同point/id不同module或plugin不相等；exact引用在version、target或content root任一变化时不相等；stable引用只忽略这些release字段且仍保留point/module；引用无法逐值匹配loaded contribution时Host投影拒绝。Configuration/Artifact origin覆盖同名Importer/Tool位于不同plugin/module、producer升级、producer卸载和opaque Artifact restore；升级不静默改写exact origin，卸载只改变availability，用户fork/import payload继续按其自身生命周期保留。Operation identity不改为exact extension ref：`OperationSurfaceId(pluginId, localId)`和`PluginTypeId(pluginId,moduleId,className)`继续是公开stable contract，活动PluginSet/RunHost snapshot负责绑定精确版本与content root。

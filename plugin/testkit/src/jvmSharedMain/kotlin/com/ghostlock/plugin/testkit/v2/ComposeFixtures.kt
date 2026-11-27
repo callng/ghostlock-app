@@ -5,9 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composition
 import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.runtime.Recomposer
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.snapshots.Snapshot
-import com.ghostlock.plugin.ui.v2.UiStatus
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -18,24 +15,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-
-class ObservableUiStatusFixture(initial: UiStatus) {
-    private val current = mutableStateOf(initial)
-    private val lock = Any()
-
-    @Composable
-    fun read(): UiStatus = current.value
-
-    fun publish(next: UiStatus) {
-        synchronized(lock) {
-            require(next.revision > current.value.revision) { "status revision must increase" }
-            current.value = next
-        }
-        Snapshot.sendApplyNotifications()
-    }
-
-    fun currentRevision(): Long = synchronized(lock) { current.value.revision }
-}
 
 class ComposeFixtureHost : AutoCloseable {
     private val frameClock = object : MonotonicFrameClock {

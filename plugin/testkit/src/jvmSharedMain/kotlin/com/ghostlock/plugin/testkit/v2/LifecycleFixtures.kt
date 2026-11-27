@@ -1,7 +1,5 @@
 package com.ghostlock.plugin.testkit.v2
 
-import com.ghostlock.plugin.api.v2.PluginException
-import com.ghostlock.plugin.api.v2.PluginFailureCode
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -120,7 +118,7 @@ class OneShotLifecycleFixture(
     fun execute(block: (cancellationRequested: () -> Boolean) -> Unit) {
         synchronized(this) {
             if (executeClaimed || state != OneShotLifecycleState.CREATED) {
-                throw PluginException(PluginFailureCode.CONTRACT_FAILURE, "one-shot execution already claimed")
+                throw IllegalStateException("one-shot execution already claimed")
             }
             executeClaimed = true
             state = OneShotLifecycleState.EXECUTING
@@ -154,12 +152,12 @@ class OneShotLifecycleFixture(
     override fun close() {
         if (state == OneShotLifecycleState.CLOSED) return
         if (state == OneShotLifecycleState.EXECUTING || state == OneShotLifecycleState.STOP_REQUESTED) {
-            throw PluginException(PluginFailureCode.CONTRACT_FAILURE, "close cannot run during live execution")
+            throw IllegalStateException("close cannot run during live execution")
         }
         state = OneShotLifecycleState.CLOSED
         if (firstClose && failFirstClose) {
             firstClose = false
-            throw PluginException(PluginFailureCode.CLEANUP_FAILURE, "fixture close failure")
+            throw IllegalStateException("fixture close failure")
         }
         firstClose = false
     }

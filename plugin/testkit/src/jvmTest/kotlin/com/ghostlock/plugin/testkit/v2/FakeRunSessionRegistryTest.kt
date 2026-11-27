@@ -15,8 +15,6 @@ import com.ghostlock.plugin.api.v2.OperationSurfaceId
 import com.ghostlock.plugin.api.v2.OperationTerminal
 import com.ghostlock.plugin.api.v2.OperationType
 import com.ghostlock.plugin.api.v2.OperationValue
-import com.ghostlock.plugin.api.v2.PluginException
-import com.ghostlock.plugin.api.v2.PluginFailureCode
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
@@ -179,7 +177,7 @@ class FakeRunSessionRegistryTest {
     fun closeRejectsLiveInvocationThenClosesEveryOwnerOnceInReverse() = runBlocking {
         val trace = LifecycleTrace()
         val workspace = LifecycleProbe("workspace", trace)
-        val loaderFailure = PluginException(PluginFailureCode.CLEANUP_FAILURE, "loader close failed")
+        val loaderFailure = IllegalStateException("loader close failed")
         val loader = LifecycleProbe("loader", trace, loaderFailure)
         val pluginService = LifecycleProbe("plugin-service", trace)
         val runService = LifecycleProbe("run-service", trace)

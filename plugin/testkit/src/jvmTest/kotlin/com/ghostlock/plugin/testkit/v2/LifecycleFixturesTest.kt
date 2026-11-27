@@ -1,7 +1,5 @@
 package com.ghostlock.plugin.testkit.v2
 
-import com.ghostlock.plugin.api.v2.PluginException
-import com.ghostlock.plugin.api.v2.PluginFailureCode
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -30,7 +28,7 @@ class LifecycleFixturesTest {
     fun closeFailureDoesNotPreventRemainingReverseCleanup() {
         val trace = LifecycleTrace()
         val workspace = LifecycleProbe("workspace", trace)
-        val cleanupFailure = PluginException(PluginFailureCode.CLEANUP_FAILURE, "close failed")
+        val cleanupFailure = IllegalStateException("close failed")
         val classloader = LifecycleProbe("classloader", trace, cleanupFailure)
         val session = LifecycleProbe("session", trace)
 
@@ -62,13 +60,12 @@ class LifecycleFixturesTest {
         stopThreads.forEach(Thread::join)
         assertEquals(OneShotLifecycleState.STOP_REQUESTED, lifecycle.state)
         assertEquals(1, lifecycle.stopSignalCount)
-        val liveClose = assertFailsWith<PluginException> { lifecycle.close() }
-        assertEquals(PluginFailureCode.CONTRACT_FAILURE, liveClose.code())
+        assertFailsWith<IllegalStateException> { lifecycle.close() }
 
         release.countDown()
         worker.join()
         assertEquals(OneShotLifecycleState.TERMINAL, lifecycle.state)
-        assertFailsWith<PluginException> { lifecycle.execute { } }
+        assertFailsWith<IllegalStateException> { lifecycle.execute { } }
         lifecycle.close()
         lifecycle.close()
         assertEquals(OneShotLifecycleState.CLOSED, lifecycle.state)
@@ -77,8 +74,7 @@ class LifecycleFixturesTest {
     @Test
     fun firstCloseFailureStillMakesLifecycleTerminalAndSecondCloseIsNoOp() {
         val lifecycle = OneShotLifecycleFixture(failFirstClose = true)
-        val failure = assertFailsWith<PluginException> { lifecycle.close() }
-        assertEquals(PluginFailureCode.CLEANUP_FAILURE, failure.code())
+        assertFailsWith<IllegalStateException> { lifecycle.close() }
         assertEquals(OneShotLifecycleState.CLOSED, lifecycle.state)
         lifecycle.close()
     }
@@ -88,7 +84,7 @@ class LifecycleFixturesTest {
         val lifecycle = OneShotLifecycleFixture()
         lifecycle.requestStop()
         assertEquals(OneShotLifecycleState.TERMINAL, lifecycle.state)
-        assertFailsWith<PluginException> { lifecycle.execute { error("must not execute") } }
+        assertFailsWith<IllegalStateException> { lifecycle.execute { error("must not execute") } }
         lifecycle.close()
     }
 }
