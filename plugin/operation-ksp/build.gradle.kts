@@ -30,6 +30,16 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
     dependsOn(tasks.jar, project(":plugin:api").tasks.named("jar"))
+    inputs.files(
+        rootProject.fileTree("build-logic") {
+            include("build.gradle.kts")
+            include("src/main/**")
+        },
+        rootProject.layout.projectDirectory.file(
+            "tools/engineering/openspec/changes/plugin-sdk-v2-exact-design/" +
+                "schemas/plugin-package-v2-decision06.schema.json",
+        ),
+    ).withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("ghostlock.repository.root", rootDir.absolutePath)
     systemProperty("ghostlock.operation.processor.jar", tasks.jar.get().archiveFile.get().asFile.absolutePath)
     systemProperty(

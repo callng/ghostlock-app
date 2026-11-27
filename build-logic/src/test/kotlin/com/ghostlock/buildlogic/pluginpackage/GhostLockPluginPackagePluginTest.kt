@@ -79,11 +79,12 @@ class GhostLockPluginPackagePluginTest {
             "duplicate-json",
             executableManifest().replaceFirst("\"major\":2", "\"major\":2,\"major\":2"),
         )
-        assertTrue(runAndFail(duplicateProject, "packageGlPlugin").output.contains("manifest.json is not strict JSON"))
+        assertTrue(runAndFail(duplicateProject, "packageGlPlugin").output.contains("strict JSON"))
 
         val malformedUtf8Project = project("malformed-utf8", executableManifest())
         Files.write(malformedUtf8Project.resolve("package/manifest.json"), byteArrayOf(0xc3.toByte(), 0x28))
-        assertTrue(runAndFail(malformedUtf8Project, "packageGlPlugin").output.contains("manifest.json must be valid UTF-8"))
+        val malformedOutput = runAndFail(malformedUtf8Project, "packageGlPlugin").output
+        assertTrue(malformedOutput.contains("strict JSON") || malformedOutput.contains("valid UTF-8"))
     }
 
     @Test
@@ -122,6 +123,145 @@ class GhostLockPluginPackagePluginTest {
         assertTrue(second.output.contains("Reusing configuration cache"))
     }
 
+    @Test
+    fun `operation fragments merge into the declared module before packaging`() {
+        val project = operationProject("operation-merge")
+        val secondTargetFragment = project.resolve(
+            "build/generated/ksp/jvm/resources/META-INF/ghostlock/operations/dev.fixture_main_native.json",
+        )
+        Files.createDirectories(secondTargetFragment.parent)
+        Files.copy(operationFragment(project), secondTargetFragment)
+        val secondTargetDescriptor = project.resolve(
+            "build/generated/ksp/jvm/resources/META-INF/ghostlock/operation-descriptors/dev.fixture_main_native.json",
+        )
+        Files.createDirectories(secondTargetDescriptor.parent)
+        Files.copy(operationDescriptor(project), secondTargetDescriptor)
+        val result = run(project, "packageGlPlugin")
+
+        assertEquals(TaskOutcome.SUCCESS, result.task(":mergeGhostLockOperationFragments")?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, result.task(":packageGlPlugin")?.outcome)
+        val manifest = ZipFile(project.resolve("build/outputs/glplugin/fixture.glplugin.zip").toFile()).use { zip ->
+            zip.getInputStream(zip.getEntry("manifest.json")).readBytes().decodeToString()
+        }
+        assertTrue(manifest.contains("\"point\":\"ghostlock.operationSurface\""))
+        assertTrue(manifest.contains("\"dispatcherClass\":\"fixture.NativeOperationsGhostLockOperationDispatcher\""))
+        assertFalse(Files.readString(project.resolve("package/manifest.json")).contains("ghostlock.operationSurface"))
+    }
+
+    @Test
+    fun `kotlin package convention applies KSP before operation merge`() {
+        val project = project("ksp-applied", executableManifest())
+        val buildScript = Files.readString(project.resolve("build.gradle.kts"))
+        Files.writeString(
+            project.resolve("build.gradle.kts"),
+            buildScript.replace(
+                "plugins { id(\"com.ghostlock.plugin-package\") }",
+                "plugins { kotlin(\"jvm\") version \"2.4.20\"; id(\"com.ghostlock.plugin-package\") }",
+            ),
+        )
+
+        val result = run(project, "tasks", "--all")
+
+        assertTrue(result.output.contains("kspKotlin"))
+    }
+
+    @Test
+    fun `operation merge rejects duplicate stale and identity drift`() {
+        val cases = linkedMapOf<String, (Path) -> Unit>(
+            "duplicate-surface" to { project ->
+                Files.copy(operationFragment(project), operationFragment(project).resolveSibling("duplicate.json"))
+            },
+            "duplicate-descriptor" to { project ->
+                val duplicate = project.resolve(
+                    "build/generated/ksp/main/resources/other/META-INF/ghostlock/" +
+                        "operation-descriptors/dev.fixture_main_native.json",
+                )
+                Files.createDirectories(duplicate.parent)
+                Files.copy(operationDescriptor(project), duplicate)
+            },
+            "stale-descriptor" to { project ->
+                Files.writeString(operationDescriptor(project).resolveSibling("stale.json"), operationDescriptorText())
+            },
+            "plugin-drift" to { project ->
+                Files.writeString(
+                    operationFragment(project),
+                    operationFragmentText().replace("dev.fixture", "dev.other"),
+                )
+            },
+            "stale-fragment" to { project ->
+                Files.writeString(
+                    project.resolve("package/manifest.json"),
+                    operationManifest().replace("\"scope\":\"RUN_SESSION\"", "\"scope\":\"PLUGIN\""),
+                )
+            },
+            "ambiguous-service" to { project ->
+                Files.writeString(
+                    project.resolve("package/manifest.json"),
+                    operationManifest().replace(
+                        "\"services\":[${operationService()}]",
+                        "\"services\":[${operationService()},${operationService()}]",
+                    ),
+                )
+            },
+            "author-operation-extension" to { project ->
+                Files.writeString(
+                    project.resolve("package/manifest.json"),
+                    operationManifest().replace(
+                        "\"extensions\":[]",
+                        "\"extensions\":[${operationFragmentText().replace("\"id\":\"native\"", "\"id\":\"manual\"")}]",
+                    ),
+                )
+            },
+            "orphan-author-operation" to { project ->
+                Files.delete(operationFragment(project))
+                Files.delete(operationDescriptor(project))
+                Files.writeString(
+                    project.resolve("package/manifest.json"),
+                    operationManifest().replace(
+                        "\"extensions\":[]",
+                        "\"extensions\":[${operationFragmentText()}]",
+                    ),
+                )
+            },
+            "other-module-author-operation" to { project ->
+                Files.writeString(
+                    project.resolve("package/manifest.json"),
+                    operationManifest().replace("\"content\":[]", "\"content\":[${contentModuleWithOperation()}]"),
+                )
+            },
+            "extra-generated-property" to { project ->
+                Files.writeString(
+                    operationFragment(project),
+                    operationFragmentText().replace(
+                        "\"descriptorResource\":",
+                        "\"stale\":true,\"descriptorResource\":",
+                    ),
+                )
+            },
+        )
+        cases.forEach { (name, mutate) ->
+            val project = operationProject(name)
+            mutate(project)
+            val result = runAndFail(project, "packageGlPlugin")
+            assertTrue(result.output.contains("Execution failed for task ':mergeGhostLockOperationFragments'"), name)
+            assertFalse(Files.exists(project.resolve("build/outputs/glplugin/fixture.glplugin.zip")), name)
+        }
+    }
+
+    @Test
+    fun `author operation surface is rejected without identity or generated files`() {
+        val project = operationProject("author-only-operation", configureMerge = false)
+        Files.writeString(
+            project.resolve("package/manifest.json"),
+            operationManifest().replace("\"extensions\":[]", "\"extensions\":[${operationFragmentText()}]"),
+        )
+
+        val result = runAndFail(project, "packageGlPlugin")
+
+        assertTrue(result.output.contains("extensions are generated"), result.output)
+        assertFalse(Files.exists(project.resolve("build/outputs/glplugin/fixture.glplugin.zip")))
+    }
+
     private fun project(name: String, manifest: String): Path {
         val project = temporaryDirectory.resolve(name)
         Files.createDirectories(project.resolve("package/ui"))
@@ -151,6 +291,89 @@ class GhostLockPluginPackagePluginTest {
         if (manifest.contains("data/profile.json")) Files.writeString(project.resolve("package/data/profile.json"), "{}")
         return project
     }
+
+    private fun operationProject(name: String, configureMerge: Boolean = true): Path {
+        val project = temporaryDirectory.resolve(name)
+        Files.createDirectories(project.resolve("package"))
+        Files.writeString(
+            project.resolve("settings.gradle.kts"),
+            "pluginManagement { repositories { gradlePluginPortal(); mavenCentral(); google() } }\n" +
+                "rootProject.name = \"fixture\"\n",
+        )
+        val schema = Path.of(requireNotNull(System.getProperty("ghostlock.repository.root")))
+            .resolve(
+                "tools/engineering/openspec/changes/plugin-sdk-v2-exact-design/" +
+                    "schemas/plugin-package-v2-decision06.schema.json",
+            )
+        Files.writeString(
+            project.resolve("build.gradle.kts"),
+            """
+                plugins { id("com.ghostlock.plugin-package") }
+                ghostlockPluginPackage {
+                    packageDirectory.set(layout.projectDirectory.dir("package"))
+                    schemaFile.set(file("${schema.toString().replace("\\", "\\\\")}"))
+                }
+                ${if (configureMerge) operationMergeFixtureBlock() else ""}
+            """.trimIndent(),
+        )
+        Files.writeString(project.resolve("package/manifest.json"), operationManifest())
+        if (configureMerge) {
+            val fragment = operationFragment(project)
+            Files.createDirectories(fragment.parent)
+            Files.writeString(fragment, operationFragmentText())
+            val descriptor = operationDescriptor(project)
+            Files.createDirectories(descriptor.parent)
+            Files.writeString(descriptor, operationDescriptorText())
+        }
+        return project
+    }
+
+    private fun operationMergeFixtureBlock(): String =
+        """
+            tasks.named<com.ghostlock.buildlogic.pluginpackage.MergeOperationFragmentsTask>(
+                "mergeGhostLockOperationFragments",
+            ) {
+                operationPluginId.set("dev.fixture")
+                operationModuleId.set("main")
+                operationFragments.from(fileTree(layout.buildDirectory.dir("generated/ksp/main/resources")) {
+                    include("**/META-INF/ghostlock/operations/*.json")
+                })
+                operationDescriptors.from(fileTree(layout.buildDirectory.dir("generated/ksp/main/resources")) {
+                    include("**/META-INF/ghostlock/operation-descriptors/*.json")
+                })
+            }
+        """.trimIndent()
+
+    private fun operationFragment(project: Path): Path = project.resolve(
+        "build/generated/ksp/main/resources/META-INF/ghostlock/operations/dev.fixture_main_native.json",
+    )
+
+    private fun operationDescriptor(project: Path): Path = project.resolve(
+        "build/generated/ksp/main/resources/META-INF/ghostlock/operation-descriptors/dev.fixture_main_native.json",
+    )
+
+    private fun operationManifest(): String =
+        """
+            {"format":{"major":2,"minor":0},"plugin":{"id":"dev.fixture","versionCode":1,"versionName":"Fixture"},"target":{"platform":"UNIVERSAL","architecture":"UNIVERSAL"},"hostApi":{"major":2,"minMinor":0},"files":[],"main":{"id":"main","loading":"REQUIRED","dependencies":[],"codeRoots":[],"extensionPoints":[],"extensions":[],"services":[${operationService()}],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[]},"content":[]}
+        """.trimIndent()
+
+    private fun operationService(): String =
+        "{\"interfaceClass\":\"fixture.NativeOperations\",\"implementationClass\":\"fixture.NativeService\",\"scope\":\"RUN_SESSION\"}"
+
+    private fun operationFragmentText(): String =
+        """
+            {"point":"ghostlock.operationSurface","id":"native","properties":{"surfaceId":{"pluginId":"dev.fixture","localId":"native"},"serviceInterface":"fixture.NativeOperations","dispatcherClass":"fixture.NativeOperationsGhostLockOperationDispatcher","descriptorResource":"META-INF/ghostlock/operation-descriptors/dev.fixture_main_native.json"}}
+        """.trimIndent()
+
+    private fun operationDescriptorText(): String =
+        """
+            {"id":{"pluginId":"dev.fixture","localId":"native"},"displayNameKey":"surface.native","serviceInterface":"fixture.NativeOperations","operations":[]}
+        """.trimIndent()
+
+    private fun contentModuleWithOperation(): String =
+        """
+            {"id":"extra","loading":"OPTIONAL","dependencies":[],"codeRoots":[],"extensionPoints":[],"extensions":[${operationFragmentText()}],"services":[],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[]}
+        """.trimIndent()
 
     private fun run(project: Path, task: String, vararg arguments: String) = GradleRunner.create()
         .withProjectDir(project.toFile())

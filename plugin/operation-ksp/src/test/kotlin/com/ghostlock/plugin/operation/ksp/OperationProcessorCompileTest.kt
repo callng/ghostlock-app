@@ -2,6 +2,7 @@ package com.ghostlock.plugin.operation.ksp
 
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.zip.ZipFile
 import kotlin.io.path.createDirectories
 import kotlin.io.path.readText
 import kotlinx.serialization.json.Json
@@ -9,6 +10,7 @@ import kotlinx.serialization.json.jsonObject
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -50,6 +52,87 @@ class OperationProcessorCompileTest {
         assertEquals(properties.getValue("serviceInterface"), descriptorObject.getValue("serviceInterface"))
         assertTrue(descriptor.contains("\"kind\":\"STRING_MAP\""))
         assertTrue(descriptor.contains("\"builtin\":\"UINT64\""))
+    }
+
+    @Test
+    fun `JVM convention generates merges and invalidates archive before KSP failure`() {
+        val project = conventionFixture("convention-jvm", multiplatform = false)
+        val result = run(project, "packageGlPlugin")
+
+        assertEquals(TaskOutcome.SUCCESS, result.task(":kspKotlin")?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, result.task(":mergeGhostLockOperationFragments")?.outcome)
+        val archive = project.resolve("build/outputs/glplugin/convention-jvm.glplugin.zip")
+        val manifest = ZipFile(archive.toFile()).use { zip ->
+            zip.getInputStream(zip.getEntry("manifest.json")).readBytes().decodeToString()
+        }
+        assertTrue(manifest.contains("\"point\":\"ghostlock.operationSurface\""))
+
+        val source = project.resolve("src/main/kotlin/fixture/Operations.kt")
+        Files.writeString(source, validSurface().replace("suspend fun attack", "fun attack"))
+        val failure = runAndFail(project, "packageGlPlugin")
+        assertTrue(failure.output.contains("must be suspend"), failure.output)
+        assertFalse(Files.exists(archive))
+        assertFalse(Files.exists(project.resolve("build/generated/ghostlock/manifest.json")))
+    }
+
+    @Test
+    fun `annotated JVM package cannot omit operation identity`() {
+        val project = conventionFixture("convention-missing-identity", multiplatform = false, configureIdentity = false)
+
+        val result = runAndFail(project, "packageGlPlugin")
+
+        assertTrue(result.output.contains("ghostlock.pluginId"), result.output)
+        assertFalse(Files.exists(project.resolve("build/outputs/glplugin/convention-missing-identity.glplugin.zip")))
+    }
+
+    @Test
+    fun `JVM convention reuses configuration cache`() {
+        val project = conventionFixture("convention-configuration-cache", multiplatform = false)
+        runWithConfigurationCache(project, "packageGlPlugin")
+
+        val second = runWithConfigurationCache(project, "packageGlPlugin")
+
+        assertTrue(second.output.contains("Reusing configuration cache"), second.output)
+    }
+
+    @Test
+    fun `KMP convention packages only the selected production KSP target`() {
+        val project = conventionFixture("convention-kmp", multiplatform = true)
+        val unrelated = project.resolve(
+            "build/generated/ksp/metadata/commonMain/resources/META-INF/ghostlock/operations/stale.json",
+        )
+        unrelated.parent.createDirectories()
+        Files.writeString(unrelated, "{\"stale\":true}")
+
+        val result = run(project, "packageGlPlugin")
+
+        assertEquals(TaskOutcome.SUCCESS, result.task(":kspKotlinJvm")?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, result.task(":mergeGhostLockOperationFragments")?.outcome)
+        val archive = project.resolve("build/outputs/glplugin/convention-kmp.glplugin.zip")
+        val manifest = ZipFile(archive.toFile()).use { zip ->
+            zip.getInputStream(zip.getEntry("manifest.json")).readBytes().decodeToString()
+        }
+        assertEquals(1, "\"point\":\"ghostlock.operationSurface\"".toRegex().findAll(manifest).count())
+    }
+
+    @Test
+    fun `Android convention packages only the release KSP variant`() {
+        val project = androidConventionFixture("convention-android")
+        val unrelated = project.resolve(
+            "build/generated/ksp/debug/resources/META-INF/ghostlock/operations/stale.json",
+        )
+        unrelated.parent.createDirectories()
+        Files.writeString(unrelated, "{\"stale\":true}")
+
+        val result = run(project, "packageGlPlugin")
+
+        assertEquals(TaskOutcome.SUCCESS, result.task(":kspReleaseKotlin")?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, result.task(":mergeGhostLockOperationFragments")?.outcome)
+        val archive = project.resolve("build/outputs/glplugin/convention-android.glplugin.zip")
+        val manifest = ZipFile(archive.toFile()).use { zip ->
+            zip.getInputStream(zip.getEntry("manifest.json")).readBytes().decodeToString()
+        }
+        assertEquals(1, "\"point\":\"ghostlock.operationSurface\"".toRegex().findAll(manifest).count())
     }
 
     @Test
@@ -205,6 +288,153 @@ class OperationProcessorCompileTest {
         }
         return project
     }
+
+    private fun conventionFixture(
+        name: String,
+        multiplatform: Boolean,
+        configureIdentity: Boolean = true,
+    ): Path {
+        val project = temporaryDirectory.resolve(name)
+        val sourceRoot = if (multiplatform) "src/commonMain/kotlin/fixture" else "src/main/kotlin/fixture"
+        project.resolve(sourceRoot).createDirectories()
+        project.resolve("package").createDirectories()
+        val repository = Path.of(requireNotNull(System.getProperty("ghostlock.repository.root")))
+        Files.writeString(
+            project.resolve("settings.gradle.kts"),
+            """
+                pluginManagement {
+                    includeBuild("${escaped(repository.resolve("build-logic").toString())}")
+                    repositories { gradlePluginPortal(); mavenCentral(); google() }
+                }
+                dependencyResolutionManagement { repositories { mavenCentral(); google() } }
+                rootProject.name = "$name"
+            """.trimIndent(),
+        )
+        Files.writeString(
+            project.resolve("build.gradle.kts"),
+            conventionBuildScript(repository, multiplatform, configureIdentity),
+        )
+        Files.writeString(project.resolve("$sourceRoot/Operations.kt"), validSurface())
+        Files.writeString(project.resolve("package/manifest.json"), operationManifest())
+        return project
+    }
+
+    private fun androidConventionFixture(name: String): Path {
+        val project = temporaryDirectory.resolve(name)
+        project.resolve("src/main/kotlin/fixture").createDirectories()
+        project.resolve("package").createDirectories()
+        val repository = Path.of(requireNotNull(System.getProperty("ghostlock.repository.root")))
+        val processor = escaped(requireNotNull(System.getProperty("ghostlock.operation.processor.jar")))
+        val api = escaped(requireNotNull(System.getProperty("ghostlock.plugin.api.jar")))
+        val localProperties = repository.resolve("local.properties")
+        if (Files.isRegularFile(localProperties)) {
+            Files.copy(localProperties, project.resolve("local.properties"))
+        }
+        val schema = escaped(
+            repository.resolve(
+                "tools/engineering/openspec/changes/plugin-sdk-v2-exact-design/" +
+                    "schemas/plugin-package-v2-decision06.schema.json",
+            ).toString(),
+        )
+        Files.writeString(
+            project.resolve("settings.gradle.kts"),
+            """
+                pluginManagement {
+                    includeBuild("${escaped(repository.resolve("build-logic").toString())}")
+                    repositories { google(); gradlePluginPortal(); mavenCentral() }
+                }
+                dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+                rootProject.name = "$name"
+            """.trimIndent(),
+        )
+        Files.writeString(
+            project.resolve("build.gradle.kts"),
+            """
+                plugins {
+                    id("com.android.library") version "9.1.0"
+                    id("com.ghostlock.plugin-package")
+                }
+                android {
+                    namespace = "fixture.android"
+                    compileSdk {
+                        version = release(37) { minorApiLevel = 2 }
+                    }
+                    defaultConfig { minSdk = 31 }
+                }
+                dependencies {
+                    implementation(files("$api"))
+                    implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.12.0")
+                    ghostlockOperationProcessor(files("$processor"))
+                }
+                ghostlockPluginPackage {
+                    packageDirectory.set(layout.projectDirectory.dir("package"))
+                    schemaFile.set(file("$schema"))
+                    operationPluginId.set("dev.fixture")
+                    operationModuleId.set("main")
+                }
+            """.trimIndent(),
+        )
+        Files.writeString(project.resolve("src/main/kotlin/fixture/Operations.kt"), validSurface())
+        Files.writeString(project.resolve("package/manifest.json"), operationManifest())
+        return project
+    }
+
+    private fun conventionBuildScript(
+        repository: Path,
+        multiplatform: Boolean,
+        configureIdentity: Boolean,
+    ): String {
+        val processor = escaped(requireNotNull(System.getProperty("ghostlock.operation.processor.jar")))
+        val api = escaped(requireNotNull(System.getProperty("ghostlock.plugin.api.jar")))
+        val schema = escaped(
+            repository.resolve(
+                "tools/engineering/openspec/changes/plugin-sdk-v2-exact-design/" +
+                    "schemas/plugin-package-v2-decision06.schema.json",
+            ).toString(),
+        )
+        val kotlinBlock = if (multiplatform) {
+            """
+                kotlin {
+                    jvm()
+                    jvmToolchain(21)
+                    sourceSets.commonMain.dependencies {
+                        implementation(files("$api"))
+                        implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.12.0")
+                    }
+                }
+            """.trimIndent()
+        } else {
+            """
+                java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+                kotlin { jvmToolchain(21); compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+                dependencies {
+                    implementation(files("$api"))
+                    implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.12.0")
+                }
+            """.trimIndent()
+        }
+        return """
+            plugins {
+                ${if (multiplatform) "kotlin(\"multiplatform\")" else "kotlin(\"jvm\")"} version "2.4.20"
+                kotlin("plugin.serialization") version "2.4.20"
+                id("com.ghostlock.plugin-package")
+            }
+            repositories { mavenCentral(); google() }
+            $kotlinBlock
+            dependencies { ghostlockOperationProcessor(files("$processor")) }
+            ghostlockPluginPackage {
+                packageDirectory.set(layout.projectDirectory.dir("package"))
+                schemaFile.set(file("$schema"))
+                ${if (configureIdentity) "operationPluginId.set(\"dev.fixture\"); operationModuleId.set(\"main\")" else ""}
+                ${if (multiplatform) "operationKspTaskName.set(\"kspKotlinJvm\")" else ""}
+            }
+        """.trimIndent()
+    }
+
+    private fun operationManifest(): String =
+        """
+            {"format":{"major":2,"minor":0},"plugin":{"id":"dev.fixture","versionCode":1,"versionName":"Fixture"},"target":{"platform":"DESKTOP_LINUX","architecture":"X86_64"},"hostApi":{"major":2,"minMinor":0},"files":[],"main":{"id":"main","loading":"REQUIRED","dependencies":[],"codeRoots":[],"extensionPoints":[],"extensions":[],"services":[{"interfaceClass":"fixture.NativeOperations","implementationClass":"fixture.NativeService","scope":"RUN_SESSION"}],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[]},"content":[]}
+        """.trimIndent()
 
     private fun dependencyFixture(name: String, includeOwner: Boolean): Path {
         val project = temporaryDirectory.resolve(name)
@@ -672,15 +902,32 @@ class OperationProcessorCompileTest {
             }
         """.trimIndent()
 
-    private fun run(project: Path, task: String) = GradleRunner.create()
-        .withProjectDir(project.toFile())
-        .withArguments(task, "--stacktrace", "--no-configuration-cache")
-        .build()
+    private fun run(project: Path, task: String) = runner(project, task).build()
 
-    private fun runAndFail(project: Path, task: String) = GradleRunner.create()
-        .withProjectDir(project.toFile())
-        .withArguments(task, "--stacktrace", "--no-configuration-cache")
-        .buildAndFail()
+    private fun runAndFail(project: Path, task: String) = runner(project, task).buildAndFail()
+
+    private fun runWithConfigurationCache(project: Path, task: String) =
+        runner(project, task, configurationCache = true).build()
+
+    private fun runner(
+        project: Path,
+        task: String,
+        configurationCache: Boolean = false,
+    ): GradleRunner {
+        Files.writeString(
+            project.resolve("gradle.properties"),
+            "org.gradle.daemon=false\n" +
+                "org.gradle.jvmargs=-Xmx1536m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8\n" +
+                "org.gradle.workers.max=2\n",
+        )
+        return GradleRunner.create()
+            .withProjectDir(project.toFile())
+            .withArguments(
+                task,
+                "--stacktrace",
+                if (configurationCache) "--configuration-cache" else "--no-configuration-cache",
+            )
+    }
 
     private fun escaped(value: String): String = value.replace("\\", "\\\\")
 }

@@ -38,6 +38,10 @@ abstract class PackageGlPluginV2Task : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val schemaFile: RegularFileProperty
 
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val manifestFile: RegularFileProperty
+
     @get:OutputFile
     abstract val archiveFile: RegularFileProperty
 
@@ -50,11 +54,11 @@ abstract class PackageGlPluginV2Task : DefaultTask() {
         Files.deleteIfExists(temporary.toPath())
 
         val root = packageDirectory.get().asFile
-        val manifestFile = root.resolve(MANIFEST_PATH)
-        requireBuild(manifestFile.isFile && !Files.isSymbolicLink(manifestFile.toPath())) {
-            "package directory must contain one regular root manifest.json"
+        val manifestInput = manifestFile.get().asFile
+        requireBuild(manifestInput.isFile && !Files.isSymbolicLink(manifestInput.toPath())) {
+            "package task must receive one regular manifest file"
         }
-        val manifestBytes = manifestFile.readBytes()
+        val manifestBytes = manifestInput.readBytes()
         val manifestText = decodeUtf8Strict(manifestBytes)
         val manifest = parseStrict(manifestText)
         validateSchema(manifestText)
@@ -133,7 +137,7 @@ abstract class PackageGlPluginV2Task : DefaultTask() {
         manifest.requiredArray("files").forEach { node ->
             val declaration = FileDeclaration(
                 path = node.requiredText("path"),
-                size = node.requiredLong("size"),
+                size = node.optionalLong("size"),
                 sha256 = node.requiredText("sha256"),
             )
             validatePackagePath(declaration.path)
@@ -150,7 +154,7 @@ abstract class PackageGlPluginV2Task : DefaultTask() {
             val path = file.relativeTo(root).invariantSeparatorsPath
             val declaration = declarations.getValue(path)
             val observed = digest(file)
-            requireBuild(declaration.size == observed.size) { "payload size mismatch: $path" }
+            requireBuild(declaration.size == null || declaration.size == observed.size) { "payload size mismatch: $path" }
             requireBuild(declaration.sha256 == observed.sha256) { "payload SHA-256 mismatch: $path" }
         }
         return declarations
@@ -171,7 +175,9 @@ abstract class PackageGlPluginV2Task : DefaultTask() {
             entries.filterNot { it.name == MANIFEST_PATH }.forEach { entry ->
                 val declaration = declarations.getValue(entry.name)
                 val observed = zip.getInputStream(entry).use(::digest)
-                requireBuild(declaration.size == observed.size) { "produced ZIP size mismatch: ${entry.name}" }
+                requireBuild(declaration.size == null || declaration.size == observed.size) {
+                    "produced ZIP size mismatch: ${entry.name}"
+                }
                 requireBuild(declaration.sha256 == observed.sha256) { "produced ZIP SHA-256 mismatch: ${entry.name}" }
             }
         }
@@ -228,7 +234,7 @@ abstract class PackageGlPluginV2Task : DefaultTask() {
 
     private fun fail(message: String, cause: Throwable? = null): Nothing = throw GradleException(message, cause)
 
-    private data class FileDeclaration(val path: String, val size: Long, val sha256: String)
+    private data class FileDeclaration(val path: String, val size: Long?, val sha256: String)
     private data class ObservedContent(val size: Long, val sha256: String)
 
     private companion object {
@@ -249,5 +255,7 @@ private fun JsonNode.requiredArray(field: String): JsonNode = get(field).also {
 private fun JsonNode.requiredText(field: String): String = get(field)?.takeIf(JsonNode::isTextual)?.textValue()
     ?: throw GradleException("$field must be a string")
 
-private fun JsonNode.requiredLong(field: String): Long = get(field)?.takeIf(JsonNode::isIntegralNumber)?.longValue()
-    ?: throw GradleException("$field must be an integer")
+private fun JsonNode.optionalLong(field: String): Long? = get(field)?.let { value ->
+    value.takeIf(JsonNode::isIntegralNumber)?.longValue()
+        ?: throw GradleException("$field must be an integer")
+}
