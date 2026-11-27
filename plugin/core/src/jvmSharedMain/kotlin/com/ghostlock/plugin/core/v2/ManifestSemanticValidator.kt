@@ -9,6 +9,8 @@ internal object ManifestSemanticValidator {
         "ghostlock.configurationType",
         "ghostlock.configurationImporter",
         "ghostlock.configurationExporter",
+        "ghostlock.configurationResource",
+        "ghostlock.artifactResource",
         "ghostlock.operationSurface",
     )
 
@@ -232,6 +234,11 @@ internal object ManifestSemanticValidator {
                     -> require(extension.implementationClass != null) {
                         "${extension.point} must declare implementationClass"
                     }
+                    is ConfigurationResourceBeanModel,
+                    is ArtifactResourceBeanModel,
+                    -> require(extension.implementationClass == null) {
+                        "${extension.point} must not declare implementationClass"
+                    }
                     null -> Unit
                 }
             }
@@ -310,9 +317,53 @@ internal object ManifestSemanticValidator {
                         )
                     }
                 }
+                is ConfigurationResourceBeanModel -> {
+                    require(module.resources.any { it.id == properties.resourceId }) {
+                        "configuration resource references missing same-module resource ${properties.resourceId}"
+                    }
+                    requireConfigurationTypeVisible(
+                        manifest,
+                        modules,
+                        extensions,
+                        module,
+                        properties.configurationTypeId,
+                        "configuration resource",
+                    )
+                }
+                is ArtifactResourceBeanModel -> {
+                    require(module.resources.any { it.id == properties.resourceId }) {
+                        "artifact resource references missing same-module resource ${properties.resourceId}"
+                    }
+                    require(STABLE_CODE.matches(properties.mediaType)) {
+                        "artifact resource mediaType is not a stable code"
+                    }
+                }
                 else -> Unit
             }
         } }
+    }
+
+    private fun requireConfigurationTypeVisible(
+        manifest: PluginPackageManifestV2,
+        modules: Map<String, ModuleModel>,
+        extensions: Map<Pair<String, String>, Pair<ModuleModel, ExtensionModel>>,
+        requester: ModuleModel,
+        typeId: ConfigurationTypeIdModel,
+        label: String,
+    ) {
+        if (typeId.ownerPluginId == manifest.plugin.id) {
+            val owner = extensions["ghostlock.configurationType" to typeId.localId]?.first
+            requireNotNull(owner) { "$label references missing type $typeId" }
+            requireModuleVisible(manifest, modules, requester, owner, "configuration type $typeId")
+        } else {
+            requireExternalDependencyVisible(
+                manifest,
+                modules,
+                requester,
+                typeId.ownerPluginId,
+                "configuration type",
+            )
+        }
     }
 
     private fun validateFileOwnership(
@@ -467,3 +518,5 @@ internal object ManifestSemanticValidator {
 
     private const val OPERATION_DESCRIPTOR_PREFIX = "META-INF/ghostlock/operation-descriptors/"
 }
+
+private val STABLE_CODE = Regex("[A-Za-z0-9][A-Za-z0-9._:/-]*")

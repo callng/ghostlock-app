@@ -1,18 +1,24 @@
 package com.ghostlock.plugin.host.v2
 
 import com.ghostlock.plugin.api.v2.ArtifactManager
+import com.ghostlock.plugin.api.v2.ArtifactDeleteResult
+import com.ghostlock.plugin.api.v2.ArtifactRecord
 import com.ghostlock.plugin.api.v2.ArtifactReader
 import com.ghostlock.plugin.api.v2.ArtifactRef
 import com.ghostlock.plugin.api.v2.ArtifactSnapshot
+import com.ghostlock.plugin.api.v2.ConfigurationExchangeEntry
+import com.ghostlock.plugin.api.v2.ConfigurationImportOutcome
 import com.ghostlock.plugin.api.v2.ConfigurationManager
-import com.ghostlock.plugin.api.v2.ConfigurationOrigin
 import com.ghostlock.plugin.api.v2.ConfigurationRecord
 import com.ghostlock.plugin.api.v2.ConfigurationRef
 import com.ghostlock.plugin.api.v2.ConfigurationSelection
 import com.ghostlock.plugin.api.v2.ConfigurationSelectionKey
 import com.ghostlock.plugin.api.v2.ConfigurationSnapshot
 import com.ghostlock.plugin.api.v2.ConfigurationType
+import com.ghostlock.plugin.api.v2.ConfigurationTypeId
 import com.ghostlock.plugin.api.v2.DeleteResult
+import com.ghostlock.plugin.api.v2.ExactExtensionRef
+import com.ghostlock.plugin.api.v2.ExportResult
 import com.ghostlock.plugin.api.v2.SelectResult
 import com.ghostlock.plugin.api.v2.PluginFailure
 import com.ghostlock.plugin.api.v2.PluginArchitecture
@@ -490,11 +496,18 @@ private object NoNavigation : PluginNavigation {
 
 private object NoConfigurations : ConfigurationManager {
     override fun <T : Any> observe(type: ConfigurationType<T>): Flow<List<ConfigurationRecord<T>>> = emptyFlow()
+    override fun exchanges(typeId: ConfigurationTypeId): List<ConfigurationExchangeEntry> = emptyList()
+    override suspend fun <T : Any> import(
+        type: ConfigurationType<T>,
+        importer: ExactExtensionRef,
+    ): ConfigurationImportOutcome<T> = error("not used")
+    override suspend fun export(ref: ConfigurationRef<*>, exporter: ExactExtensionRef): ExportResult =
+        error("not used")
     override suspend fun <T : Any> load(ref: ConfigurationRef<T>): T = error("not used")
     override suspend fun <T : Any> save(
         type: ConfigurationType<T>,
         value: T,
-        origin: ConfigurationOrigin,
+        displayName: String,
     ): ConfigurationRef<T> = error("not used")
     override suspend fun <T : Any> fork(ref: ConfigurationRef<T>): ConfigurationRef<T> = error("not used")
     override suspend fun delete(ref: ConfigurationRef<*>): DeleteResult = error("not used")
@@ -508,10 +521,12 @@ private object NoConfigurations : ConfigurationManager {
 }
 
 private object NoArtifacts : ArtifactManager {
+    override fun observe(kind: String): Flow<List<ArtifactRecord>> = emptyFlow()
     override suspend fun import(kind: String): ArtifactRef? = null
     override suspend fun open(ref: ArtifactRef): ArtifactReader = error("not used")
     override suspend fun export(ref: ArtifactRef): Boolean = false
     override suspend fun snapshot(ref: ArtifactRef): ArtifactSnapshot = error("not used")
+    override suspend fun delete(ref: ArtifactRef): ArtifactDeleteResult = error("not used")
 }
 
 private val DESKTOP_HOST = HostCompatibility(

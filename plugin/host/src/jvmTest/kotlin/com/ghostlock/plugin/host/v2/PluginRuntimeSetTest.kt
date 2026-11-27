@@ -139,6 +139,8 @@ class PluginRuntimeSetTest {
                 "ghostlock.configurationType",
                 "ghostlock.configurationImporter",
                 "ghostlock.configurationExporter",
+                "ghostlock.configurationResource",
+                "ghostlock.artifactResource",
                 "ghostlock.operationSurface",
             ),
             runtime.extensions.registeredCorePoints(),

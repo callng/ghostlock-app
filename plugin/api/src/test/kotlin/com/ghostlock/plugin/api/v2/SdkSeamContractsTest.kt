@@ -60,6 +60,7 @@ class SdkSeamContractsTest {
         )
         assertEquals(importer, ConfigurationOrigin.Preparation(importer).tool)
         assertEquals(resource, ConfigurationOrigin.Package(resource).resource)
+        assertEquals(importer, ConfigurationOrigin.UserCreated(importer).owner)
 
         val artifact = ArtifactRef("artifact-1", "kernel.ko", "33".repeat(32))
         assertEquals(importer, ArtifactOrigin.UserCreated(importer).owner)
@@ -67,7 +68,25 @@ class SdkSeamContractsTest {
     }
 
     @Test
-    fun configurationSnapshotRetainsApprovedDataClassShape() {
+    fun dataRuntimeOutcomesRejectInvalidMetadata() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ConfigurationImportOutcome.Failed("bad code", "failed")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ExportResult.Success(-1)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            PreparationTerminal.NotPublished(
+                PreparationCompletion.SUCCESS,
+                "unexpected_success",
+                "success cannot be unpublished",
+                null,
+            )
+        }
+    }
+
+    @Test
+    fun configurationSnapshotRetainsApprovedValueShape() {
         val bytes = byteArrayOf(1, 2, 3)
         val ref = ConfigurationRef<Any>(
             ConfigurationRecordId("record-1"),
@@ -75,12 +94,70 @@ class SdkSeamContractsTest {
             "44".repeat(32),
         )
         val snapshot = ConfigurationSnapshot(ref, "application/json", bytes)
+        bytes[0] = 9
+        snapshot.jsonBytes[1] = 9
+        snapshot.component3()[2] = 9
         val replacement = byteArrayOf(4, 5, 6)
         val copied = snapshot.copy(jsonBytes = replacement)
         assertEquals(ref, snapshot.component1())
         assertEquals("application/json", snapshot.component2())
-        assertArrayEquals(bytes, snapshot.component3())
+        assertArrayEquals(byteArrayOf(1, 2, 3), snapshot.component3())
         assertArrayEquals(replacement, copied.jsonBytes)
+        assertEquals(snapshot, snapshot.copy())
+        assertEquals(snapshot.hashCode(), snapshot.copy().hashCode())
+    }
+
+    @Test
+    fun preparationBoundaryValuesFreezeMutableInputs() {
+        val bytes = byteArrayOf(1, 2, 3)
+        val prepared = PreparedConfiguration(
+            ConfigurationTypeId("dev.fixture", "profile"),
+            bytes,
+            "55".repeat(32),
+            null,
+            null,
+        )
+        bytes[0] = 9
+        prepared.jsonBytes[1] = 9
+        prepared.component2()[2] = 9
+
+        assertArrayEquals(byteArrayOf(1, 2, 3), prepared.jsonBytes)
+        assertEquals(prepared, prepared.copy())
+        assertEquals(prepared.hashCode(), prepared.copy().hashCode())
+
+        val configurations = mutableListOf(prepared)
+        val artifact = PreparedArtifact(
+            "staging-1",
+            "kernel.ko",
+            "application/octet-stream",
+            "66".repeat(32),
+        )
+        val artifacts = mutableListOf(artifact)
+        val result = PreparationResult(PreparationCompletion.SUCCESS, configurations, artifacts, null)
+        configurations.clear()
+        artifacts.clear()
+        assertEquals(listOf(prepared), result.configurations)
+        assertEquals(listOf(artifact), result.artifacts)
+        assertThrows(UnsupportedOperationException::class.java) {
+            (result.configurations as MutableList).clear()
+        }
+
+        val refs = mutableListOf(
+            ConfigurationRef<Any>(
+                ConfigurationRecordId("record-1"),
+                ConfigurationTypeId("dev.fixture", "profile"),
+                "77".repeat(32),
+            ),
+        )
+        val artifactRefs = mutableListOf(ArtifactRef("artifact-1", "kernel.ko", "88".repeat(32)))
+        val terminal = PreparationTerminal.Succeeded(refs, artifactRefs, null)
+        refs.clear()
+        artifactRefs.clear()
+        assertEquals(1, terminal.configurations.size)
+        assertEquals(1, terminal.artifacts.size)
+        assertThrows(UnsupportedOperationException::class.java) {
+            (terminal.artifacts as MutableList).clear()
+        }
     }
 
     @Test

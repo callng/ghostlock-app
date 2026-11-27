@@ -259,6 +259,19 @@ data class ConfigurationExchangeBeanModel(
     val configurationTypeId: ConfigurationTypeIdModel,
 ) : CoreExtensionPropertiesModel
 
+data class ConfigurationResourceBeanModel(
+    val configurationTypeId: ConfigurationTypeIdModel,
+    val resourceId: String,
+    val displayNameKey: String,
+) : CoreExtensionPropertiesModel
+
+data class ArtifactResourceBeanModel(
+    val kind: String,
+    val resourceId: String,
+    val mediaType: String,
+    val displayNameKey: String,
+) : CoreExtensionPropertiesModel
+
 data class CustomExecutorBeanModel(
     val uiFactoryClass: String,
     val runtimeEntryClass: String,

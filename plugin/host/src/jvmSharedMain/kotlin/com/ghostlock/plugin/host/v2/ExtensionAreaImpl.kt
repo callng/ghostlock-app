@@ -9,6 +9,7 @@ import com.ghostlock.plugin.api.v2.PluginFailurePhase
 import com.ghostlock.plugin.core.v2.ExtensionModel
 import com.ghostlock.plugin.core.v2.BackendExtensionBeanModel
 import com.ghostlock.plugin.core.v2.ConfigurationExchangeBeanModel
+import com.ghostlock.plugin.core.v2.ConfigurationResourceBeanModel
 import com.ghostlock.plugin.core.v2.ConfigurationTypeBeanModel
 import com.ghostlock.plugin.core.v2.CoreExtensionPropertiesModel
 import com.ghostlock.plugin.core.v2.CustomExecutorBeanModel
@@ -18,6 +19,7 @@ import com.ghostlock.plugin.core.v2.ExtensionPointModel
 import com.ghostlock.plugin.core.v2.ModuleLoadingModel
 import com.ghostlock.plugin.core.v2.OperationSurfaceBeanModel
 import com.ghostlock.plugin.core.v2.PreparationToolBeanModel
+import com.ghostlock.plugin.core.v2.ArtifactResourceBeanModel
 import java.lang.reflect.Constructor
 import java.lang.reflect.Modifier
 import java.util.Collections
@@ -357,6 +359,8 @@ private val CORE_EXTENSION_POINTS = mapOf(
     "ghostlock.configurationType" to CorePointSchema(ConfigurationTypeBeanModel::class.java),
     "ghostlock.configurationImporter" to CorePointSchema(ConfigurationExchangeBeanModel::class.java),
     "ghostlock.configurationExporter" to CorePointSchema(ConfigurationExchangeBeanModel::class.java),
+    "ghostlock.configurationResource" to CorePointSchema(ConfigurationResourceBeanModel::class.java),
+    "ghostlock.artifactResource" to CorePointSchema(ArtifactResourceBeanModel::class.java),
     "ghostlock.operationSurface" to CorePointSchema(OperationSurfaceBeanModel::class.java),
 )
 
@@ -368,6 +372,7 @@ private fun coreOwnedClassNames(
     is PreparationToolBeanModel -> listOfNotNull(properties.entryClass, properties.requestClass, properties.reportClass)
     is ExtractorBeanModel -> listOf(properties.catalogClass)
     ConfigurationTypeBeanModel, is ConfigurationExchangeBeanModel -> listOf(requireNotNull(model.implementationClass))
+    is ConfigurationResourceBeanModel, is ArtifactResourceBeanModel -> emptyList()
     is CustomExecutorBeanModel -> listOf(properties.runtimeEntryClass)
     is OperationSurfaceBeanModel -> listOf(properties.dispatcherClass)
 }

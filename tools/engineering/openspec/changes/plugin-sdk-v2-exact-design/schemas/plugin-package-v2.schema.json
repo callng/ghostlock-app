@@ -207,6 +207,46 @@
         "implementationClass": { "$ref": "#/$defs/className" },
         "properties": { "type": "object", "additionalProperties": true },
         "order": { "type": "integer" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "point": { "const": "ghostlock.configurationResource" } } },
+          "then": { "properties": { "properties": { "$ref": "#/$defs/configurationResourceProperties" } } }
+        },
+        {
+          "if": { "properties": { "point": { "const": "ghostlock.artifactResource" } } },
+          "then": { "properties": { "properties": { "$ref": "#/$defs/artifactResourceProperties" } } }
+        }
+      ]
+    },
+    "configurationTypeId": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ownerPluginId", "localId"],
+      "properties": {
+        "ownerPluginId": { "$ref": "#/$defs/id" },
+        "localId": { "$ref": "#/$defs/id" }
+      }
+    },
+    "configurationResourceProperties": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["configurationTypeId", "resourceId", "displayNameKey"],
+      "properties": {
+        "configurationTypeId": { "$ref": "#/$defs/configurationTypeId" },
+        "resourceId": { "$ref": "#/$defs/id" },
+        "displayNameKey": { "$ref": "#/$defs/id" }
+      }
+    },
+    "artifactResourceProperties": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "resourceId", "mediaType", "displayNameKey"],
+      "properties": {
+        "kind": { "$ref": "#/$defs/id" },
+        "resourceId": { "$ref": "#/$defs/id" },
+        "mediaType": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$" },
+        "displayNameKey": { "$ref": "#/$defs/id" }
       }
     },
     "service": {

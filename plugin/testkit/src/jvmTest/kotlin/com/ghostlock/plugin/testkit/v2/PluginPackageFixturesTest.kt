@@ -1,6 +1,8 @@
 package com.ghostlock.plugin.testkit.v2
 
 import com.ghostlock.plugin.core.v2.BackendExtensionBeanModel
+import com.ghostlock.plugin.core.v2.ArtifactResourceBeanModel
+import com.ghostlock.plugin.core.v2.ConfigurationResourceBeanModel
 import com.ghostlock.plugin.core.v2.CustomExecutorBeanModel
 import com.ghostlock.plugin.core.v2.ExtractorBeanModel
 import com.ghostlock.plugin.core.v2.ModuleLoadingModel
@@ -37,6 +39,8 @@ class PluginPackageFixturesTest {
         assertEquals(FixtureProofScope.METADATA_AND_ARCHIVE_SHAPE, fixture.proofScope)
         assertIs<BackendExtensionBeanModel>(manifest.main.extensions[0].coreProperties)
         assertIs<OperationSurfaceBeanModel>(manifest.main.extensions[1].coreProperties)
+        assertIs<ConfigurationResourceBeanModel>(manifest.content[0].extensions[1].coreProperties)
+        assertIs<ArtifactResourceBeanModel>(manifest.content[0].extensions[2].coreProperties)
         assertIs<PreparationToolBeanModel>(manifest.content[1].extensions[0].coreProperties)
         assertIs<ExtractorBeanModel>(manifest.content[1].extensions[1].coreProperties)
         assertIs<CustomExecutorBeanModel>(manifest.content[2].extensions.single().coreProperties)
@@ -57,6 +61,8 @@ class PluginPackageFixturesTest {
             InvalidPackageCase.DUPLICATE_FILE_DECLARATION,
             InvalidPackageCase.BACKEND_SURFACE_MISMATCH,
             InvalidPackageCase.OPERATION_SERVICE_SCOPE,
+            InvalidPackageCase.TYPED_RESOURCE_MISSING,
+            InvalidPackageCase.CONFIGURATION_TYPE_MISSING,
         ).forEach { invalidCase ->
             val fixture = PluginPackageFixtures.invalid(invalidCase)
             assertFailsWith<IllegalArgumentException>(invalidCase.name) {

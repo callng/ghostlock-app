@@ -290,6 +290,27 @@ private object ManifestParser {
         ).let { reader ->
             ConfigurationExchangeBeanModel(configurationTypeId(reader.obj("configurationTypeId")))
         }
+        "ghostlock.configurationResource" -> value.reader(
+            point,
+            setOf("configurationTypeId", "resourceId", "displayNameKey"),
+        ).let { reader ->
+            ConfigurationResourceBeanModel(
+                configurationTypeId = configurationTypeId(reader.obj("configurationTypeId")),
+                resourceId = reader.id("resourceId"),
+                displayNameKey = reader.id("displayNameKey"),
+            )
+        }
+        "ghostlock.artifactResource" -> value.reader(
+            point,
+            setOf("kind", "resourceId", "mediaType", "displayNameKey"),
+        ).let { reader ->
+            ArtifactResourceBeanModel(
+                kind = reader.id("kind"),
+                resourceId = reader.id("resourceId"),
+                mediaType = reader.string("mediaType"),
+                displayNameKey = reader.id("displayNameKey"),
+            )
+        }
         "ghostlock.customExecutor" -> value.reader(
             point,
             setOf("uiFactoryClass", "runtimeEntryClass"),

@@ -63,6 +63,54 @@ class PluginMetadataCodecV2Test {
     }
 
     @Test
+    fun `typed package resources decode and require same module resource`() {
+        val manifest = PluginMetadataCodecV2.decodeManifest(typedResourceManifest())
+
+        assertIs<ConfigurationTypeBeanModel>(manifest.main.extensions[2].coreProperties)
+        assertIs<ConfigurationResourceBeanModel>(manifest.content.single().extensions[0].coreProperties)
+        assertIs<ArtifactResourceBeanModel>(manifest.content.single().extensions[1].coreProperties)
+
+        assertFailsWith<IllegalArgumentException> {
+            PluginMetadataCodecV2.decodeManifest(
+                typedResourceManifest().replaceFirst("\"resourceId\":\"profile\"", "\"resourceId\":\"missing\""),
+            )
+        }
+
+        val resourceInAnotherModule = typedResourceManifest()
+            .replaceFirst(artifactResourceExtension(), "")
+            .replaceFirst("\"resourceId\":\"profile\"", "\"resourceId\":\"mainProfile\"")
+            .replaceFirst(
+                "\"resources\":[],\"i18n\":[{\"namespace\":\"dev.example.messages\"",
+                "\"resources\":[{\"id\":\"mainProfile\",\"path\":\"data/profile.json\",\"mediaType\":\"application/json\"}],\"i18n\":[{\"namespace\":\"dev.example.messages\"",
+            )
+            .replaceFirst(
+                "\"resources\":[{\"id\":\"profile\",\"path\":\"data/profile.json\",\"mediaType\":\"application/json\"}]",
+                "\"resources\":[]",
+            )
+        assertFailsWith<IllegalArgumentException> {
+            PluginMetadataCodecV2.decodeManifest(resourceInAnotherModule)
+        }
+
+        assertFailsWith<IllegalArgumentException> {
+            PluginMetadataCodecV2.decodeManifest(typeInInvisibleModuleManifest())
+        }
+
+        val externalType = typedResourceManifest().replaceFirst(
+            "\"ownerPluginId\":\"dev.example\",\"localId\":\"profile\"",
+            "\"ownerPluginId\":\"dev.external\",\"localId\":\"profile\"",
+        )
+        assertFailsWith<IllegalArgumentException> {
+            PluginMetadataCodecV2.decodeManifest(externalType)
+        }
+
+        val visibleExternalType = externalType.replaceFirst(
+            "{\"pluginId\":\"dev.example\",\"moduleId\":\"main\",\"version\":{\"minVersionCode\":1,\"maxVersionCode\":1}}",
+            "{\"pluginId\":\"dev.example\",\"moduleId\":\"main\",\"version\":{\"minVersionCode\":1,\"maxVersionCode\":1}},{\"pluginId\":\"dev.external\",\"version\":{\"minVersionCode\":1}}",
+        )
+        PluginMetadataCodecV2.decodeManifest(visibleExternalType)
+    }
+
+    @Test
     fun `semantic validation rejects module declaration and operation cross reference drift`() {
         val invalid = listOf(
             validManifest().replaceFirst("\"loading\":\"REQUIRED\"", "\"loading\":\"OPTIONAL\""),
@@ -257,6 +305,32 @@ class PluginMetadataCodecV2Test {
     private fun validManifest(): String = """
         {"format":{"major":2,"minor":0},"plugin":{"id":"dev.example","versionCode":1,"versionName":"Example"},"target":{"platform":"ANDROID","architecture":"ARM64","minimumPlatformVersion":31},"hostApi":{"major":2,"minMinor":0},"files":[{"path":"runtime/plugin.jar","sha256":"$ZERO_SHA"},{"path":"i18n/en.properties","sha256":"$ZERO_SHA"}],"main":{"id":"main","loading":"REQUIRED","dependencies":[],"codeRoots":["runtime/plugin.jar"],"extensionPoints":[],"extensions":[{"point":"ghostlock.backend","id":"backend","properties":{"uiFactoryClass":"dev.example.BackendUiFactory","operationSurfaceIds":[{"pluginId":"dev.example","localId":"attack"}],"primaryRunOperation":{"surfaceId":{"pluginId":"dev.example","localId":"attack"},"operationId":{"localId":"run"}}}},{"point":"ghostlock.operationSurface","id":"attack","properties":{"surfaceId":{"pluginId":"dev.example","localId":"attack"},"serviceInterface":"dev.example.AttackOperations","dispatcherClass":"dev.example.AttackDispatcher","descriptorResource":"$DESCRIPTOR_PATH"}}],"services":[{"interfaceClass":"dev.example.AttackOperations","implementationClass":"dev.example.AttackService","scope":"RUN_SESSION"}],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[{"namespace":"dev.example.messages","path":"i18n/en.properties"}]},"content":[{"id":"provider","loading":"OPTIONAL","dependencies":[{"pluginId":"dev.example","moduleId":"main","version":{"minVersionCode":1,"maxVersionCode":1}}],"codeRoots":[],"extensionPoints":[{"id":"dev.example.provider","interfaceClass":"dev.example.Provider","cardinality":"MANY"}],"extensions":[],"services":[],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[]}]}
     """.trimIndent()
+
+    private fun typedResourceManifest(): String = validManifest()
+        .replaceFirst(
+            "\"files\":[",
+            "\"files\":[{\"path\":\"data/profile.json\",\"sha256\":\"$ZERO_SHA\"},",
+        )
+        .replaceFirst(
+            "\"descriptorResource\":\"$DESCRIPTOR_PATH\"}}]",
+            "\"descriptorResource\":\"$DESCRIPTOR_PATH\"}},{\"point\":\"ghostlock.configurationType\",\"id\":\"profile\",\"implementationClass\":\"dev.example.ProfileType\",\"properties\":{}}]",
+        )
+        .replaceFirst(
+            "\"extensions\":[],\"services\":[],\"stateComponents\":[],\"nativeLibraries\":[],\"resources\":[]",
+            "\"extensions\":[{\"point\":\"ghostlock.configurationResource\",\"id\":\"defaultProfile\",\"properties\":{\"configurationTypeId\":{\"ownerPluginId\":\"dev.example\",\"localId\":\"profile\"},\"resourceId\":\"profile\",\"displayNameKey\":\"profile.default\"}},{\"point\":\"ghostlock.artifactResource\",\"id\":\"profileArtifact\",\"properties\":{\"kind\":\"profile.json\",\"resourceId\":\"profile\",\"mediaType\":\"application/json\",\"displayNameKey\":\"profile.default\"}}],\"services\":[],\"stateComponents\":[],\"nativeLibraries\":[],\"resources\":[{\"id\":\"profile\",\"path\":\"data/profile.json\",\"mediaType\":\"application/json\"}]",
+        )
+
+    private fun typeInInvisibleModuleManifest(): String {
+        val withoutMainType = typedResourceManifest().replaceFirst(configurationTypeExtension(), "")
+        val typeModule = """{"id":"types","loading":"OPTIONAL","dependencies":[],"codeRoots":[],"extensionPoints":[],"extensions":[${configurationTypeExtension().removePrefix(",")}],"services":[],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[]}"""
+        return withoutMainType.dropLast(2) + ",$typeModule]}"
+    }
+
+    private fun configurationTypeExtension(): String =
+        ",{\"point\":\"ghostlock.configurationType\",\"id\":\"profile\",\"implementationClass\":\"dev.example.ProfileType\",\"properties\":{}}"
+
+    private fun artifactResourceExtension(): String =
+        ",{\"point\":\"ghostlock.artifactResource\",\"id\":\"profileArtifact\",\"properties\":{\"kind\":\"profile.json\",\"resourceId\":\"profile\",\"mediaType\":\"application/json\",\"displayNameKey\":\"profile.default\"}}"
 
     private fun validDescriptor(): String = """
         {"id":{"pluginId":"dev.example","localId":"attack"},"displayNameKey":"attack.surface","serviceInterface":"dev.example.AttackOperations","operations":[{"id":"run","displayNameKey":"attack.run","domains":["APP"],"requestType":{"kind":"PLUGIN_DTO","type":{"pluginId":"dev.example","moduleId":"main","className":"dev.example.RunRequest"},"nullable":false},"successValueType":{"kind":"PLUGIN_DTO","type":{"pluginId":"dev.example","moduleId":"main","className":"dev.example.AttackResult"},"nullable":false}}]}
