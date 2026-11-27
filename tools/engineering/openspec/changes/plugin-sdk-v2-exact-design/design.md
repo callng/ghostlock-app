@@ -117,6 +117,7 @@ data class CustomExecutorBean(
 data class OperationSurfaceBean(
     val surfaceId: OperationSurfaceId,
     val serviceInterface: String,
+    val requestEncoderClass: String,
     val dispatcherClass: String,
     val descriptorResource: String,
 )
@@ -581,7 +582,21 @@ Surface全局identity固定为声明plugin id加annotation localId；作者不�
 
 每个公开surface由插件在public typed interface上显式标注；只有标注method进入descriptor。公开operation方法首版必须是`suspend fun request(Request): OperationOutcome<Result>`：恰好一个request和一个success value type，不允许overload identity、vararg、platform object、JNA object、pointer wrapper或任意泛型。类型使用一套封闭代数：builtin scalar/bytes、List、String-key Map、plugin-owned serializable DTO、typed ConfigurationRef和ArtifactRef。PluginDto identity不是裸FQN，而是定义该class的plugin id、module id、class name；集合递归携带元素/value OperationType。raw/star-projected ref、Set及递归DTO type graph首版拒绝。这样Java/Kotlin/SDK内建类型不伪造plugin owner，同名但不同ClassLoader owner的DTO也绝不视为相同。
 
-`:plugin:operation-ksp`生成descriptor、参数/结果转换器、递归request guard、`OperationDispatcher`和`ghostlock.operationSurface` extension fragment；插件构建约定把fragment与作者descriptor合并后再做schema/semantic validation。processor以同一OperationType代数生成converter/guard；只有PluginDto和ConfigurationRef的value type需要结合本module及dependency descriptors解析唯一PluginTypeId，builtin/collection/ref节点直接使用保留type kind。无法唯一定位DTO owner或发现不支持/递归type graph时构建失败。build task再把声明plugin identity、RUN_SESSION service declaration和生成物交叉核对；runtime不扫描classpath、不按方法名反射，也不维护手写第二张脚本表。
+`:plugin:operation-ksp`生成descriptor、public `OperationRequestEncoder`、dispatcher内参数/结果转换器、递归request guard、`OperationDispatcher`和`ghostlock.operationSurface` extension fragment；插件构建约定把fragment与作者descriptor合并后再做schema/semantic validation。encoder用精确DTO class把Backend typed input转换为`EncodedOperationRequest(OperationValue, configurationRefs, artifactRefs)`，同次递归枚举所有nested refs；Host不反射DTO字段。processor以同一OperationType代数生成encoder/converter/guard；只有PluginDto和ConfigurationRef的value type需要结合本module及dependency descriptors解析唯一PluginTypeId，builtin/collection/ref节点直接使用保留type kind。无法唯一定位DTO owner或发现不支持/递归type graph时构建失败。build task再把声明plugin identity、request encoder、RUN_SESSION service declaration和生成物交叉核对；runtime不扫描classpath、不按方法名反射，也不维护手写第二张脚本表。
+
+```kotlin
+data class EncodedOperationRequest(
+    val value: OperationValue,
+    val configurations: List<ConfigurationRef<*>>,
+    val artifacts: List<ArtifactRef>,
+)
+interface OperationRequestEncoder {
+    val descriptor: OperationSurfaceDescriptor
+    fun encode(ref: OperationRef, request: Any): EncodedOperationRequest
+}
+```
+
+encoder由KSP生成且只有public无参构造；`requestEncoderClass`属于operation fragment authority，作者manifest不得手写或覆盖。Host admission要求encoder class、dispatcher class、service interface和surface由同一module loader拥有，encoder descriptor与admitted descriptor完全相等。错误operation id或DTO class直接拒绝，不以Java serialization、字段反射或`toString`降级。
 
 `OperationValue`是动态语言投影，不是第二套业务模型。64-bit signed/unsigned整数和decimal使用规范十进制文本，避免JavaScript Number丢失地址位；引擎可投影为JS BigInt/Lua integer，WebUI JSON使用带类型tag的decimal string。非有限浮点不进入contract。大文件、KO、固件和流式结果使用ArtifactRef/RunArtifact，不强塞OperationValue；首版不规定任意固定全局byte上限，平台transport无法承载时在service调用前返回`REFUSED/NONE`并提示改用Artifact。
 

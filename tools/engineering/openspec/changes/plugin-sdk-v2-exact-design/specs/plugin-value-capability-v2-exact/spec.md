@@ -80,6 +80,20 @@ Operation types SHALL use one explicit algebra for builtin scalar/bytes, nested 
 - **WHEN** KSP processes `List<Map<String, ULong>>` and ByteArray fields
 - **THEN** descriptor, converter and admission use the same builtin/collection type tree without inventing a plugin owner.
 
+### Requirement: KSP exposes one admitted typed request encoder
+
+For each operation surface KSP SHALL generate a public OperationRequestEncoder and declare its class in the generated surface fragment. It SHALL type-check the selected operation's request DTO, encode it as OperationValue and enumerate all nested ConfigurationRef and ArtifactRef values in one traversal. Host SHALL admit it only when its owner and descriptor equal the surface module and admitted descriptor.
+
+#### Scenario: Backend freezes a typed request
+
+- **WHEN** Backend UI returns the primary operation's DTO with nested configuration and artifact references
+- **THEN** Host invokes the generated encoder without reflecting DTO fields and obtains one dynamic value plus the complete reference lists.
+
+#### Scenario: Author supplies a different encoder
+
+- **WHEN** authored manifest content conflicts with the KSP-generated requestEncoderClass or its descriptor
+- **THEN** packaging or runtime admission rejects the surface before Backend execution.
+
 ### Requirement: Extractor publishes content and algorithm metadata
 
 Each Extractor SHALL publish an ExtractionCatalog listing stable content ids, output configuration types, algorithms and the full surface/operation identity implementing each algorithm.

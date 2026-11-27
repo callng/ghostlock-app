@@ -162,6 +162,15 @@ PreparationRunner SHALL execute tool Kotlin orchestration and PREPARATION_SESSIO
 - **WHEN** the H5 RunHost child dies after the preparation tool invoked an extractor Operation
 - **THEN** the tool cannot produce a valid successful commit, H4 exposes a non-published UNKNOWN terminal when the external effect is uncertain, and no local fallback or automatic retry occurs.
 
+### Requirement: Preparation child Operation is synchronous and subordinate
+
+H5 SHALL add synchronous `PreparationContext.invokeOperation(executionDomain, call)`. It SHALL run the same OperationRegistry and RUN_SESSION service used by other callers, use only the parent's frozen inputs, wait through child cleanup and return one result. It SHALL expose no registry/job, live-manager fallback or catalog publication authority.
+
+#### Scenario: Parent stop races a child extractor call
+
+- **WHEN** Preparation stop is requested while `invokeOperation` is waiting for its child
+- **THEN** the tool and child receive idempotent stop at most once, the child closes before H4 context/tool/scope/input cleanup continues, and no result is published merely because the child later reports success.
+
 ### Requirement: Preparation artifacts remain staged until batch commit
 
 Preparation artifact writers SHALL seal only Host-owned staging tokens, never published ArtifactRefs. The result token set SHALL exactly match the sealed set before Host publishes configuration, artifact and selection together.

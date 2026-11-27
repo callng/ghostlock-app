@@ -380,3 +380,151 @@ H4 `PreparationRunner`直接拥有一个有限worker executor；tool Kotlin编�
 - importer/exporter exact identity和type generic闭合；import非Success不建record，export非Success不保留外部目标。
 - H4.1后API/core/testkit gates先绿再进入H4.2；H4.2后store/crash gates先绿再进入H4.3。一批失败连续两次回debug，不并行写同一构建树。
 - 最终`:plugin:api/:plugin:core/:plugin:testkit/:plugin:host:check`、strict OpenSpec、architecture tests/verify、API/schema golden和`git diff --check`通过；当前UML只画已实现子批。无App UI、AVD、真机、Extractor或攻击成功声明。
+
+<a id="host-h5-exact-slice"></a>
+
+## 11. H5 exact slice：Backend RunHost、OperationRegistry与三执行域fixture（待批准）
+
+### 11.1 CDA EVOLUTION事实、约束与批次边界
+
+H4完成后，`:plugin:host`已经有固定`PluginSet`、dependency-first module order、module ClassLoader、ExtensionArea、五种service scope、Operation静态准入、统一DataRuntime和可关闭configuration/artifact snapshot；但`OperationRuntimeAdmission`只验证descriptor/dispatcher构造器，尚不构造`OperationRegistry`或调用service，KSP生成的request codec仍是dispatcher文件内private object、Host无法把`BackendRunDraft.typedInput`编码成`OperationValue`，`PluginRuntimeContextFactory`仍故意给出不可用的`PluginPaths`，`PreparationContext`也没有调用子Operation的同步入口。Android production则仍由旧`RunHostRequest` AIDL、`RunHostPluginLoader`、`PluginBackendFlow`和`DiagnosticBackendRun`驱动。这些是本批的source baseline，不把粗粒度目标当成已实现事实。
+
+H5遵守以下硬约束：
+
+- 一个Backend run只调用manifest声明的`primaryRunOperation`一次；普通Backend、Preparation子Operation和以后Custom调用都使用同一个generated dispatcher、RUN_SESSION service和`OperationRegistry`，不新增插件私有runtime entry、Flow入口或反射扫描。
+- 插件Kotlin/JNA拥有native load/call/close；Host只解析本次run workspace中本module已声明且已复核digest的native路径，不加载也不绑定插件SO。
+- typed input、configuration/artifact refs、plugin/module closure和执行域在插件RUN_SESSION service构造前冻结；更新、reload或live catalog变化不改变活动run。
+- 已进入插件service/native后的异常、取消不确定或worker死亡不得重试，也不得声称rollback；primary outcome、每个OperationFact与cleanup事实分别保留。
+- `PreparationRunner`仍是Preparation唯一owner和发布权威。H5只让其同步调用一个child run；child不接触catalog writer，也不能自行发布configuration/artifact。
+- H5不激活App production，也不修改旧v1 AIDL/loader/Flow链。H5新增的snapshot、materializer、run runtime和wire-neutral codec都是H6及后续长期复用的最终组件；H6再在同一批原子替换Android Binder适配并删除v1。禁止在H5加入兼容字段、v1→v2结果翻译器、第二条production路由或假的Diagnose v2接口。
+
+这里没有把实际Android跨进程验证偷换成JVM测试：H5的APP、SHIZUKU_SHELL、DESKTOP_CHILD均为可执行fixture，证明相同冻结输入经三种materializer得到同一closure和结果；旧App仍只跑v1。AIDL/PFD process、AVD及production activation明确属于H6，H5记为`NOT_RUN`。
+
+### 11.2 唯一owner图与生命周期
+
+```text
+BackendUiSession / PreparationRunner
+  -> PluginRunCoordinator (freeze authority; source PluginRuntimeSet + DataRuntime)
+    -> FrozenRunSnapshot (typed request + exact closure + immutable payload owners)
+      -> RunTransport (one selected domain materializer)
+        -> PluginRunSession (state/stop/terminal owner)
+          -> PluginRunRuntime
+            -> module loaders -> contexts -> service runtime -> ExtensionArea
+            -> operation admission -> RUN_SESSION scope -> RunResources
+            -> generated dispatchers -> OperationRegistry
+              -> primary or child Operation exactly once
+```
+
+`PluginRunCoordinator`是Host侧唯一freeze入口。Backend入口接收Backend exact extension ref及H3产生的`BackendRunDraft`；它从同一core contribution取得primary ref/surface声明，不信任UI重复声明。Preparation入口接收tool owner、目标OperationRef和显式`OperationCall`，只允许调用本次请求所冻结且domain兼容的surface。以后Custom只增加surface selection和script owner，不改变snapshot/worker/registry owner链。
+
+Backend freeze必须在H3 UI session仍OPEN时由`PluginRunCoordinator`取得一个session operation lease；在同一lease内依次执行`buildRunDraft`、查exact Backend bean/primary descriptor、构造generated encoder、编码并冻结refs。App调用者不得先取出raw `typedInput`、关闭UI session后再要求Host编码。编码及所有DataRuntime snapshots转移成功或失败后才释放该UI lease。
+
+冻结成功返回一个closeable `FrozenRunSnapshot`。它持有本次精确installed-directory retention、configuration byte snapshots、artifact snapshots/readers以及尚未移交的transport payload；任何一步失败按逆序关闭已取得的owner且不产生session。`start(snapshot)`原子转移全部owner给唯一`PluginRunSession`；转移后调用者只观察只读`StateFlow`、`await()`、`requestStop()`和`close()`，不能再次启动同一snapshot。
+
+Session状态为`STARTING -> RUNNING -> STOP_REQUESTED? -> TERMINAL -> CLOSING -> CLOSED`。`requestStop()`幂等且非阻塞：先封住新invoke，再至多一次调用所有已实例化且实现`RunSessionStopHandler`的service，同时取消operation coroutine；它不代表rollback。`await()`只在primary/child outcome及全部清理事实确定后返回一次terminal。`close()`在terminal前先请求stop并等待清理。DataRuntime source leases只存活到materializer验证并接管自己的immutable inputs；接管后立即逆序释放，使UI PluginRuntimeSet/DataRuntime可以独立reload/close。活动session只保留materialized workspace和所需的独立installed-directory retention；copy materializer接管完整副本后也释放source directory retention。
+
+### 11.3 冻结模型、closure算法与wire-neutral编码
+
+`FrozenRunSnapshot`只包含可跨ClassLoader/进程重建的值，不携带插件对象引用：
+
+- run identity、Host API major/minor、execution domain、调用种类（BACKEND_PRIMARY或PREPARATION_CHILD）；
+- Backend/tool exact extension ref、目标`OperationRef`、冻结的request/success `OperationType`及canonical `OperationValue` request；
+- dependency-first module表：exact plugin identity、module id、target、直接dependency module ids、该module需要的code/native/resource/i18n相对路径及每文件size/SHA-256；
+- configuration表：完整`ConfigurationRef`、media type、canonical JSON payload file id；artifact表：完整`ArtifactRef`、media type、size、payload file id；
+- file表：run-local file id、role、size、SHA-256。所有变长payload（OperationValue、configuration JSON和artifact bytes）使用同一file transport，避免Binder大小成为隐含合同；metadata本身不规定武断的文件数或总大小上限，平台I/O失败按事实返回。
+
+Caller Backend/tool exact ref只作为freeze provenance和可见性检查，不自动成为worker root。BACKEND_PRIMARY和PREPARATION_CHILD都以目标Operation的surface provider module为唯一root，再递归加入其manifest dependencies；普通Backend只授权primary OperationRef，child只授权本次call ref。以后Custom才按AllCompatible/Explicit选择多个surface roots。结果必须是当前PluginSet `moduleOrder`的dependency-first子序列；UI/tool module除非也是surface provider或被provider依赖，否则不复制、不在child ClassLoader重复加载。surface provider必须在当前PluginSet唯一存在、对调用owner可见且目标operation支持所选domain，否则freeze在任何RUN_SESSION service构造前拒绝。
+
+文件closure不猜测代码“实际会访问什么”：对每个included module取其manifest声明的全部codeRoots、nativeLibraries.path、resources.path与i18n.path的并集，连同每个exact plugin的`manifest.json`完整传输；共享path只出现一次。动态代码只能通过这些声明入口取得payload。worker以本地manifest重新解析module/dependency/file声明，要求其引用集合与snapshot/file表完全相等；unknown、duplicate、缺失、未被included module声明的file id均拒绝。这样既不复制同包无关module的文件，也不假装静态分析动态资源访问。
+
+H5把原private request codec收口成KSP生成的public `OperationRequestEncoder`实现，并在operation fragment/manifest bean中声明其class。encoder只有public无参构造，Host按声明module ClassLoader校验class owner、唯一构造器、surface descriptor和operation id后调用；它接收`Any`仅发生在同一UI module ClassLoader内，先做精确DTO class检查，再返回`EncodedOperationRequest(OperationValue, configurationRefs, artifactRefs)`，不反射字段。generated encoder在编码同一棵typed DTO树时枚举每个ref；draft显式列出的refs必须与encoder返回的ref集合完全相等（顺序不影响集合身份，重复仍拒绝），然后DataRuntime逐个取得exact snapshot。worker端generated dispatcher仍从OperationValue decode并以RunResources guard复核。这样不会出现UI忘记列出嵌套ref、Host又在worker内回查live manager的旁路。
+
+H5实现一个唯一strict JSON transport codec，字节规范采用RFC 8785 JCS：UTF-8、无BOM/尾换行/多余空白，object key按JCS排序，unknown/missing member拒绝；所有整数/decimal仍编码为已验证canonical decimal string，bytes使用RFC 4648 base64url且无padding。`OperationValue`不用可歧义JSON对象，而用下列tagged arrays：`["n"]`、`["b",bool]`、`["i",text]`、`["u",text]`、`["d",text]`、`["s",text]`、`["x",base64url]`、`["l",[value...]]`、`["o",[[key,value]...]]`；object entry按unsigned UTF-8 key排序且key唯一。`OperationType`固定为`["k",builtinKind,nullable]`、`["l",childType,nullable]`、`["m",valueType,nullable]`、`["p",pluginId,moduleId,className,nullable]`、`["c",pluginId,moduleId,className,nullable]`和`["a",nullable]`，分别表示builtin/list/string-map/plugin DTO/configuration-ref/artifact-ref。
+
+identity/ref编码同样固定：PluginIdentity为`[pluginId,versionCodeText,[platform,architecture,minimumVersionText|null],semanticRoot]`，ExactExtensionRef为`[pluginIdentity,moduleId,pointId,extensionId]`，OperationRef为`[[surfacePluginId,surfaceLocalId],operationLocalId]`。module record字段恰为`plugin,moduleId,target,directDependencies,codeRoots,nativeLibraries,resources,i18n`；其中每个payload declaration带manifest相对path和fileId，native另带logicalName，resource另带resource id/media type，i18n另带namespace。configuration record字段恰为完整ref、mediaType、fileId；artifact record字段恰为完整ref、mediaType、sizeText、fileId；file record字段恰为fileId、role、sizeText、sha256。各record unknown/missing field均拒绝。
+
+snapshot metadata固定`schema="ghostlock.run.snapshot/1"`并按字段包含run identity、Host API、domain、call kind、caller ref、authorized OperationRefs、primary ref及request/success type、request payload file id、dependency-first module records、configuration/artifact records和file records；module、configuration、artifact和file数组分别按冻结module order、recordId UTF-8、artifact id UTF-8和file id UTF-8固定。`snapshotDigest = SHA-256("GhostLockRunSnapshot/1\0" || JCS(metadata without snapshotDigest))`，磁盘/IPC完整metadata必须等于把digest放回后重编码的JCS bytes。该codec是RunHost transport内部合同，不是第二套插件API，也不把插件DTO字段反射进Host。
+
+所有envelope中的64-bit identity、sequence与file size也使用canonical unsigned decimal string，不经过JSON number或JavaScript Number。
+
+### 11.4 三种materializer与H5/H6接缝
+
+三个domain实现同一`RunMaterializer`，输出只读`MaterializedRunWorkspace`；它是file id到已复核本地Path的不可变表及其owner集合，不要求所有domain伪造同一个物理根目录。后续`PluginRunRuntime`完全相同：
+
+- **APP fixture**：snapshot持有相同UID installed-directory retention；materializer打开并逐文件复核regular/no-symlink/size/digest，code roots保持只读。configuration/artifact variable payload进入本run只读workspace，避免worker读取live DataRuntime路径。
+- **SHIZUKU_SHELL fixture**：source端只导出metadata和抽象只读file handles；fixture强制经handle逐文件复制到新的private disposable workspace、重新hash并封存权限，不允许destination直接解析source绝对路径。H6把同一个handle接口映射成PFD/AIDL，不改变snapshot或worker语义。
+- **DESKTOP_CHILD fixture**：权限相同时可持有本地只读roots并复核；隔离child或权限不同时走与shell相同的copy materializer。两条路径产出的module/file identity必须相同。
+
+copy materializer先创建staging workspace，逐file复制/复核，最后一次原子publish为session workspace；local materializer逐file重验并持有其root owners。失败删除staging并关闭所有handle/retention。worker只接收已验证file table，source path、PFD编号、临时文件名不参与semantic identity。H5不新增AIDL文件；H6删除旧`RunHostRequest` shape时，以薄Android adapter把最终wire-neutral metadata与file handles映射为generated AIDL parcel。
+
+`RunTransport`协议固定为一条session，不把Binder细节混入runtime：
+
+1. source调用`start(snapshotMetadata, ordered file handles, sink)`；返回`REJECTED`时source仍拥有并关闭全部snapshot/handles，返回`ACCEPTED(runId)`即原子转移全部handle owner给transport/worker，此后绝不重新start该run。
+2. worker严格decode metadata、接管/物化文件并在runtime本地重新读取manifest、执行core semantic admission、重建closure及classloader；它不得接收source的Class、Constructor、KSerializer、dispatcher或service对象。成功后发唯一`ready(runId, snapshotDigest)`；ready前失败固定为未进入plugin的pre-entry terminal。
+3. Registry为每个实际调用分配invocation id后，先发送`entered(runId, invocationId, OperationRef)`并等待source ack，ack前不调用dispatcher；因此worker若在entered ack前死亡仍是pre-entry，ack后死亡保守为UNKNOWN，即使实际尚停在generated decode/guard。entered不含request值且不代替最终OperationFact。
+4. 每次registry fact调用`fact(runId, eventSequence, fact)`；sink只确认从1开始的连续sequence并返回最高ack，重复同内容可幂等确认，gap或同sequence不同内容使transport终止为malformed。未ack事实不能在worker死亡后冒充source已观察。
+5. `terminal(runId, finalSequence, terminalMetadata, optional result handle)`至多一次且只在全部runtime/workspace cleanup后发送；source核snapshot、fact前缀、result size/digest/type和terminal JCS后原子确认。terminal确认后worker关闭channel/退出。
+6. `requestStop(runId)`只把幂等stop命令排入worker控制executor并立即返回；该executor封住新invoke、取消operation coroutine并至多一次调用已发布service的stop handler。handler阻塞时不阻塞source线程，但terminal必须等待它结束或以worker death收口UNKNOWN。`close(runId)`只释放source transport/session owner，不替代stop或terminal；source断线触发worker stop/cleanup，channel/process death产生唯一death fact并按entered ack映射pre-entry failure或UNKNOWN，绝不自动restart。
+
+H5三domain fixture必须走这个协议的真实in-memory/loopback实现，包括handle ownership transfer、ready、fact ack、terminal、stop、close和death注入；H6只把同一方法/事件映射到AIDL callback和PFD，不改变状态或错误语义。
+
+### 11.5 Run runtime、PluginPaths、RunResources与Registry
+
+`PluginRunRuntime`在destination从本地re-admitted closure打开owners，顺序与现有H2循环依赖的真实构造保持一致：module loaders → context factory → service runtime → ExtensionArea → 绑定context的extension/service views → Operation runtime admission → RUN_SESSION scope → `RunResources`/generated dispatchers/Registry。它不打开PersistentStateStore、UI_SESSION、PREPARATION_SESSION或PluginDataRuntime。service runtime的HOST/PLUGIN实例仍可能被RUN_SESSION service按正式ServiceContainer合同懒创建，但只属于本PluginRunRuntime，绝不复用source实例；关闭时由service runtime负责逆序关闭child scope和这些root instances。
+
+`PluginRuntimeContextFactory`改为按runtime注入module-scoped `PluginPaths`；普通PluginRuntimeSet仍得到不可用run paths，只有materialized run context才能按manifest的`logicalName -> verified local path`映射返回native库。未声明logical name、跨module native或workspace escape在插件调用前拒绝。source侧generated encoder及其Constructor只在source UI lease内使用；snapshot不携带它们。destination必须用自己的module loader重新准入encoder/dispatcher class identity与descriptor，并只实例化destination dispatcher。
+
+`RunResources`只读冻结表：`checkConfiguration/checkArtifact`无副作用且不实例化service；`configuration`按冻结type的module ClassLoader serializer解码canonical JSON并再次validate；`artifact`只返回带exact ref的verified workspace path。它不暴露catalog、manager、任意filesystem path或写入口。
+
+`OperationRuntimeAdmission`在H2验证结果之外保留每个surface的exact owner、generated dispatcher constructor和descriptor。每个session据此建立一个Host-owned Registry：
+
+1. `invoke`先确认surface/operation存在且domain兼容，再以generated recursive guard验证request及ref membership；失败返回`Refused/NONE`，不得构造目标RUN_SESSION service。
+2. dispatcher按需构造，构造器仍只接收`RunResources`和scope-bound exact service resolver；RUN_SESSION service懒创建并由scope统一逆序关闭。
+3. 每个实际进入dispatcher的调用分配单调run-local invocation id并只执行一次。Registry把合法返回映射为fact；未捕获异常、协程取消不确定或worker死亡记`Unknown`，不自动重放。
+4. `facts()`只返回invocation id、OperationRef、terminal、effect和stable reason，不保存request/result。每次fact生成即提交给session sink；transport已确认的facts在worker死亡后仍由source Host保留。
+
+Backend primary由session直接调用同一个Registry。Preparation不获得Registry对象或异步job；H5在`PreparationContext`增加同步`invokeOperation(executionDomain, OperationCall): OperationCallResult`，内部只从本Preparation已经冻结的configuration/artifact inputs物化一个PREPARATION_CHILD session，启动后等到其cleanup完成才返回；call引用未在父request中声明的输入会在child service构造前拒绝，绝不回查live manager。Context同时登记该child owner；parent stop/close会幂等stop并等待child关闭，之后才按H4既定顺序清理context→tool→PREPARATION scope→input snapshots。该入口不持久化结果，也不改变Preparation成功发布条件。
+
+### 11.6 terminal、清理与失败语义
+
+`PluginRunTerminal`分别保存：目标Operation的`OperationOutcome<OperationValue>`（或worker级未进入结果）、已确认`OperationFact`列表、`RunCleanupFact`列表和worker/process事实。cleanup fact至少区分dispatcher、RUN_SESSION services、extensions、module loaders、workspace；第一失败作为cleanup主事实，后续失败仍全部尝试并保留。cleanup failure不能把primary失败改成成功，也不能抹去已完成的primary outcome；若primary宣称Completed但其effect资源是否安全释放无法确定，总体session verdict为UNKNOWN，同时保留原primary Completed与cleanup failure供UI呈现。
+
+wire-neutral结果使用与request相同的JCS/OperationValue codec。terminal metadata固定`schema="ghostlock.run.terminal/1"`，包含runId、snapshotDigest、verdict、primary outcome、final fact sequence、factDigest、ordered cleanup facts、worker fact和可空result file identity。Outcome使用`["completed",effect,resultFileId]`、`["refused",code,message]`、`["failed",code,message,effect]`、`["cancelled",effect]`、`["unknown",code,message,effect]`；OperationFact字段恰为eventSequenceText、invocationSequenceText、完整OperationRef、terminal、effect、reason|null；cleanup fact字段恰为ownerKind、stableSubject、state及code/message|null，且按真实清理顺序排列。`factDigest = SHA-256("GhostLockRunFacts/1\0" || JCS(ordered fact records))`。worker先通过generated dispatcher得到合法outcome，再把Completed value写入只读result payload并记录size/digest；source按冻结success OperationType复验。worker必须取得finalSequence的连续ack后才能发送terminal，source再以本地fact records复算factDigest。
+
+只有sink确认的连续fact前缀才算source Host已观察；terminal的final sequence和fact digest必须覆盖并匹配该前缀后一次提交。worker死亡时保留已确认前缀、把当前未确认调用判UNKNOWN，不因缺失terminal或fact重放operation。result payload/terminal的decode、digest或success type不合法均产生malformed-result/UNKNOWN事实，仍执行清理。
+
+严格终结为：停止接收invoke → 等待/取消active invocation → dispatcher owners → RUN_SESSION scope → ExtensionArea构造实例 → service runtime（含懒创建HOST/PLUGIN roots与plugin JNA close）→ module loaders → input/workspace owners。每个owner内部仍按自身逆序close；全部步骤继续尝试。`PluginRunSession`在最后一步完成前保持CLOSING；上层runtime close必须busy-refuse。native已进入后的worker death默认`Unknown(effect=UNKNOWN)`；仅在dispatcher/service尚未构造且guard/materialize失败时可稳定`Refused/Failed(effect=NONE)`。
+
+### 11.7 逐文件实施范围与非目标
+
+| 动作 | 范围 |
+|---|---|
+| MODIFY | `plugin/api/.../OperationRuntime.kt`、`RunResources.kt`：增加generated `OperationRequestEncoder`/`EncodedOperationRequest`合同及PreparationContext同步child Operation入口；更新API contract tests与ABI dump。 |
+| MODIFY | `plugin/core` operation bean/codec/semantic admission与`plugin/operation-ksp`：声明、生成并测试public request encoder，保留dispatcher worker decode/guard；不开放作者手写encoder。 |
+| MODIFY | `plugin/host/.../PluginRuntimeContext.kt`、`ServiceContainerImpl.kt`、`OperationRuntimeAdmission.kt`、`PluginRuntimeSet.kt`、`PluginDataRuntime.kt`：注入run paths、冻结入口、run child lease、stop-handler枚举及admission runtime metadata。 |
+| ADD | `plugin/host/.../PluginRunSnapshot.kt`、`PluginRunMaterializer.kt`、`PluginRunRuntime.kt`、`OperationRegistryImpl.kt`及对应tests；文件可按实现职责进一步拆分，但不得另建平行owner。 |
+| MODIFY | `plugin/testkit`与H2 executable fixture：提供真实generated Backend primary/child operation、native path和三domain transport fixture。 |
+| MODIFY | 两份全局UML及本change proposal/spec：只反映本批目标/完成状态，不把H5 fixture写成production。 |
+
+H5不修改`app/` production source、AIDL、Manifest、旧RunHost或`:plugin:packages:diagnose`；不实现Custom脚本引擎、43499/43284/98260、真实Extractor算法、Android picker、市场更新、Desktop App壳、AVD或真机攻击。若实现证明wire-neutral handle无法无语义变化映射到PFD，或现有H4 snapshot不能在不复制live manager authority的情况下冻结，本设计失效并返回Design，不用临时adapter绕过。
+
+### 11.8 备选、裁决与验收矩阵
+
+- **拒绝扩展旧v1 AIDL为v1/v2联合请求。** 它会产生可空字段组合、双validator及H6清理债，且旧字段围绕backendKey/profile/Payload/Finish而非Operation closure。
+- **拒绝H5新增第二套v2 AIDL并与v1并行激活。** H5只交付final wire-neutral模型和fixture；H6一次替换Android adapter与activation。
+- **拒绝在App进程复用UI PluginRuntimeSet的ClassLoader/service实例。** run必须从冻结closure重建独立RUN_SESSION owner，才能在reload/update后保持身份与清理顺序。
+- **拒绝把typedInput或插件对象引用直接跨ClassLoader/进程传递。** UI owner只负责generated encode；worker只消费canonical OperationValue和snapshot文件。
+- **拒绝把`BackendRunDraft.typedInput`直接改成作者手组的OperationValue。** KSP public encoder保留typed插件开发体验并提供完整ref枚举；Host仍不理解DTO字段。
+- **拒绝让Preparation直接拿全局Registry或suspend/polling job。** 显式execution domain的同步child入口满足Extractor一次调用完成后返回，同时仍复用相同Registry/runtime。
+
+H5通过条件：
+
+- Backend draft中的CPU=4、attempts=20及嵌套configuration/artifact refs经generated public encoder、canonical codec、workspace decode后精确相等；错误DTO class、encoder identity漂移、漏列、多列、重复、type/digest漂移均在service构造前拒绝。
+- snapshot/terminal golden覆盖全部OperationValue与OperationType tags、Long/ULong边界、decimal、UTF-8/JCS key顺序、base64url bytes、identity/ref/module/file records、unknown/missing/duplicate tag/field和非canonical bytes；独立runtime decode后逐值相等且任一payload digest漂移拒绝。
+- required/optional dependency、跨plugin surface provider、loader order、file digest和target/domain均按冻结closure重验；无关Backend surface和caller-only UI/tool module不进入worker；selection/update/reload发生后活动run仍只看到旧snapshot。
+- 同一fixture分别走APP pinned、shell handle-copy、desktop local/copy materializer及同一RunTransport port，覆盖start accept/reject的handle owner、ready、连续/重复/gap fact ack、terminal、nonblocking stop、close和各阶段death，得到相同primary outcome与OperationFacts；shell destination从不读取source path。
+- destination从本地manifest重新admit；source/destination encoder/dispatcher/service Class identity不同且不传反射对象。RUN_SESSION service依赖懒创建root service时，两层均exact-once close；root/extension/service close failure仍继续关闭loader/workspace并形成有序cleanup facts。
+- generated dispatcher只懒创建一次对应RUN_SESSION service；普通primary与Preparation child调用相同service实现。invalid guard不构造service/native；valid call恰好执行一次。
+- plugin `PluginPaths.nativeLibrary`只能取得本module已声明verified path；Host无`System.load/JNA`调用。native throw、malformed outcome、stop race、worker death和service close failure分别保留primary/fact/cleanup且零自动retry。
+- parent Preparation stop在child执行中发生时，tool和child stop均至多一次，child cleanup完成后才继续H4 cleanup；失败/UNKNOWN child不能发布Preparation batch。
+- 所有Host unit/fixture、SDK ABI、OpenSpec strict、architecture D0适用门通过；Android Binder/AVD/真机为`NOT_RUN（H6）`，不得把fixture PASS写成production或设备证明。
