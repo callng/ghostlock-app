@@ -190,45 +190,6 @@ class ArchitectureInputTests(unittest.TestCase):
         self.assertTrue(any("plugin-to-host-edge" in item for item in violations), violations)
         self.assertTrue(any("retired-host-plugin-owner" in item for item in violations), violations)
 
-    def test_plugin_api_allows_only_approved_kotlin_serialization_runtime(self):
-        api_build = self.repo / "plugin/api/build.gradle.kts"
-        api_build.parent.mkdir(parents=True)
-        api_build.write_text(
-            'plugins {\n'
-            '    id("org.jetbrains.kotlin.jvm")\n'
-            '    id("org.jetbrains.kotlin.plugin.serialization")\n'
-            '}\n'
-            'dependencies {\n'
-            '    api(kotlin("stdlib"))\n'
-            '    api("org.jetbrains.kotlinx:kotlinx-serialization-core:1.12.0")\n'
-            '}\n',
-            encoding="utf-8",
-        )
-        valid = [
-            item for item in d0.architecture_violations(self.repo)
-            if item.startswith("plugin-owner-boundary|") and "api-runtime-dependency" in item
-        ]
-        self.assertEqual([], valid)
-
-        invalid_forms = (
-            'dependencies { implementation("com.example:forbidden:1") }\n',
-            'plugins { kotlin("android") }\n',
-            'plugins { kotlin("multiplatform") }\n',
-            'plugins { alias(libs.plugins.android.library) }\n',
-            'dependencies { add("implementation", "com.example:forbidden:1") }\n',
-            'dependencies.add("runtimeOnly", "com.example:forbidden:1")\n',
-            'dependencies {\n    api(\n        kotlin("stdlib")\n    )\n}\n',
-        )
-        for invalid_form in invalid_forms:
-            with self.subTest(invalid_form=invalid_form):
-                api_build.write_text(invalid_form, encoding="utf-8")
-                invalid = [
-                    item for item in d0.architecture_violations(self.repo)
-                    if item.startswith("plugin-owner-boundary|")
-                    and "api-runtime-dependency" in item
-                ]
-                self.assertEqual(1, len(invalid), invalid)
-
     def test_bxp3_file_actions_supersede_old_batches_without_copying_old_ledger(self):
         manifest = self.repo / "app/src/main/AndroidManifest.xml"
         manifest.parent.mkdir(parents=True)

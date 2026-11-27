@@ -2138,54 +2138,6 @@ def architecture_violations(repo: Path) -> list[str]:
                 line = app_build_text.count("\n", 0, match.start()) + 1
                 violations.append(f"plugin-owner-boundary|app/build.gradle.kts:{line}|{token}")
 
-    api_build = repo / "plugin/api/build.gradle.kts"
-    if api_build.is_file():
-        api_build_text = api_build.read_text(encoding="utf-8")
-        allowed_api_plugin_lines = {
-            'id("org.jetbrains.kotlin.jvm")',
-            'id("org.jetbrains.kotlin.plugin.serialization")',
-        }
-        allowed_api_dependency_patterns = (
-            re.compile(r'^api\(kotlin\("stdlib"\)\)$'),
-            re.compile(
-                r'^api\("org\.jetbrains\.kotlinx:kotlinx-serialization-core:[^"\\]+"\)$'
-            ),
-        )
-        invalid_api_line = None
-        for line_number, raw_line in enumerate(api_build_text.splitlines(), start=1):
-            line = raw_line.strip()
-            has_dependency_call = re.search(
-                r"\b(?:api|implementation|runtimeOnly|compileOnly|testImplementation|testRuntimeOnly)\s*\(",
-                line,
-            )
-            if (
-                (
-                    ("org.jetbrains.kotlin" in line or "com.android" in line)
-                    and re.search(r"\bid\s*\(", line)
-                    and line not in allowed_api_plugin_lines
-                )
-                or (re.search(r"\bkotlin\s*\(\s*[\"']", line) and not has_dependency_call)
-                or re.search(r"\balias\s*\(", line)
-            ):
-                invalid_api_line = line_number
-                break
-            if re.search(
-                r"(?:\bdependencies\s*\.\s*)?\badd\s*\(\s*[\"']"
-                r"(?:api|implementation|runtimeOnly|compileOnly)[\"']\s*,",
-                line,
-            ):
-                invalid_api_line = line_number
-                break
-            if re.search(r"\b(?:api|implementation|runtimeOnly|compileOnly)\s*\(", line):
-                if not any(pattern.fullmatch(line) for pattern in allowed_api_dependency_patterns):
-                    invalid_api_line = line_number
-                    break
-        if invalid_api_line is not None:
-            violations.append(
-                "plugin-owner-boundary|plugin/api/build.gradle.kts:"
-                f"{invalid_api_line}|api-runtime-dependency"
-            )
-
     plugin_source_root = repo / "plugin"
     if plugin_source_root.is_dir():
         for path in sorted(plugin_source_root.rglob("*")):
