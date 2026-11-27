@@ -4,7 +4,7 @@
 
 > **时间视点**：当前工作树；只描述源码中已经存在的结构与行为。活跃计划完成后的目标见[活跃计划最终目标全局 UML](active-plan-target-uml.md#global-active-plan-target-view)。两份图回答不同问题，不互相替代。
 >
-> **当前截面（2026-11-27）**：`BXP3-B1` production source 已进入工作树，但完整 V1、AVD 与具名 ARM64 真机门尚未全部关闭；SDK-v2 当前已有未接 Host 的 `:plugin:core` IntelliJ式module descriptor与Operation静态semantic admission、`:plugin:api` Java 17 runtime ABI与Decision06 Operation合同、`:plugin:operation-ksp`编译期生成器、接入该生成器并合并Operation fragment的build convention、`:plugin:ui-api` Compose ABI，以及只用于合同验证的 `:plugin:testkit` fixtures。下图因此表示“已存在但仍在验证中的实现”，不表示 BXP3-B1、Host-v2 或 SDK-v2 production integration 已完成。当前唯一 backend package 仍是 APK builtin、ARM64、单 component 的 `DIAGNOSE`；Host consumer、ClassLoader后的generated class/serializer验证、provider生产实现、外部导入、Custom、真实攻击 backend、额外 ABI、Desktop app 与统一 KMP i18n 尚未实现。
+> **当前截面（2026-11-27）**：`BXP3-B1` production source 已进入工作树，但完整 V1、AVD 与具名 ARM64 真机门尚未全部关闭；SDK-v2 当前已有 `:plugin:core` IntelliJ式module descriptor与Operation静态semantic admission、`:plugin:api` Java 17 runtime ABI与Decision06 Operation合同、`:plugin:operation-ksp`编译期生成器、接入该生成器并合并Operation fragment的build convention、`:plugin:ui-api` Compose ABI、只用于合同验证的 `:plugin:testkit` fixtures，以及尚未接入App production的`:plugin:host` H1安装/扫描/选择/禁用/依赖解析与固定PluginSet。下图因此表示“已存在但仍在验证中的实现”，不表示 BXP3-B1、Host-v2 全链或 SDK-v2 production integration 已完成。当前唯一 backend package 仍是 APK builtin、ARM64、单 component 的 `DIAGNOSE`；H2 ClassLoader/ExtensionArea/Service/State、provider生产实现、外部导入UI、Custom、真实攻击 backend、额外 ABI、Desktop app 与统一 KMP i18n 尚未实现。
 >
 > **本页优先级**：§0 是当前全局 authority。后续 A0–A6、旧 D7 及历次局部图继续保留沿革和子系统细节；其中旧标题即使含“current authority”，也不得覆盖 §0 的 2026-11-27 当前截面。
 
@@ -28,12 +28,13 @@ flowchart TB
     API[":plugin:api\nJava diagnostic-v1 ABI\n+ isolated v2 Java 17 runtime ABI\n+ Decision06 Operation contracts"]
     CORE[":plugin:core commonMain\nmanifest 1.0 / index / catalog model"]
     SCHEMA["approved manifest 2.0 JSON Schema\nOpenSpec single source"]
-    COREV2[":plugin:core jvmSharedMain\nIntelliJ-style module descriptor / JCS root\nOperation bean + descriptor static admission\nAndroid + Desktop JVM; no Host consumer"]
+    COREV2[":plugin:core jvmSharedMain\nIntelliJ-style module descriptor / JCS root\nOperation bean + descriptor static admission\nconsumed by H1; no class loader"]
     APIV2["v2 identity / public PluginValueWire / handles / lifecycle / reports\nOperation identity/type/value/outcome/descriptors/registry/RunResources\ncommitted Java+Kotlin ABI dump; no Android / Compose / JNA"]
     OPKSP[":plugin:operation-ksp\ncompile-time signature/type/serializer/owner validation\nconverter + two-phase ref guard + dispatcher\nextension fragment + descriptor resource"]
     CONVENTION["build-logic plugin-package convention\nselects one production KSP task/output\nmerges generated fragments into one module\nrejects author/orphan/identity/service drift"]
     UIAPIV2[":plugin:ui-api jvmSharedMain\nAndroid + Desktop Compose ABI\nrole sessions / observable status / preparation + exchange / WebUI bridge"]
     TESTKIT[":plugin:testkit jvmSharedMain\nmetadata/archive / lifecycle / fake RUN_SESSION registry / publication+rebind / classloader / Compose fixtures\nSDK conformance only; no production Host"]
+    HOSTV2[":plugin:host jvmSharedMain\nH1 staging installer / installed-directory scan\nper-plugin selection / disabled recovery\ndependency resolver + fixed PluginSet directory retention\nno class loading or production App consumer"]
     DIAG[":plugin:packages:diagnose\nKotlin + JNA + private native source"]
     ZIP["verified builtin\n.glplugin.zip\nARM64 / one BACKEND component"]
     DIAG --> ZIP
@@ -46,6 +47,8 @@ flowchart TB
     APIV2 --> TESTKIT
     UIAPIV2 --> TESTKIT
     COREV2 -. test-only manifest proof .-> TESTKIT
+    COREV2 --> HOSTV2
+    TESTKIT -. package fixtures .-> HOSTV2
     SCHEMA -. generated resource .-> COREV2
   end
 
@@ -112,11 +115,13 @@ flowchart TB
 - Binder endpoint在所有prepare出口逆序关闭decode PFD；validated duplicate由同一holder一次性转移，ordinary artifacts只由staging关闭，archive只由loader关闭。
 - RunHost 先重验 archive、manifest、API/ABI/domain，再加载 entry；插件 Kotlin 独占 JNA/native load、call、close。
 - 当前 `PluginBackendFlow` 仍是 Host `Flow` 适配器；是否让旧 Host `Flow/SequentialFlow` 退出是尚未批准的设计差异，不在本当前图中预先实施。
-- `:plugin:core` 的canonical v2 source现已切换为Decision06的Plugin/Content Module descriptor，可在Android/Desktop JVM strict parse并校验module、dependency、point、extension、service、state、native、resource与i18n声明，计算exact semantic root；Operation admission通过module resource resolver解析KSP descriptor，交叉核对surface/service/module/operation/type/domain以及Backend primary ref。该resolver只是core输入合同，testkit从受控code-root JAR取资源；production Host loader、ClassLoader class identity、generated serializer和implementation-interface验证尚不存在。`:plugin:api`已定义独立的v2 Java 17 runtime ABI、公开唯一`PluginValueWire`/scoped handle resolver、完整`VerifiedWebBundleRef`、handle/lifecycle/report contracts与raw-memory typed adapter，以及Operation identity、封闭type/value代数、effect受约束的outcome/fact、dispatcher/registry与只读`RunResources`合同。`:plugin:operation-ksp`现可在编译期验证surface签名、compiler-generated serializer、精确DTO owner与封闭type tree，生成converter、递归guard、lazy-service dispatcher、extension fragment和descriptor resource。`com.ghostlock.plugin-package` convention为每个thin target选择一个production KSP task，只消费该task的精确output并在打包前拒绝作者手写surface、冲突、孤儿或身份漂移，selected KSP前先使旧merged manifest/archive失效。Host registry/resources实现和真实backend消费者仍不存在。既有`FREE_UNKNOWN`语义不变；`:plugin:ui-api`继续提供Android/Desktop共享Compose ABI。`:plugin:testkit`现在以main+optional content modules、code-root内Operation descriptor及正反package fixtures证明schema/parser/static admission一致；其它lifecycle/publication/rebind/Compose fixtures仍只属于SDK conformance，不是第二套Host implementation，也不证明production loader、可执行class或设备行为。上述SDK模块均尚未接入catalog/verifier/loader或production Host services。
+- `:plugin:core` 的canonical v2 source现已切换为Decision06的Plugin/Content Module descriptor，可在Android/Desktop JVM strict parse并校验module、dependency、point、extension、service、state、native、resource与i18n声明，计算exact semantic root；Operation admission通过module resource resolver解析KSP descriptor，交叉核对surface/service/module/operation/type/domain以及Backend primary ref。H1安装/扫描已把已验证code-root资源接入该resolver；production ClassLoader class identity、generated serializer和implementation-interface验证仍不存在。`:plugin:api`已定义独立的v2 Java 17 runtime ABI、公开唯一`PluginValueWire`/scoped handle resolver、完整`VerifiedWebBundleRef`、handle/lifecycle/report contracts与raw-memory typed adapter，以及Operation identity、封闭type/value代数、effect受约束的outcome/fact、dispatcher/registry与只读`RunResources`合同。`:plugin:operation-ksp`现可在编译期验证surface签名、compiler-generated serializer、精确DTO owner与封闭type tree，生成converter、递归guard、lazy-service dispatcher、extension fragment和descriptor resource。`com.ghostlock.plugin-package` convention为每个thin target选择一个production KSP task，只消费该task的精确output并在打包前拒绝作者手写surface、冲突、孤儿或身份漂移，selected KSP前先使旧merged manifest/archive失效。Host OperationRegistry/RunResources和真实backend消费者仍不存在。既有`FREE_UNKNOWN`语义不变；`:plugin:ui-api`继续提供Android/Desktop共享Compose ABI。`:plugin:testkit`现在以main+optional content modules、code-root内Operation descriptor及正反package fixtures证明schema/parser/static admission一致；其它lifecycle/publication/rebind/Compose fixtures仍只属于SDK conformance，不是第二套Host implementation，也不证明production loader、可执行class或设备行为。SDK v2仍未接入Android App production或现有diagnostic-v1 loader。
 
 - 当前format-2静态准入还会从每个引用声明module的dependency closure校验operation surface、preparation tool、configuration type与自定point的可见性；本包Backend primary request必须是non-null PluginDto。Operation identity/display key在API、KSP、core与canonical schema遵守同一identifier grammar；native声明首批与schema一致，只接受Android与Desktop Linux。这些都是已实现的descriptor-level检查，不代表后继Host/ClassLoader准入已存在。
 
 - `:plugin:testkit`现有fake `RUN_SESSION` registry只用于合同验证：它按完整`OperationRef`路由现成dispatcher，为dynamic调用分配run-local单调identity，将合法terminal/effect投影成不含request/result的Host-owned fact，并在并发乱序完成后保留call-order identity；fixture还证明typed/dynamic进入同一service method、取消不重试及owner逆序close。它不解析真实PluginSet、不加载class、不实现`RunResources`物化或APP/Shizuku/Desktop transport，因此不是production Host。
+
+- `:plugin:host`现已实现H1磁盘与解析边界：builtin/external ZIP共用staging、完整文件表/hash与core admission，Android code roots封存只读后原子提交到`plugins/<id>/<version-target>/`；源ZIP不作runtime authority，扫描可重建有效/损坏inventory。per-plugin selection损坏只隔离该id，disabled状态不可读、repair未完成或startup marker未清除时构造空minimal Host；用户确认后可隔离异常disabled路径并重建，builtin缺selection可按App本轮提供的bundled identities补选且disabled仍优先。selection mutation由Host文件锁串行化；required closure、inclusive versionCode、target与cycle决定plugin availability，optional fragment依赖不完整时整片跳过。一次`PluginSet`递归冻结dependency-first module order、reverse dependents并持有精确安装目录到close；卸载被owner阻挡时写exact identity marker，后续Host周期通过同文件系统tombstone重试清理。该模块尚未被Android App production调用，也没有H2 ClassLoader/ExtensionArea/service/state、H3 UI、H4数据管线、H5 RunHost或H6 Diagnose迁移。
 
 ### 0.2 catalog 与一次运行状态
 

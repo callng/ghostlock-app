@@ -58,6 +58,8 @@ object PluginMetadataCodecV2 {
         }
     }
 
+    fun requireIdentifier(value: String): String = requireId(value)
+
     internal fun parseJsonObject(source: String, label: String): JsonObject {
         V2JsonScanner(source).scan()
         return try {

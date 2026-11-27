@@ -27,6 +27,7 @@ enum class InvalidPackageCase(val rejectionStage: FixtureRejectionStage) {
     BACKEND_SURFACE_MISMATCH(FixtureRejectionStage.SEMANTIC),
     OPERATION_SERVICE_SCOPE(FixtureRejectionStage.SEMANTIC),
     OPERATION_DESCRIPTOR_MISMATCH(FixtureRejectionStage.ADMISSION),
+    DUPLICATE_OPERATION_DESCRIPTOR(FixtureRejectionStage.ADMISSION),
     WRONG_FILE_HASH(FixtureRejectionStage.CONTENT_HASH),
     DUPLICATE_ARCHIVE_ENTRY(FixtureRejectionStage.ARCHIVE),
     PATH_TRAVERSAL_ENTRY(FixtureRejectionStage.ARCHIVE),
@@ -108,6 +109,14 @@ object PluginPackageFixtures {
                 entries[index] = FixtureArchiveEntry("runtime/main.jar", mainJar(descriptor))
                 manifest = replaceFileHash(manifest, "runtime/main.jar", entries[index].bytes().sha256())
             }
+            InvalidPackageCase.DUPLICATE_OPERATION_DESCRIPTOR -> {
+                val index = entries.indexOfFirst { it.path == "runtime/main.jar" }
+                entries[index] = FixtureArchiveEntry(
+                    "runtime/main.jar",
+                    mainJarWithDuplicateDescriptor(descriptorJson()),
+                )
+                manifest = replaceFileHash(manifest, "runtime/main.jar", entries[index].bytes().sha256())
+            }
             InvalidPackageCase.WRONG_FILE_HASH -> {
                 val entry = entries.first { it.path != "manifest.json" }
                 manifest = manifest.replaceFirst(entry.bytes().sha256(), "00".repeat(32))
@@ -153,6 +162,17 @@ object PluginPackageFixtures {
         listOf(
             FixtureArchiveEntry(DESCRIPTOR_PATH, descriptor.encodeToByteArray()),
             FixtureArchiveEntry("dev/ghostlock/fixture/Fake.class", byteArrayOf(0xCA.toByte(), 0xFE.toByte())),
+        ),
+    )
+
+    private fun mainJarWithDuplicateDescriptor(descriptor: String): ByteArray = StoredZip.encode(
+        listOf(
+            FixtureArchiveEntry(DESCRIPTOR_PATH, descriptor.encodeToByteArray()),
+            FixtureArchiveEntry(
+                DESCRIPTOR_PATH,
+                descriptor.replaceFirst("\"displayNameKey\":\"attack.surface\"", "\"displayNameKey\":\"other.surface\"")
+                    .encodeToByteArray(),
+            ),
         ),
     )
 

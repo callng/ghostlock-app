@@ -40,6 +40,8 @@ kotlin {
         commonMain {
             resources.srcDir(generatePluginV2Schema)
         }
+        val jvmSharedMain = getByName("jvmSharedMain")
+        getByName("androidMain").dependsOn(jvmSharedMain)
         commonMain.dependencies {
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
         }

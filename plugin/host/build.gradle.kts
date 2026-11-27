@@ -1,0 +1,49 @@
+plugins {
+    id("org.jetbrains.kotlin.multiplatform")
+    id("com.android.kotlin.multiplatform.library")
+    id("org.jetbrains.kotlin.plugin.serialization")
+}
+
+kotlin {
+    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class)
+    applyDefaultHierarchyTemplate {
+        common {
+            group("jvmShared") {
+                withJvm()
+                withAndroidTarget()
+            }
+        }
+    }
+
+    android {
+        namespace = "com.ghostlock.plugin.host"
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 2
+            }
+        }
+        minSdk = 31
+    }
+    jvm()
+    jvmToolchain(21)
+
+    sourceSets {
+        val jvmSharedMain = getByName("jvmSharedMain") {
+            dependencies {
+                api(project(":plugin:core"))
+                implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
+            }
+        }
+        getByName("androidMain").dependsOn(jvmSharedMain)
+        getByName("jvmTest") {
+            dependencies {
+                implementation(project(":plugin:testkit"))
+                implementation(kotlin("test"))
+            }
+        }
+    }
+}
+
+tasks.named("check") {
+    dependsOn(tasks.named("compileAndroidMain"))
+}
