@@ -6,6 +6,7 @@ import com.ghostlock.plugin.api.v2.ArtifactRecord
 import com.ghostlock.plugin.api.v2.ArtifactReader
 import com.ghostlock.plugin.api.v2.ArtifactRef
 import com.ghostlock.plugin.api.v2.ArtifactSnapshot
+import com.ghostlock.plugin.api.v2.ArtifactWriter
 import com.ghostlock.plugin.api.v2.ConfigurationExchangeEntry
 import com.ghostlock.plugin.api.v2.ConfigurationImportOutcome
 import com.ghostlock.plugin.api.v2.ConfigurationManager
@@ -50,7 +51,7 @@ class PluginUiHostTest {
     fun `backend and custom entries open exact typed sessions and backend embeds provider UI`() {
         val fixture = uiFixture("ui-host-open")
         val events = UiEvents(fixture.runtime).apply { reset() }
-        val host = fixture.runtime.openUiHost(NoConfigurations, NoArtifacts, NoNavigation)
+        val host = fixture.openUiHost()
         val entries = host.entries()
 
         assertEquals(listOf(PluginUiRole.BACKEND, PluginUiRole.CUSTOM), entries.map(PluginUiEntry::role))
@@ -59,10 +60,7 @@ class PluginUiHostTest {
 
         val backend = assertIs<BackendPluginUiSession>(host.open(entries[0].exactRef))
         val custom = assertIs<CustomPluginUiSession>(host.open(entries[1].exactRef))
-        assertTrue(
-            "backend-context:${System.identityHashCode(NoConfigurations)}:" +
-                "${System.identityHashCode(NoArtifacts)}:${System.identityHashCode(NoNavigation)}" in events.values(),
-        )
+        assertTrue(events.values().any { it.startsWith("backend-context:") && it.endsWith(":${System.identityHashCode(NoNavigation)}") })
         val backendDraft = runBlocking { backend.buildRunDraft() }
         assertEquals(7, backendDraft.typedInput.javaClass.getMethod("getCpu").invoke(backendDraft.typedInput))
         assertEquals("script-1", runBlocking { custom.buildRunDraft() }.script.id)
@@ -89,7 +87,7 @@ class PluginUiHostTest {
         backend.close()
         custom.close()
         host.close()
-        fixture.runtime.close()
+        fixture.closeRuntime()
 
         val recorded = events.values()
         assertTrue(recorded.indexOf("provider-dispose") < recorded.indexOf("backend-session-close"))
@@ -105,7 +103,7 @@ class PluginUiHostTest {
     fun `drifted exact refs are rejected before factory construction`() {
         val fixture = uiFixture("ui-host-exact")
         val events = UiEvents(fixture.runtime).apply { reset() }
-        val host = fixture.runtime.openUiHost(NoConfigurations, NoArtifacts, NoNavigation)
+        val host = fixture.openUiHost()
         val backend = host.entries().first { it.role == PluginUiRole.BACKEND }.exactRef
 
         listOf(
@@ -125,7 +123,7 @@ class PluginUiHostTest {
         }
         assertFalse(events.values().any { it.startsWith("backend-create:") })
         host.close()
-        fixture.runtime.close()
+        fixture.closeRuntime()
     }
 
     @Test
@@ -135,11 +133,11 @@ class PluginUiHostTest {
             "constructor" to uiFixture("ui-host-optional-constructor", optionalWrongUiConstructor = true),
             "owner" to uiFixture("ui-host-optional-owner", optionalMisownedUiFactory = true),
         ).forEach { (_, optional) ->
-            val optionalHost = optional.runtime.openUiHost(NoConfigurations, NoArtifacts, NoNavigation)
+            val optionalHost = optional.openUiHost()
             assertEquals(listOf(PluginUiRole.BACKEND), optionalHost.entries().map(PluginUiEntry::role))
             assertEquals(1, optionalHost.failures().size)
             optionalHost.close()
-            optional.runtime.close()
+            optional.closeRuntime()
         }
 
         listOf(
@@ -148,9 +146,9 @@ class PluginUiHostTest {
             uiFixture("ui-host-required-owner", requiredMisownedUiFactory = true),
         ).forEach { required ->
             assertFailsWith<PluginFailure> {
-                required.runtime.openUiHost(NoConfigurations, NoArtifacts, NoNavigation)
+                required.openUiHost()
             }
-            required.runtime.close()
+            required.closeRuntime()
         }
     }
 
@@ -162,7 +160,7 @@ class PluginUiHostTest {
             set("failSessionCreate", true)
             set("failServiceClose", true)
         }
-        val host = fixture.runtime.openUiHost(NoConfigurations, NoArtifacts, NoNavigation)
+        val host = fixture.openUiHost()
         val backend = host.entries().first { it.role == PluginUiRole.BACKEND }
         val failure = assertFailsWith<IllegalStateException> { host.open(backend.exactRef) }
         assertEquals("session create failure", failure.message)
@@ -173,7 +171,7 @@ class PluginUiHostTest {
         events.set("failServiceClose", false)
         host.open(host.entries().first { it.role == PluginUiRole.CUSTOM }.exactRef).close()
         host.close()
-        fixture.runtime.close()
+        fixture.closeRuntime()
     }
 
     @Test
@@ -183,7 +181,7 @@ class PluginUiHostTest {
             reset()
             resetDraftBarrier()
         }
-        val host = fixture.runtime.openUiHost(NoConfigurations, NoArtifacts, NoNavigation)
+        val host = fixture.openUiHost()
         val session = assertIs<BackendPluginUiSession>(
             host.open(host.entries().first { it.role == PluginUiRole.BACKEND }.exactRef),
         )
@@ -202,7 +200,7 @@ class PluginUiHostTest {
         }
         session.close()
         host.close()
-        fixture.runtime.close()
+        fixture.closeRuntime()
     }
 
     @Test
@@ -212,7 +210,7 @@ class PluginUiHostTest {
             reset()
             resetUiSessionCloseBarrier()
         }
-        val host = fixture.runtime.openUiHost(NoConfigurations, NoArtifacts, NoNavigation)
+        val host = fixture.openUiHost()
         val session = assertIs<BackendPluginUiSession>(
             host.open(host.entries().first { it.role == PluginUiRole.BACKEND }.exactRef),
         )
@@ -234,14 +232,14 @@ class PluginUiHostTest {
         }
         assertTrue(events.values().any { it.startsWith("service-") })
         host.close()
-        fixture.runtime.close()
+        fixture.closeRuntime()
     }
 
     @Test
     fun `session remains CLOSING after cleanup until parent Host unregister completes`() {
         val fixture = uiFixture("ui-session-unregister")
         val events = UiEvents(fixture.runtime).apply { reset() }
-        val host = fixture.runtime.openUiHost(NoConfigurations, NoArtifacts, NoNavigation)
+        val host = fixture.openUiHost()
         val session = assertIs<BackendPluginUiSession>(
             host.open(host.entries().first { it.role == PluginUiRole.BACKEND }.exactRef),
         )
@@ -266,7 +264,7 @@ class PluginUiHostTest {
         }
         session.close()
         host.close()
-        fixture.runtime.close()
+        fixture.closeRuntime()
     }
 
     @Test
@@ -276,7 +274,7 @@ class PluginUiHostTest {
             reset()
             resetUiDisposeBarrier()
         }
-        val host = fixture.runtime.openUiHost(NoConfigurations, NoArtifacts, NoNavigation)
+        val host = fixture.openUiHost()
         val session = assertIs<BackendPluginUiSession>(
             host.open(host.entries().first { it.role == PluginUiRole.BACKEND }.exactRef),
         )
@@ -297,7 +295,7 @@ class PluginUiHostTest {
         assertTrue(events.values().any { it.startsWith("backend-dispose:") })
         assertTrue(events.values().any { it.startsWith("service-") })
         host.close()
-        fixture.runtime.close()
+        fixture.closeRuntime()
     }
 
     @Test
@@ -307,7 +305,7 @@ class PluginUiHostTest {
             reset()
             resetDraftCancellation()
         }
-        val host = fixture.runtime.openUiHost(NoConfigurations, NoArtifacts, NoNavigation)
+        val host = fixture.openUiHost()
         val session = assertIs<BackendPluginUiSession>(
             host.open(host.entries().first { it.role == PluginUiRole.BACKEND }.exactRef),
         )
@@ -318,14 +316,14 @@ class PluginUiHostTest {
         }
         session.close()
         host.close()
-        fixture.runtime.close()
+        fixture.closeRuntime()
     }
 
     @Test
     fun `content and draft failures leave session open and later cleanup failures are independent`() {
         val fixture = uiFixture("ui-host-failures")
         val events = UiEvents(fixture.runtime).apply { reset() }
-        val host = fixture.runtime.openUiHost(NoConfigurations, NoArtifacts, NoNavigation)
+        val host = fixture.openUiHost()
         val session = assertIs<BackendPluginUiSession>(
             host.open(host.entries().first { it.role == PluginUiRole.BACKEND }.exactRef),
         )
@@ -353,14 +351,14 @@ class PluginUiHostTest {
         assertEquals(1, closeFailure.suppressed.size)
         assertIs<PluginRuntimeCloseException>(closeFailure.suppressed.single())
         host.close()
-        fixture.runtime.close()
+        fixture.closeRuntime()
     }
 
     @Test
     fun `multiple Hosts and sessions require explicit reverse owner shutdown`() {
         val fixture = uiFixture("ui-host-multiple")
-        val first = fixture.runtime.openUiHost(NoConfigurations, NoArtifacts, NoNavigation)
-        val second = fixture.runtime.openUiHost(NoConfigurations, NoArtifacts, NoNavigation)
+        val first = fixture.openUiHost()
+        val second = fixture.openUiHost()
         val firstSession = first.open(first.entries().first().exactRef)
         val secondSession = second.open(second.entries().last().exactRef)
 
@@ -370,7 +368,7 @@ class PluginUiHostTest {
         assertFailsWith<PluginUiBusyException> { fixture.runtime.close() }
         firstSession.close()
         first.close()
-        fixture.runtime.close()
+        fixture.closeRuntime()
     }
 
     @Test
@@ -390,20 +388,20 @@ class PluginUiHostTest {
             assertTrue(events.awaitServiceClose())
             assertFailsWith<PluginUiBusyException> { fixture.runtime.close() }
             assertFailsWith<IllegalStateException> {
-                fixture.runtime.openUiHost(NoConfigurations, NoArtifacts, NoNavigation)
+                fixture.openUiHost()
             }
             events.releaseServiceClose()
             close.get(5, TimeUnit.SECONDS)
         } finally {
             executor.shutdownNow()
         }
-        fixture.runtime.close()
+        fixture.closeRuntime()
     }
 
     @Test
     fun `UI Host remains CLOSING until runtime unregister completes`() {
         val fixture = uiFixture("ui-host-unregister")
-        val host = fixture.runtime.openUiHost(NoConfigurations, NoArtifacts, NoNavigation)
+        val host = fixture.openUiHost()
         val executor = Executors.newSingleThreadExecutor()
         try {
             synchronized(fixture.runtime) {
@@ -422,7 +420,7 @@ class PluginUiHostTest {
         } finally {
             executor.shutdownNow()
         }
-        fixture.runtime.close()
+        fixture.closeRuntime()
     }
 
     private fun uiFixture(
@@ -483,11 +481,25 @@ private class UiEvents(runtime: PluginRuntimeSet) {
     private fun call(method: String): Any? = type.getMethod(method).invoke(instance)
 }
 
-private data class UiFixture(
+private class UiFixture(
     val root: Path,
     val manager: PluginManager,
     val runtime: PluginRuntimeSet,
-)
+) {
+    private val data = lazy { runtime.openDataRuntime(NoDataIo) }
+
+    fun openUiHost(): PluginUiHost = runtime.openUiHost(data.value, NoNavigation)
+
+    fun closeRuntime() {
+        if (data.isInitialized()) data.value.close()
+        runtime.close()
+    }
+}
+
+private object NoDataIo : PluginDataIo {
+    override suspend fun openImport(request: PluginDataImportRequest): ArtifactReader? = null
+    override suspend fun openExport(request: PluginDataExportRequest): ArtifactWriter? = null
+}
 
 private object NoNavigation : PluginNavigation {
     override fun open(route: String) = Unit

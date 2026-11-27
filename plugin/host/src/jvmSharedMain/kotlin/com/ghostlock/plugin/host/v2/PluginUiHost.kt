@@ -57,8 +57,7 @@ class PluginUiHost private constructor(
     private val extensions: PluginExtensionRuntime,
     private val services: PluginServiceRuntime,
     private val contexts: PluginRuntimeContextFactory,
-    private val configurations: ConfigurationManager,
-    private val artifacts: ArtifactManager,
+    internal val dataRuntime: PluginDataRuntime,
     private val navigation: PluginNavigation,
     admissions: List<UiAdmission>,
     failures: List<PluginFailure>,
@@ -103,8 +102,8 @@ class PluginUiHost private constructor(
                         BackendUiContextImpl(
                             plugin = pluginContext,
                             extension = exactRef,
-                            configurations = configurations,
-                            artifacts = artifacts,
+                            configurations = dataRuntime.configurations(exactRef),
+                            artifacts = dataRuntime.artifacts,
                             navigation = navigation,
                         ),
                     )
@@ -116,8 +115,8 @@ class PluginUiHost private constructor(
                         PluginUiContextImpl(
                             plugin = pluginContext,
                             extension = exactRef,
-                            configurations = configurations,
-                            artifacts = artifacts,
+                            configurations = dataRuntime.configurations(exactRef),
+                            artifacts = dataRuntime.artifacts,
                             navigation = navigation,
                         ),
                     )
@@ -179,6 +178,7 @@ class PluginUiHost private constructor(
     internal fun runtimeUnregistered() = synchronized(this) {
         check(state == OwnerState.CLOSING) { "UI Host was not closing during runtime unregister" }
         state = OwnerState.CLOSED
+        dataRuntime.releaseUiLease()
     }
 
     private fun requireOwned(session: PluginUiSession): OwnedUiSession {
@@ -202,8 +202,7 @@ class PluginUiHost private constructor(
             extensions: PluginExtensionRuntime,
             services: PluginServiceRuntime,
             contexts: PluginRuntimeContextFactory,
-            configurations: ConfigurationManager,
-            artifacts: ArtifactManager,
+            dataRuntime: PluginDataRuntime,
             navigation: PluginNavigation,
         ): PluginUiHost {
             val failures = ArrayList<PluginFailure>()
@@ -236,8 +235,7 @@ class PluginUiHost private constructor(
                 extensions,
                 services,
                 contexts,
-                configurations,
-                artifacts,
+                dataRuntime,
                 navigation,
                 admissions,
                 failures,

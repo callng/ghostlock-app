@@ -1,8 +1,6 @@
 package com.ghostlock.plugin.host.v2
 
 import com.ghostlock.plugin.api.v2.PluginContext
-import com.ghostlock.plugin.api.v2.ArtifactManager
-import com.ghostlock.plugin.api.v2.ConfigurationManager
 import com.ghostlock.plugin.api.v2.ServiceScope
 import com.ghostlock.plugin.ui.v2.PluginNavigation
 import java.nio.file.Path
@@ -15,9 +13,12 @@ class PluginRuntimeSet private constructor(
     val states: PersistentStateStore,
     val operations: OperationRuntimeAdmission,
     private val contexts: PluginRuntimeContextFactory,
+    private val dataRoot: Path,
 ) : AutoCloseable {
     private val uiHosts = ArrayList<PluginUiHost>()
     private var activeUiHostOpenCalls = 0
+    private var dataRuntime: PluginDataRuntime? = null
+    private var activeDataRuntimeOpenCalls = 0
     private var state = RuntimeSetState.OPEN
 
     fun pluginContext(pluginId: String, moduleId: String): PluginContext =
@@ -25,40 +26,87 @@ class PluginRuntimeSet private constructor(
 
     fun openServiceScope(scope: ServiceScope): ScopedServiceContainer = services.openScope(scope)
 
+    fun openDataRuntime(io: PluginDataIo): PluginDataRuntime {
+        synchronized(this) {
+            requireOpen("open a data runtime")
+            check(dataRuntime == null && activeDataRuntimeOpenCalls == 0) {
+                "plugin runtime already owns a data runtime"
+            }
+            activeDataRuntimeOpenCalls++
+        }
+        try {
+            createNoFollowDirectories(requireNotNull(dataRoot.parent), Path.of(dataRoot.fileName.toString()))
+            val opened = PluginDataRuntime.open(
+                owner = this,
+                root = dataRoot,
+                extensions = extensions,
+                modules = modules,
+                contexts = contexts,
+                io = io,
+            )
+            synchronized(this) {
+                check(state == RuntimeSetState.OPEN) { "plugin runtime closed while opening a data runtime" }
+                check(dataRuntime == null)
+                dataRuntime = opened
+            }
+            return opened
+        } finally {
+            synchronized(this) { activeDataRuntimeOpenCalls-- }
+        }
+    }
+
+    @Synchronized
+    internal fun dataRuntimeClosed(runtime: PluginDataRuntime) {
+        check(dataRuntime === runtime) { "data runtime is not owned by this plugin runtime" }
+        dataRuntime = null
+    }
+
     fun openUiHost(
-        configurations: ConfigurationManager,
-        artifacts: ArtifactManager,
+        dataRuntime: PluginDataRuntime,
         navigation: PluginNavigation,
     ): PluginUiHost {
         synchronized(this) {
             requireOpen("open a UI Host")
+            require(this.dataRuntime === dataRuntime && dataRuntime.owner === this) {
+                "UI Host data runtime is not owned by this plugin runtime"
+            }
             activeUiHostOpenCalls++
         }
+        var leaseAcquired = false
+        var registered = false
         try {
+            dataRuntime.acquireUiLease()
+            leaseAcquired = true
+            synchronized(this) {
+                requireOpen("open a UI Host")
+                check(this.dataRuntime === dataRuntime) { "data runtime closed while opening a UI Host" }
+            }
             val host = PluginUiHost.open(
                 owner = this,
                 modules = modules,
                 extensions = extensions,
                 services = services,
                 contexts = contexts,
-                configurations = configurations,
-                artifacts = artifacts,
+                dataRuntime = dataRuntime,
                 navigation = navigation,
             )
             synchronized(this) {
                 check(state == RuntimeSetState.OPEN) { "plugin runtime closed while opening a UI Host" }
                 uiHosts += host
+                registered = true
             }
             return host
         } finally {
             synchronized(this) { activeUiHostOpenCalls-- }
+            if (leaseAcquired && !registered) dataRuntime.releaseUiLease()
         }
     }
 
-    @Synchronized
     internal fun uiHostClosed(host: PluginUiHost) {
-        check(host in uiHosts) { "UI Host is not owned by this runtime" }
-        check(uiHosts.remove(host))
+        synchronized(this) {
+            check(host in uiHosts) { "UI Host is not owned by this runtime" }
+            check(uiHosts.remove(host))
+        }
         host.runtimeUnregistered()
     }
 
@@ -69,10 +117,13 @@ class PluginRuntimeSet private constructor(
                 RuntimeSetState.CLOSING -> throw PluginUiBusyException("plugin runtime close is already in progress")
                 RuntimeSetState.OPEN -> Unit
             }
-            if (activeUiHostOpenCalls != 0 || uiHosts.isNotEmpty()) {
+            if (activeUiHostOpenCalls != 0 || uiHosts.isNotEmpty() ||
+                activeDataRuntimeOpenCalls != 0 || dataRuntime != null
+            ) {
                 throw PluginUiBusyException(
                     "plugin runtime still has $activeUiHostOpenCalls UI Host open call(s) and " +
-                        "${uiHosts.size} open UI Host(s)",
+                        "${uiHosts.size} open UI Host(s), plus $activeDataRuntimeOpenCalls data runtime open call(s) " +
+                        "and ${if (dataRuntime == null) 0 else 1} open data runtime",
                 )
             }
             state = RuntimeSetState.CLOSING
@@ -121,6 +172,7 @@ class PluginRuntimeSet private constructor(
                     states,
                     operations,
                     contexts,
+                    stateRoot.toAbsolutePath().normalize().resolve("plugin-data-v2"),
                 )
             } catch (error: Throwable) {
                 val failures = arrayListOf(error)

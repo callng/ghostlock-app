@@ -3,6 +3,15 @@ package dev.ghostlock.h2fixture
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import com.ghostlock.plugin.api.v2.ArtifactRef
+import com.ghostlock.plugin.api.v2.ConfigurationIssue
+import com.ghostlock.plugin.api.v2.ConfigurationExporter
+import com.ghostlock.plugin.api.v2.ConfigurationImporter
+import com.ghostlock.plugin.api.v2.ConfigurationType
+import com.ghostlock.plugin.api.v2.ConfigurationTypeId
+import com.ghostlock.plugin.api.v2.ArtifactReader
+import com.ghostlock.plugin.api.v2.ArtifactWriter
+import com.ghostlock.plugin.api.v2.ExportResult
+import com.ghostlock.plugin.api.v2.ImportResult
 import com.ghostlock.plugin.api.v2.PluginContext
 import com.ghostlock.plugin.api.v2.PluginStateComponent
 import com.ghostlock.plugin.api.v2.ExecutionDomain
@@ -47,6 +56,45 @@ interface OwnerPoint {
 
 @Serializable
 data class ProviderBean(val label: String)
+
+@Serializable
+data class Profile(val cpu: Int)
+
+class ProfileType(@Suppress("UNUSED_PARAMETER") context: PluginContext) : ConfigurationType<Profile> {
+    override val id = ConfigurationTypeId("dev.ghostlock.h2fixture", "profile")
+    override val valueClass = Profile::class
+    override fun validate(value: Profile): List<ConfigurationIssue> =
+        if (value.cpu >= 0) emptyList() else listOf(ConfigurationIssue("cpu.invalid", "cpu must not be negative"))
+}
+
+class WrongProfileType(@Suppress("UNUSED_PARAMETER") context: PluginContext) : ConfigurationType<Profile> {
+    override val id = ConfigurationTypeId("dev.ghostlock.h2fixture", "different")
+    override val valueClass = Profile::class
+    override fun validate(value: Profile): List<ConfigurationIssue> = emptyList()
+}
+
+class ProfileImporter(context: PluginContext) : ConfigurationImporter<Profile> {
+    override val type = ProfileType(context)
+    override suspend fun import(input: ArtifactReader): ImportResult<Profile> {
+        val buffer = ByteArray(input.size.toInt())
+        var offset = 0
+        while (offset < buffer.size) {
+            val count = input.read(buffer, offset, buffer.size - offset)
+            if (count < 0) break
+            offset += count
+        }
+        return ImportResult.Success(Profile(buffer.decodeToString().toInt()), "imported profile")
+    }
+}
+
+class ProfileExporter(context: PluginContext) : ConfigurationExporter<Profile> {
+    override val type = ProfileType(context)
+    override suspend fun export(value: Profile, output: ArtifactWriter): ExportResult {
+        val bytes = value.cpu.toString().encodeToByteArray()
+        output.write(bytes, 0, bytes.size)
+        return ExportResult.Success(bytes.size.toLong())
+    }
+}
 
 interface ScopedService {
     fun identity(): Int
