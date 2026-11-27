@@ -5,8 +5,8 @@ data class OperationSurfaceId(
     val localId: String,
 ) {
     init {
-        ApiValidation.stableCode(pluginId, "pluginId")
-        ApiValidation.stableCode(localId, "localId")
+        ApiValidation.manifestId(pluginId, "pluginId")
+        ApiValidation.manifestId(localId, "localId")
     }
 }
 
@@ -14,7 +14,7 @@ data class OperationId(
     val localId: String,
 ) {
     init {
-        ApiValidation.stableCode(localId, "localId")
+        ApiValidation.manifestId(localId, "localId")
     }
 }
 
@@ -29,8 +29,8 @@ data class PluginTypeId(
     val className: String,
 ) {
     init {
-        ApiValidation.stableCode(pluginId, "pluginId")
-        ApiValidation.stableCode(moduleId, "moduleId")
+        ApiValidation.manifestId(pluginId, "pluginId")
+        ApiValidation.manifestId(moduleId, "moduleId")
         ApiValidation.jvmClassName(className, "className")
     }
 }

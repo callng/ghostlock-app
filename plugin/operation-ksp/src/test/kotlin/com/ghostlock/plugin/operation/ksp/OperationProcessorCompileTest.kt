@@ -1,5 +1,7 @@
 package com.ghostlock.plugin.operation.ksp
 
+import com.ghostlock.plugin.core.v2.OperationTypeModel
+import com.ghostlock.plugin.core.v2.PluginMetadataCodecV2
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipFile
@@ -12,6 +14,7 @@ import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
@@ -73,6 +76,43 @@ class OperationProcessorCompileTest {
         assertTrue(failure.output.contains("must be suspend"), failure.output)
         assertFalse(Files.exists(archive))
         assertFalse(Files.exists(project.resolve("build/generated/ghostlock/manifest.json")))
+    }
+
+    @Test
+    fun `KSP package and core admission share canonical identifier boundary`() {
+        val boundaryId = "A" + "x".repeat(127)
+        val source = validSurface()
+            .replace("@GhostLockOperation(\"attack\"", "@GhostLockOperation(\"$boundaryId\"")
+            .replace("[ExecutionDomain.APP])", "[ExecutionDomain.DESKTOP_CHILD])")
+            .replace(
+                "[ExecutionDomain.APP, ExecutionDomain.DESKTOP_CHILD]",
+                "[ExecutionDomain.DESKTOP_CHILD]",
+            )
+        val project = conventionFixture(
+            "convention-core-admission",
+            multiplatform = false,
+            source = source,
+            manifest = operationManifest(boundaryId),
+        )
+        run(project, "packageGlPlugin")
+
+        val archive = project.resolve("build/outputs/glplugin/convention-core-admission.glplugin.zip")
+        val manifest = ZipFile(archive.toFile()).use { zip ->
+            zip.getInputStream(zip.getEntry("manifest.json")).readBytes().decodeToString()
+        }
+        val descriptor = Files.walk(project.resolve("build/generated/ksp"))
+            .use { paths ->
+                paths.filter { path ->
+                    Files.isRegularFile(path) && path.toString().contains("operation-descriptors")
+                }.toList().single().toFile().readBytes()
+            }
+        val admitted = PluginMetadataCodecV2.admitManifest(manifest) { moduleId, _ ->
+            assertEquals("main", moduleId)
+            descriptor
+        }
+
+        val primary = admitted.operationSurfaces.single().operations.single { it.id == boundaryId }
+        assertInstanceOf(OperationTypeModel.PluginDto::class.java, primary.requestType)
     }
 
     @Test
@@ -237,6 +277,25 @@ class OperationProcessorCompileTest {
                 """.trimIndent(),
                 "duplicate operation surface ids",
             ),
+            "numeric-id" to Pair(
+                validSurface().replace("@GhostLockOperation(\"attack\"", "@GhostLockOperation(\"1attack\""),
+                "operation localId must be a stable code",
+            ),
+            "colon-id" to Pair(
+                validSurface().replace("@GhostLockOperation(\"attack\"", "@GhostLockOperation(\"attack:run\""),
+                "operation localId must be a stable code",
+            ),
+            "slash-key" to Pair(
+                validSurface().replace("\"operation.attack\"", "\"operation/attack\""),
+                "operation displayNameKey must be a stable code",
+            ),
+            "overlong-id" to Pair(
+                validSurface().replace(
+                    "@GhostLockOperation(\"attack\"",
+                    "@GhostLockOperation(\"${"A" + "x".repeat(128)}\"",
+                ),
+                "operation localId must be a stable code",
+            ),
         )
 
         cases.forEach { (name, fixture) ->
@@ -293,6 +352,8 @@ class OperationProcessorCompileTest {
         name: String,
         multiplatform: Boolean,
         configureIdentity: Boolean = true,
+        source: String = validSurface(),
+        manifest: String = operationManifest(),
     ): Path {
         val project = temporaryDirectory.resolve(name)
         val sourceRoot = if (multiplatform) "src/commonMain/kotlin/fixture" else "src/main/kotlin/fixture"
@@ -314,8 +375,8 @@ class OperationProcessorCompileTest {
             project.resolve("build.gradle.kts"),
             conventionBuildScript(repository, multiplatform, configureIdentity),
         )
-        Files.writeString(project.resolve("$sourceRoot/Operations.kt"), validSurface())
-        Files.writeString(project.resolve("package/manifest.json"), operationManifest())
+        Files.writeString(project.resolve("$sourceRoot/Operations.kt"), source)
+        Files.writeString(project.resolve("package/manifest.json"), manifest)
         return project
     }
 
@@ -333,7 +394,7 @@ class OperationProcessorCompileTest {
         val schema = escaped(
             repository.resolve(
                 "tools/engineering/openspec/changes/plugin-sdk-v2-exact-design/" +
-                    "schemas/plugin-package-v2-decision06.schema.json",
+                    "schemas/plugin-package-v2.schema.json",
             ).toString(),
         )
         Files.writeString(
@@ -389,7 +450,7 @@ class OperationProcessorCompileTest {
         val schema = escaped(
             repository.resolve(
                 "tools/engineering/openspec/changes/plugin-sdk-v2-exact-design/" +
-                    "schemas/plugin-package-v2-decision06.schema.json",
+                    "schemas/plugin-package-v2.schema.json",
             ).toString(),
         )
         val kotlinBlock = if (multiplatform) {
@@ -431,9 +492,9 @@ class OperationProcessorCompileTest {
         """.trimIndent()
     }
 
-    private fun operationManifest(): String =
+    private fun operationManifest(primaryOperationId: String = "attack"): String =
         """
-            {"format":{"major":2,"minor":0},"plugin":{"id":"dev.fixture","versionCode":1,"versionName":"Fixture"},"target":{"platform":"DESKTOP_LINUX","architecture":"X86_64"},"hostApi":{"major":2,"minMinor":0},"files":[],"main":{"id":"main","loading":"REQUIRED","dependencies":[],"codeRoots":[],"extensionPoints":[],"extensions":[],"services":[{"interfaceClass":"fixture.NativeOperations","implementationClass":"fixture.NativeService","scope":"RUN_SESSION"}],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[]},"content":[]}
+            {"format":{"major":2,"minor":0},"plugin":{"id":"dev.fixture","versionCode":1,"versionName":"Fixture"},"target":{"platform":"DESKTOP_LINUX","architecture":"X86_64"},"hostApi":{"major":2,"minMinor":0},"files":[],"main":{"id":"main","loading":"REQUIRED","dependencies":[],"codeRoots":[],"extensionPoints":[],"extensions":[{"point":"ghostlock.backend","id":"backend","properties":{"uiFactoryClass":"fixture.BackendUiFactory","operationSurfaceIds":[{"pluginId":"dev.fixture","localId":"native"}],"primaryRunOperation":{"surfaceId":{"pluginId":"dev.fixture","localId":"native"},"operationId":{"localId":"$primaryOperationId"}}}}],"services":[{"interfaceClass":"fixture.NativeOperations","implementationClass":"fixture.NativeService","scope":"RUN_SESSION"}],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[]},"content":[]}
         """.trimIndent()
 
     private fun dependencyFixture(name: String, includeOwner: Boolean): Path {

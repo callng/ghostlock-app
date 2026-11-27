@@ -13,7 +13,7 @@ class OperationDescriptor(
     val domains: Set<ExecutionDomain> = Collections.unmodifiableSet(LinkedHashSet(domains))
 
     init {
-        ApiValidation.stableCode(displayNameKey, "displayNameKey")
+        ApiValidation.manifestId(displayNameKey, "displayNameKey")
         require(this.domains.isNotEmpty()) { "domains must not be empty" }
         this.domains.forEach { java.util.Objects.requireNonNull(it, "domains must not contain null") }
     }
@@ -71,7 +71,7 @@ class OperationSurfaceDescriptor(
     val operations: List<OperationDescriptor> = java.util.List.copyOf(operations)
 
     init {
-        ApiValidation.stableCode(displayNameKey, "displayNameKey")
+        ApiValidation.manifestId(displayNameKey, "displayNameKey")
         ApiValidation.jvmClassName(serviceInterface, "serviceInterface")
         require(this.operations.isNotEmpty()) { "operations must not be empty" }
         require(this.operations.all { it.ref.surfaceId == id }) {

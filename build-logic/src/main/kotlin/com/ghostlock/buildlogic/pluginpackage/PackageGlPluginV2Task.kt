@@ -137,7 +137,6 @@ abstract class PackageGlPluginV2Task : DefaultTask() {
         manifest.requiredArray("files").forEach { node ->
             val declaration = FileDeclaration(
                 path = node.requiredText("path"),
-                size = node.optionalLong("size"),
                 sha256 = node.requiredText("sha256"),
             )
             validatePackagePath(declaration.path)
@@ -154,7 +153,6 @@ abstract class PackageGlPluginV2Task : DefaultTask() {
             val path = file.relativeTo(root).invariantSeparatorsPath
             val declaration = declarations.getValue(path)
             val observed = digest(file)
-            requireBuild(declaration.size == null || declaration.size == observed.size) { "payload size mismatch: $path" }
             requireBuild(declaration.sha256 == observed.sha256) { "payload SHA-256 mismatch: $path" }
         }
         return declarations
@@ -175,9 +173,6 @@ abstract class PackageGlPluginV2Task : DefaultTask() {
             entries.filterNot { it.name == MANIFEST_PATH }.forEach { entry ->
                 val declaration = declarations.getValue(entry.name)
                 val observed = zip.getInputStream(entry).use(::digest)
-                requireBuild(declaration.size == null || declaration.size == observed.size) {
-                    "produced ZIP size mismatch: ${entry.name}"
-                }
                 requireBuild(declaration.sha256 == observed.sha256) { "produced ZIP SHA-256 mismatch: ${entry.name}" }
             }
         }
@@ -187,20 +182,15 @@ abstract class PackageGlPluginV2Task : DefaultTask() {
 
     private fun digest(input: java.io.InputStream): ObservedContent {
         val digest = MessageDigest.getInstance("SHA-256")
-        var size = 0L
         val buffer = ByteArray(BUFFER_SIZE)
         while (true) {
             val count = input.read(buffer)
             if (count < 0) break
             if (count > 0) {
                 digest.update(buffer, 0, count)
-                size += count
             }
         }
-        return ObservedContent(
-            size,
-            digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) },
-        )
+        return ObservedContent(digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) })
     }
 
     private fun validatePackagePath(path: String) {
@@ -234,8 +224,8 @@ abstract class PackageGlPluginV2Task : DefaultTask() {
 
     private fun fail(message: String, cause: Throwable? = null): Nothing = throw GradleException(message, cause)
 
-    private data class FileDeclaration(val path: String, val size: Long?, val sha256: String)
-    private data class ObservedContent(val size: Long, val sha256: String)
+    private data class FileDeclaration(val path: String, val sha256: String)
+    private data class ObservedContent(val sha256: String)
 
     private companion object {
         const val MANIFEST_PATH = "manifest.json"
@@ -254,8 +244,3 @@ private fun JsonNode.requiredArray(field: String): JsonNode = get(field).also {
 
 private fun JsonNode.requiredText(field: String): String = get(field)?.takeIf(JsonNode::isTextual)?.textValue()
     ?: throw GradleException("$field must be a string")
-
-private fun JsonNode.optionalLong(field: String): Long? = get(field)?.let { value ->
-    value.takeIf(JsonNode::isIntegralNumber)?.longValue()
-        ?: throw GradleException("$field must be an integer")
-}

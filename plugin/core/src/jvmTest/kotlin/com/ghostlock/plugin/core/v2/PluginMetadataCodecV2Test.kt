@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 
 class PluginMetadataCodecV2Test {
@@ -15,8 +16,6 @@ class PluginMetadataCodecV2Test {
                 "11086213d42d89629b66859ac995381c363581e5b44af917d33979e83176bc62",
             """{"A":"\u0000","a":"😀","z":0}""" to
                 "241114d9ce18bea7e68b68b364d350276e84f243a0d402ae317711afb28f51d7",
-            """{"files":[{"path":"x","sha256":"${ZERO_SHA}","size":0}],"format":{"major":2,"minor":0}}""" to
-                "112bd0a46d587329e18fca4e29d1ba1ec583593464dae933ca53d8e2b61b0bc8",
         )
 
         vectors.forEach { (source, expectedRoot) ->
@@ -26,113 +25,224 @@ class PluginMetadataCodecV2Test {
     }
 
     @Test
-    fun `strict JSON rejects duplicate unknown fractional and non NFC input`() {
-        assertFailsWith<IllegalArgumentException> {
-            PluginMetadataCodecV2.decodeManifest(validBackend().replaceFirst("\"major\":2", "\"major\":2,\"major\":2"))
-        }
-        assertFailsWith<IllegalArgumentException> {
-            PluginMetadataCodecV2.decodeManifest(validBackend().replaceFirst("\"minor\":0", "\"minor\":0,\"extra\":0"))
-        }
-        assertFailsWith<IllegalArgumentException> {
-            PluginMetadataCodecV2.decodeManifest(validBackend().replaceFirst("\"versionCode\":1", "\"versionCode\":1.0"))
-        }
-        assertFailsWith<IllegalArgumentException> {
-            PluginMetadataCodecV2.decodeManifest(validBackend().replace("GhostLock", "e\u0301"))
-        }
-        assertFailsWith<IllegalArgumentException> {
-            PluginMetadataCodecV2.decodeManifest(validBackend().replaceFirst("ui/classes.dex", "ui/../classes.dex"))
-        }
+    fun `strict parser rejects duplicate unknown fractional non NFC and unsafe paths`() {
         assertFailsWith<IllegalArgumentException> {
             PluginMetadataCodecV2.decodeManifest(
-                validBackend().replace("\"code\":[\"ui/classes.dex\"]", "\"code\":[\"ui/../classes.dex\"]"),
+                validManifest().replaceFirst("\"major\":2", "\"major\":2,\"major\":2"),
             )
         }
         assertFailsWith<IllegalArgumentException> {
+            PluginMetadataCodecV2.decodeManifest(validManifest().dropLast(1) + ",\"extra\":0}")
+        }
+        assertFailsWith<IllegalArgumentException> {
             PluginMetadataCodecV2.decodeManifest(
-                validProvider().replace(
-                    "\"kind\":\"DOCUMENT\",\"path\":\"data/profile.json\"",
-                    "\"kind\":\"DOCUMENT\",\"path\":\"data/./profile.json\"",
-                ),
+                validManifest().replaceFirst("\"versionCode\":1", "\"versionCode\":1.0"),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            PluginMetadataCodecV2.decodeManifest(validManifest().replace("Example", "e\u0301"))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            PluginMetadataCodecV2.decodeManifest(
+                validManifest().replace("runtime/plugin.jar", "runtime/../plugin.jar"),
             )
         }
     }
 
     @Test
-    fun `all four component roles decode into closed models`() {
-        assertIs<BackendComponentModel>(PluginMetadataCodecV2.decodeManifest(validBackend()).components.single())
-        assertIs<ProviderComponentModel>(PluginMetadataCodecV2.decodeManifest(validProvider()).components.single())
-        assertIs<ProviderComponentModel>(PluginMetadataCodecV2.decodeManifest(validRuntimeOnlyProvider()).components.single())
-        assertIs<ToolComponentModel>(PluginMetadataCodecV2.decodeManifest(validDataTool()).components.single())
-        assertIs<CustomExecutorComponentModel>(PluginMetadataCodecV2.decodeManifest(validCustomExecutor()).components.single())
+    fun `descriptor modules and core beans decode into exact models`() {
+        val manifest = PluginMetadataCodecV2.decodeManifest(validManifest())
+
+        assertEquals("dev.example", manifest.plugin.id)
+        assertEquals(ModuleLoadingModel.REQUIRED, manifest.main.loading)
+        assertEquals(ModuleLoadingModel.OPTIONAL, manifest.content.single().loading)
+        assertIs<BackendExtensionBeanModel>(manifest.main.extensions[0].coreProperties)
+        assertIs<OperationSurfaceBeanModel>(manifest.main.extensions[1].coreProperties)
+        assertEquals(ServiceScopeModel.RUN_SESSION, manifest.main.services.single().scope)
+        assertEquals("dev.example.provider", manifest.content.single().extensionPoints.single().id)
+    }
+
+    @Test
+    fun `semantic validation rejects module declaration and operation cross reference drift`() {
+        val invalid = listOf(
+            validManifest().replaceFirst("\"loading\":\"REQUIRED\"", "\"loading\":\"OPTIONAL\""),
+            validManifest().replaceFirst(
+                "\"hostApi\":{\"major\":2,\"minMinor\":0}",
+                "\"hostApi\":{\"major\":2,\"minMinor\":2,\"maxMinor\":1}",
+            ),
+            validManifest().replaceFirst("\"runtime/plugin.jar\"", "\"runtime/missing.jar\""),
+            validManifest().replaceFirst("\"scope\":\"RUN_SESSION\"", "\"scope\":\"PLUGIN\""),
+            validManifest().replaceFirst(
+                "\"operationSurfaceIds\":[{\"pluginId\":\"dev.example\",\"localId\":\"attack\"}]",
+                "\"operationSurfaceIds\":[]",
+            ),
+            validManifest().replaceFirst(
+                "\"primaryRunOperation\":{\"surfaceId\":{\"pluginId\":\"dev.example\",\"localId\":\"attack\"}",
+                "\"primaryRunOperation\":{\"surfaceId\":{\"pluginId\":\"dev.example\",\"localId\":\"other\"}",
+            ),
+            validManifest().replaceFirst(
+                "{\"point\":\"ghostlock.operationSurface\"",
+                "{\"point\":\"ghostlock.operationSurface\",\"implementationClass\":\"dev.example.AttackOperations\"",
+            ),
+            validManifest().replaceFirst(
+                "\"minVersionCode\":1,\"maxVersionCode\":1",
+                "\"minVersionCode\":2,\"maxVersionCode\":1",
+            ),
+            validManifest().replaceFirst(
+                "\"interfaceClass\":\"dev.example.Provider\"",
+                "\"interfaceClass\":\"dev.example.Provider\",\"beanClass\":\"dev.example.ProviderBean\"",
+            ),
+            validManifest().replaceFirst(
+                "\"dependencies\":[]",
+                "\"dependencies\":[{\"pluginId\":\"dev.example\",\"moduleId\":\"provider\",\"version\":{\"minVersionCode\":1}}]",
+            ),
+            validManifest()
+                .replaceFirst(
+                    "\"dependencies\":[]",
+                    "\"dependencies\":[{\"pluginId\":\"dev.example\",\"moduleId\":\"provider\",\"version\":{\"minVersionCode\":1}}]",
+                )
+                .replaceFirst("\"loading\":\"OPTIONAL\"", "\"loading\":\"REQUIRED\""),
+        )
+
+        invalid.forEach { source ->
+            assertFailsWith<IllegalArgumentException> { PluginMetadataCodecV2.decodeManifest(source) }
+        }
+    }
+
+    @Test
+    fun `module references require visibility from the declaring module`() {
+        val customPoint = validManifest().replaceFirst(
+            "\"descriptorResource\":\"$DESCRIPTOR_PATH\"}}]",
+            "\"descriptorResource\":\"$DESCRIPTOR_PATH\"}},{\"point\":\"dev.example.provider\",\"id\":\"consumer\",\"implementationClass\":\"dev.example.ProviderImpl\",\"properties\":{}}]",
+        )
+        val crossModuleSurface = validManifest()
+            .replaceFirst(
+                "\"dependencies\":[{\"pluginId\":\"dev.example\",\"moduleId\":\"main\",\"version\":{\"minVersionCode\":1,\"maxVersionCode\":1}}]",
+                "\"dependencies\":[]",
+            )
+            .replaceFirst(
+                "\"extensions\":[],\"services\":[]",
+                "\"extensions\":[${backendExtensionJson("providerBackend")}],\"services\":[]",
+            )
+        val crossModulePreparationTool = validManifest()
+            .replaceFirst(
+                "\"descriptorResource\":\"$DESCRIPTOR_PATH\"}}]",
+                "\"descriptorResource\":\"$DESCRIPTOR_PATH\"}},{\"point\":\"ghostlock.extractor\",\"id\":\"extractor\",\"properties\":{\"catalogClass\":\"dev.example.Catalog\",\"preparationToolExtensionId\":\"extract\",\"operationSurfaceId\":{\"pluginId\":\"dev.example\",\"localId\":\"attack\"}}}]",
+            )
+            .replaceFirst(
+                "\"extensions\":[],\"services\":[]",
+                "\"extensions\":[{\"point\":\"ghostlock.preparationTool\",\"id\":\"extract\",\"properties\":{\"entryClass\":\"dev.example.ExtractEntry\",\"requestClass\":\"dev.example.ExtractRequest\"}}],\"services\":[]",
+            )
+        val unrelatedExternalDependency = validManifest()
+            .replaceFirst(
+                "\"descriptorResource\":\"$DESCRIPTOR_PATH\"}}]",
+                "\"descriptorResource\":\"$DESCRIPTOR_PATH\"}},{\"point\":\"ghostlock.configurationImporter\",\"id\":\"importer\",\"implementationClass\":\"dev.example.Importer\",\"properties\":{\"configurationTypeId\":{\"ownerPluginId\":\"dev.external\",\"localId\":\"profile\"}}}]",
+            )
+            .replaceFirst(
+                "{\"pluginId\":\"dev.example\",\"moduleId\":\"main\",\"version\":{\"minVersionCode\":1,\"maxVersionCode\":1}}",
+                "{\"pluginId\":\"dev.external\",\"version\":{\"minVersionCode\":1}}",
+            )
+
         listOf(
-            validBackendWithNative("ARM64", "arm64-v8a", 64, 183),
-            validBackendWithNative("ARMV7", "armeabi-v7a", 32, 40),
-            validBackendWithNative("X86", "x86", 32, 3),
-            validBackendWithNative("X86_64", "x86_64", 64, 62),
-        ).forEach { manifest ->
-            assertIs<BackendComponentModel>(PluginMetadataCodecV2.decodeManifest(manifest).components.single())
+            customPoint to "extension point dev.example.provider in invisible module provider",
+            crossModuleSurface to "backend operation surface OperationSurfaceIdModel(pluginId=dev.example, localId=attack) in invisible module main",
+            crossModulePreparationTool to "preparation tool extract in invisible module provider",
+            unrelatedExternalDependency to "configuration type references plugin dev.external without a visible dependency",
+        ).forEach { (source, expected) ->
+            val failure = assertFailsWith<IllegalArgumentException> {
+                PluginMetadataCodecV2.decodeManifest(source)
+            }
+            kotlin.test.assertTrue(failure.message.orEmpty().contains(expected), failure.message)
         }
     }
 
     @Test
-    fun `semantic validation closes file provider and data only cross references`() {
+    fun `operation descriptor admission cross checks complete static declaration`() {
+        val admitted = PluginMetadataCodecV2.admitManifest(validManifest()) { moduleId, path ->
+            assertEquals("main", moduleId)
+            assertEquals(DESCRIPTOR_PATH, path)
+            validDescriptor().encodeToByteArray()
+        }
+
+        assertEquals("dev.example", admitted.manifest.plugin.id)
+        assertEquals("attack", admitted.operationSurfaces.single().id.localId)
+        assertEquals("run", admitted.operationSurfaces.single().operations.single().id)
+        assertIs<OperationTypeModel.PluginDto>(
+            admitted.operationSurfaces.single().operations.single().requestType,
+        )
+        assertIs<OperationTypeModel.PluginDto>(
+            admitted.operationSurfaces.single().operations.single().successValueType,
+        )
+    }
+
+    @Test
+    fun `operation descriptor admission rejects missing stale and incompatible declarations`() {
         assertFailsWith<IllegalArgumentException> {
-            PluginMetadataCodecV2.decodeManifest(validBackend().replaceFirst("ui/classes.dex", "ui/missing.dex"))
+            PluginMetadataCodecV2.admitManifest(validManifest()) { _, _ -> null }
+        }
+        listOf(
+            validDescriptor().replaceFirst("\"pluginId\":\"dev.example\"", "\"pluginId\":\"dev.other\""),
+            validDescriptor().replaceFirst(
+                "\"serviceInterface\":\"dev.example.AttackOperations\"",
+                "\"serviceInterface\":\"dev.example.OtherOperations\"",
+            ),
+            validDescriptor().replaceFirst(
+                "\"operations\":[",
+                "\"operations\":[{\"id\":\"run\",\"displayNameKey\":\"attack.run\",\"domains\":[\"APP\"],\"requestType\":{\"kind\":\"BUILTIN\",\"builtin\":\"STRING\",\"nullable\":false},\"successValueType\":{\"kind\":\"BUILTIN\",\"builtin\":\"UNIT\",\"nullable\":false}},",
+            ),
+            validDescriptor().replaceFirst("\"domains\":[\"APP\"]", "\"domains\":[\"DESKTOP_CHILD\"]"),
+            validDescriptor().replaceFirst("\"kind\":\"PLUGIN_DTO\"", "\"kind\":\"UNKNOWN\""),
+            validDescriptor().replaceFirst("\"moduleId\":\"main\"", "\"moduleId\":\"missing\""),
+            validDescriptor().replaceFirst("\"moduleId\":\"main\"", "\"moduleId\":\"provider\""),
+            validDescriptor().replaceFirst(
+                "{\"kind\":\"PLUGIN_DTO\",\"type\":{\"pluginId\":\"dev.example\",\"moduleId\":\"main\",\"className\":\"dev.example.RunRequest\"},\"nullable\":false}",
+                "{\"kind\":\"BUILTIN\",\"builtin\":\"STRING\",\"nullable\":false}",
+            ),
+            validDescriptor().replaceFirst("\"className\":\"dev.example.RunRequest\"},\"nullable\":false", "\"className\":\"dev.example.RunRequest\"},\"nullable\":true"),
+        ).forEach { descriptor ->
+            assertFailsWith<IllegalArgumentException> {
+                PluginMetadataCodecV2.admitManifest(validManifest()) { _, _ ->
+                    descriptor.encodeToByteArray()
+                }
+            }
         }
         assertFailsWith<IllegalArgumentException> {
-            PluginMetadataCodecV2.decodeManifest(validProvider().replace("\"contractId\":\"ghostlock.physical\",\"contractVersion\":{\"major\":1,\"minor\":0},\"outputs\"", "\"contractId\":\"ghostlock.other\",\"contractVersion\":{\"major\":1,\"minor\":0},\"outputs\""))
-        }
-        assertFailsWith<IllegalArgumentException> {
-            PluginMetadataCodecV2.decodeManifest(validDataTool().replace("\"payloads\":{}", "\"payloads\":{\"ui\":{\"code\":[\"data/profile.json\"]}}"))
-        }
-        assertFailsWith<IllegalArgumentException> {
-            PluginMetadataCodecV2.decodeManifest(validBackend().replace("\"architecture\":\"ARM64\",\"abi\":\"arm64-v8a\"", "\"architecture\":\"ARM64\",\"abi\":\"x86\""))
-        }
-        assertFailsWith<IllegalArgumentException> {
-            PluginMetadataCodecV2.decodeManifest(validProvider().replace("\"resources\":[\"profile\"]", "\"resources\":[]"))
-        }
-        assertFailsWith<IllegalArgumentException> {
-            PluginMetadataCodecV2.decodeManifest(validBackend().replaceFirst("\"builtAgainstMinor\":0,\"minimumHostMinor\":0", "\"builtAgainstMinor\":0,\"minimumHostMinor\":1"))
-        }
-        assertFailsWith<IllegalArgumentException> {
-            PluginMetadataCodecV2.decodeManifest(
-                validProvider().replace(",\"runtimeEntryClass\":\"dev.ghostlock.ProviderRuntime\"", ""),
-            )
-        }
-        assertFailsWith<IllegalArgumentException> {
-            PluginMetadataCodecV2.decodeManifest(validBackendWithNative("ARM64", "arm64-v8a", 64, 3))
-        }
-        assertFailsWith<IllegalArgumentException> {
-            PluginMetadataCodecV2.decodeManifest(desktopManifestWithUiNativeReference())
-        }
-        assertFailsWith<IllegalArgumentException> {
-            PluginMetadataCodecV2.decodeManifest(
-                desktopManifestWithUiNativeReference()
-                    .replace("\"ui/plugin.jar\",\"lib/x86_64/libbackend.so\"", "\"ui/plugin.jar\"")
-                    .replace("\"code\":[\"runtime/plugin.jar\"]", "\"code\":[\"runtime/plugin.jar\",\"lib/x86_64/libbackend.so\"]"),
-            )
+            PluginMetadataCodecV2.admitManifest(
+                validManifest().replace(
+                    "\"operationId\":{\"localId\":\"run\"}",
+                    "\"operationId\":{\"localId\":\"missing\"}",
+                ),
+            ) { _, _ -> validDescriptor().encodeToByteArray() }
         }
     }
 
     @Test
-    fun `semantic root ignores JSON property order but binds manifest content`() {
-        val manifest = PluginMetadataCodecV2.decodeManifest(validBackend())
+    fun `semantic root binds descriptor and exact module identities`() {
+        val manifest = PluginMetadataCodecV2.decodeManifest(validManifest())
         val reordered = PluginMetadataCodecV2.decodeManifest(
-            validBackend().replace(
-                "\"publisherId\":\"dev.ghostlock\",\"packageId\":\"backend\"",
-                "\"packageId\":\"backend\",\"publisherId\":\"dev.ghostlock\"",
+            validManifest().replace(
+                "\"id\":\"dev.example\",\"versionCode\":1",
+                "\"versionCode\":1,\"id\":\"dev.example\"",
             ),
         )
-        val changed = PluginMetadataCodecV2.decodeManifest(validBackend().replace("\"versionCode\":1", "\"versionCode\":2"))
+        val changed = PluginMetadataCodecV2.decodeManifest(
+            validManifest()
+                .replaceFirst("\"versionCode\":1", "\"versionCode\":2")
+                .replace(
+                    "\"minVersionCode\":1,\"maxVersionCode\":1",
+                    "\"minVersionCode\":2,\"maxVersionCode\":2",
+                ),
+        )
 
-        assertEquals(PluginMetadataCodecV2.semanticContentRoot(manifest), PluginMetadataCodecV2.semanticContentRoot(reordered))
-        kotlin.test.assertNotEquals(
+        assertEquals(
+            PluginMetadataCodecV2.semanticContentRoot(manifest),
+            PluginMetadataCodecV2.semanticContentRoot(reordered),
+        )
+        assertNotEquals(
             PluginMetadataCodecV2.semanticContentRoot(manifest),
             PluginMetadataCodecV2.semanticContentRoot(changed),
         )
-        val exactComponents = PluginMetadataCodecV2.exactComponentObjects(manifest)
-        assertEquals(ComponentKindModel.BACKEND, exactComponents.single().kind)
-        assertEquals(PluginMetadataCodecV2.semanticContentRoot(manifest), exactComponents.single().exactPackage.semanticContentRoot)
+        assertEquals(listOf("main", "provider"), PluginMetadataCodecV2.exactModuleObjects(manifest).map { it.moduleId })
     }
 
     @Test
@@ -144,70 +254,20 @@ class PluginMetadataCodecV2Test {
         assertEquals(File(sourcePath).readBytes().toList(), generatedBytes.toList())
     }
 
-    private fun validBackend(): String = executableManifest(
-        component = """
-          {"kind":"BACKEND","id":"backend","uiEntryClass":"dev.ghostlock.BackendUi","runtimeEntryClass":"dev.ghostlock.BackendRuntime","resources":[],"dependencies":[],"exports":[],"hostOperations":[],"backendKey":"ghostlock.backend","selectionPolicy":"SELECTABLE","executionDomains":["APP"],"abortPolicy":"COOPERATIVE","providerSlots":[]}
-        """.trimIndent(),
-    )
-
-    private fun validProvider(): String = executableManifest(
-        component = """
-          {"kind":"BACKEND_PROVIDER","id":"provider","uiEntryClass":"dev.ghostlock.ProviderUi","runtimeEntryClass":"dev.ghostlock.ProviderRuntime","resources":["profile"],"dependencies":[],"exports":[],"staticExports":[{"id":"physical","contractId":"ghostlock.physical","contractVersion":{"major":1,"minor":0},"outputs":[{"outputId":"profile","resourceId":"profile"}]}],"hostOperations":[],"providerBinding":{"parent":{"publisherId":"dev.ghostlock","packageId":"backend","componentId":"backend"},"slotId":"physical","contractId":"ghostlock.physical","contractVersion":{"major":1,"minor":0},"physicalStaticExportId":"physical"},"jobs":[]}
-        """.trimIndent(),
-        resources = """[{"id":"profile","kind":"DOCUMENT","path":"data/profile.json","schemaId":"ghostlock.profile","schemaVersion":{"major":1,"minor":0},"executable":false}]""",
-        extraFiles = ",{" + "\"path\":\"data/profile.json\",\"sha256\":\"$ZERO_SHA\",\"size\":0}",
-    )
-
-    private fun validCustomExecutor(): String = executableManifest(
-        component = """
-          {"kind":"CUSTOM_EXECUTOR","id":"custom","uiEntryClass":"dev.ghostlock.CustomUi","runtimeEntryClass":"dev.ghostlock.CustomRuntime","resources":[],"dependencies":[],"exports":[],"hostOperations":[],"languages":["lua"],"webUiSupport":false}
-        """.trimIndent(),
-    )
-
-    private fun validRuntimeOnlyProvider(): String = runtimeOnlyManifest(
-        component = """
-          {"kind":"BACKEND_PROVIDER","id":"provider","runtimeEntryClass":"dev.ghostlock.ProviderRuntime","resources":[],"dependencies":[],"exports":[],"staticExports":[],"hostOperations":[],"providerBinding":{"parent":{"publisherId":"dev.ghostlock","packageId":"backend","componentId":"backend"},"slotId":"physical","contractId":"ghostlock.physical","contractVersion":{"major":1,"minor":0}},"jobs":[]}
-        """.trimIndent(),
-    )
-
-    private fun validBackendWithNative(
-        architecture: String,
-        abi: String,
-        elfClass: Int,
-        elfMachine: Int,
-    ): String = executableManifest(
-        component = """
-          {"kind":"BACKEND","id":"backend","uiEntryClass":"dev.ghostlock.BackendUi","runtimeEntryClass":"dev.ghostlock.BackendRuntime","resources":[],"dependencies":[],"exports":[],"hostOperations":[],"backendKey":"ghostlock.backend","selectionPolicy":"SELECTABLE","executionDomains":["APP"],"abortPolicy":"COOPERATIVE","providerSlots":[]}
-        """.trimIndent(),
-        extraFiles = ",{" + "\"path\":\"lib/$abi/libbackend.so\",\"sha256\":\"$ZERO_SHA\",\"size\":0}",
-        nativeLibraries = """[{"path":"lib/$abi/libbackend.so","abi":"$abi","elfClass":$elfClass,"elfMachine":$elfMachine,"soname":"libbackend.so","neededLibraries":[]}]""",
-    ).replace(
-        "\"architecture\":\"ARM64\",\"abi\":\"arm64-v8a\"",
-        "\"architecture\":\"$architecture\",\"abi\":\"$abi\"",
-    )
-
-    private fun desktopManifestWithUiNativeReference(): String = """
-        {"format":{"major":2,"minor":0},"package":{"publisherId":"dev.ghostlock","packageId":"desktop","versionCode":1,"versionName":"GhostLock","variant":"linux-x86-64"},"target":{"platform":"DESKTOP_LINUX","architecture":"X86_64","abi":"x86_64","minimumPlatformVersion":0,"dataOnly":false},"api":{"runtime":{"major":2,"builtAgainstMinor":0,"minimumHostMinor":0},"ui":{"major":2,"builtAgainstMinor":0,"minimumHostMinor":0}},"files":[{"path":"ui/plugin.jar","sha256":"$ZERO_SHA","size":0},{"path":"runtime/plugin.jar","sha256":"$ZERO_SHA","size":0},{"path":"lib/x86_64/libbackend.so","sha256":"$ZERO_SHA","size":0},{"path":"i18n/en.json","sha256":"$ZERO_SHA","size":0}],"payloads":{"ui":{"code":["ui/plugin.jar","lib/x86_64/libbackend.so"]},"runtime":{"code":["runtime/plugin.jar"],"nativeLibraries":[{"path":"lib/x86_64/libbackend.so","abi":"x86_64","elfClass":64,"elfMachine":62,"soname":"libbackend.so","neededLibraries":[]}]}},"resources":[],"i18n":{"namespace":"dev.ghostlock.desktop","defaultLocale":"en","bundles":[{"locale":"en","path":"i18n/en.json"}]},"components":[{"kind":"BACKEND","id":"backend","uiEntryClass":"dev.ghostlock.BackendUi","runtimeEntryClass":"dev.ghostlock.BackendRuntime","resources":[],"dependencies":[],"exports":[],"hostOperations":[],"backendKey":"ghostlock.backend","selectionPolicy":"SELECTABLE","executionDomains":["APP"],"abortPolicy":"COOPERATIVE","providerSlots":[]}]}
+    private fun validManifest(): String = """
+        {"format":{"major":2,"minor":0},"plugin":{"id":"dev.example","versionCode":1,"versionName":"Example"},"target":{"platform":"ANDROID","architecture":"ARM64","minimumPlatformVersion":31},"hostApi":{"major":2,"minMinor":0},"files":[{"path":"runtime/plugin.jar","sha256":"$ZERO_SHA"},{"path":"i18n/en.properties","sha256":"$ZERO_SHA"}],"main":{"id":"main","loading":"REQUIRED","dependencies":[],"codeRoots":["runtime/plugin.jar"],"extensionPoints":[],"extensions":[{"point":"ghostlock.backend","id":"backend","properties":{"uiFactoryClass":"dev.example.BackendUiFactory","operationSurfaceIds":[{"pluginId":"dev.example","localId":"attack"}],"primaryRunOperation":{"surfaceId":{"pluginId":"dev.example","localId":"attack"},"operationId":{"localId":"run"}}}},{"point":"ghostlock.operationSurface","id":"attack","properties":{"surfaceId":{"pluginId":"dev.example","localId":"attack"},"serviceInterface":"dev.example.AttackOperations","dispatcherClass":"dev.example.AttackDispatcher","descriptorResource":"$DESCRIPTOR_PATH"}}],"services":[{"interfaceClass":"dev.example.AttackOperations","implementationClass":"dev.example.AttackService","scope":"RUN_SESSION"}],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[{"namespace":"dev.example.messages","path":"i18n/en.properties"}]},"content":[{"id":"provider","loading":"OPTIONAL","dependencies":[{"pluginId":"dev.example","moduleId":"main","version":{"minVersionCode":1,"maxVersionCode":1}}],"codeRoots":[],"extensionPoints":[{"id":"dev.example.provider","interfaceClass":"dev.example.Provider","cardinality":"MANY"}],"extensions":[],"services":[],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[]}]}
     """.trimIndent()
 
-    private fun validDataTool(): String = """
-        {"format":{"major":2,"minor":0},"package":{"publisherId":"dev.ghostlock","packageId":"profiles","versionCode":1,"versionName":"GhostLock","variant":"universal"},"target":{"platform":"UNIVERSAL","architecture":"UNIVERSAL","abi":"universal","minimumPlatformVersion":0,"dataOnly":true},"api":{"runtime":{"major":2,"builtAgainstMinor":0,"minimumHostMinor":0},"ui":{"major":2,"builtAgainstMinor":0,"minimumHostMinor":0}},"files":[{"path":"data/profile.json","sha256":"$ZERO_SHA","size":0},{"path":"i18n/en.json","sha256":"$ZERO_SHA","size":0}],"payloads":{},"resources":[{"id":"profile","kind":"DOCUMENT","path":"data/profile.json","schemaId":"ghostlock.profile","schemaVersion":{"major":1,"minor":0},"executable":false}],"i18n":{"namespace":"dev.ghostlock.profiles","defaultLocale":"en","bundles":[{"locale":"en","path":"i18n/en.json"}]},"components":[{"kind":"TOOL","id":"profiles","resources":["profile"],"dependencies":[],"exports":[],"staticExports":[{"id":"profiles","contractId":"ghostlock.profiles","contractVersion":{"major":1,"minor":0},"outputs":[{"outputId":"profile","resourceId":"profile"}]}],"hostOperations":[],"jobs":[]}]}
+    private fun validDescriptor(): String = """
+        {"id":{"pluginId":"dev.example","localId":"attack"},"displayNameKey":"attack.surface","serviceInterface":"dev.example.AttackOperations","operations":[{"id":"run","displayNameKey":"attack.run","domains":["APP"],"requestType":{"kind":"PLUGIN_DTO","type":{"pluginId":"dev.example","moduleId":"main","className":"dev.example.RunRequest"},"nullable":false},"successValueType":{"kind":"PLUGIN_DTO","type":{"pluginId":"dev.example","moduleId":"main","className":"dev.example.AttackResult"},"nullable":false}}]}
     """.trimIndent()
 
-    private fun executableManifest(
-        component: String,
-        resources: String = "[]",
-        extraFiles: String = "",
-        nativeLibraries: String = "[]",
-    ): String = """
-        {"format":{"major":2,"minor":0},"package":{"publisherId":"dev.ghostlock","packageId":"backend","versionCode":1,"versionName":"GhostLock","variant":"android-arm64"},"target":{"platform":"ANDROID","architecture":"ARM64","abi":"arm64-v8a","minimumPlatformVersion":31,"dataOnly":false},"api":{"runtime":{"major":2,"builtAgainstMinor":0,"minimumHostMinor":0},"ui":{"major":2,"builtAgainstMinor":0,"minimumHostMinor":0}},"files":[{"path":"ui/classes.dex","sha256":"$ZERO_SHA","size":0},{"path":"runtime/classes.dex","sha256":"$ZERO_SHA","size":0},{"path":"i18n/en.json","sha256":"$ZERO_SHA","size":0}$extraFiles],"payloads":{"ui":{"code":["ui/classes.dex"]},"runtime":{"code":["runtime/classes.dex"],"nativeLibraries":$nativeLibraries}},"resources":$resources,"i18n":{"namespace":"dev.ghostlock.backend","defaultLocale":"en","bundles":[{"locale":"en","path":"i18n/en.json"}]},"components":[$component]}
-    """.trimIndent()
-
-    private fun runtimeOnlyManifest(component: String): String = """
-        {"format":{"major":2,"minor":0},"package":{"publisherId":"dev.ghostlock","packageId":"backend","versionCode":1,"versionName":"GhostLock","variant":"android-arm64"},"target":{"platform":"ANDROID","architecture":"ARM64","abi":"arm64-v8a","minimumPlatformVersion":31,"dataOnly":false},"api":{"runtime":{"major":2,"builtAgainstMinor":0,"minimumHostMinor":0},"ui":{"major":2,"builtAgainstMinor":0,"minimumHostMinor":0}},"files":[{"path":"runtime/classes.dex","sha256":"$ZERO_SHA","size":0},{"path":"i18n/en.json","sha256":"$ZERO_SHA","size":0}],"payloads":{"runtime":{"code":["runtime/classes.dex"],"nativeLibraries":[]}},"resources":[],"i18n":{"namespace":"dev.ghostlock.backend","defaultLocale":"en","bundles":[{"locale":"en","path":"i18n/en.json"}]},"components":[$component]}
-    """.trimIndent()
+    private fun backendExtensionJson(id: String): String =
+        """{"point":"ghostlock.backend","id":"$id","properties":{"uiFactoryClass":"dev.example.BackendUiFactory","operationSurfaceIds":[{"pluginId":"dev.example","localId":"attack"}],"primaryRunOperation":{"surfaceId":{"pluginId":"dev.example","localId":"attack"},"operationId":{"localId":"run"}}}}"""
 
     private companion object {
         const val ZERO_SHA = "0000000000000000000000000000000000000000000000000000000000000000"
+        const val DESCRIPTOR_PATH =
+            "META-INF/ghostlock/operation-descriptors/dev.example_main_attack.json"
     }
 }

@@ -22,6 +22,7 @@ dependencies {
     compileOnly("com.google.devtools.ksp:symbol-processing-api:2.3.14")
 
     testImplementation(gradleTestKit())
+    testImplementation(project(":plugin:core"))
     testImplementation("org.junit.jupiter:junit-jupiter:6.0.1")
     testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.0.1")
@@ -37,7 +38,7 @@ tasks.test {
         },
         rootProject.layout.projectDirectory.file(
             "tools/engineering/openspec/changes/plugin-sdk-v2-exact-design/" +
-                "schemas/plugin-package-v2-decision06.schema.json",
+                "schemas/plugin-package-v2.schema.json",
         ),
     ).withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("ghostlock.repository.root", rootDir.absolutePath)

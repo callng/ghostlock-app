@@ -1,13 +1,16 @@
 package com.ghostlock.plugin.testkit.v2
 
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 import java.util.Collections
 import java.util.zip.CRC32
+import java.util.zip.ZipInputStream
 
 enum class FixtureRejectionStage {
     JSON,
     SEMANTIC,
+    ADMISSION,
     ARCHIVE,
     CONTENT_HASH,
 }
@@ -19,10 +22,11 @@ enum class FixtureProofScope {
 enum class InvalidPackageCase(val rejectionStage: FixtureRejectionStage) {
     DUPLICATE_JSON_KEY(FixtureRejectionStage.JSON),
     UNKNOWN_JSON_MEMBER(FixtureRejectionStage.JSON),
-    MISSING_PAYLOAD_FILE(FixtureRejectionStage.SEMANTIC),
+    MISSING_CODE_ROOT(FixtureRejectionStage.SEMANTIC),
     DUPLICATE_FILE_DECLARATION(FixtureRejectionStage.SEMANTIC),
-    PROVIDER_CONTRACT_MISMATCH(FixtureRejectionStage.SEMANTIC),
-    WRONG_TARGET_ABI(FixtureRejectionStage.SEMANTIC),
+    BACKEND_SURFACE_MISMATCH(FixtureRejectionStage.SEMANTIC),
+    OPERATION_SERVICE_SCOPE(FixtureRejectionStage.SEMANTIC),
+    OPERATION_DESCRIPTOR_MISMATCH(FixtureRejectionStage.ADMISSION),
     WRONG_FILE_HASH(FixtureRejectionStage.CONTENT_HASH),
     DUPLICATE_ARCHIVE_ENTRY(FixtureRejectionStage.ARCHIVE),
     PATH_TRAVERSAL_ENTRY(FixtureRejectionStage.ARCHIVE),
@@ -54,11 +58,23 @@ class PluginPackageFixture internal constructor(
     val entries: List<FixtureArchiveEntry> = Collections.unmodifiableList(ArrayList(entries))
 
     fun archiveBytes(): ByteArray = StoredZip.encode(entries)
+
+    fun operationDescriptor(moduleId: String, resourcePath: String): ByteArray? {
+        val codeRoot = when (moduleId) {
+            "main" -> "runtime/main.jar"
+            "provider" -> "runtime/provider.jar"
+            "extractor" -> "runtime/extractor.jar"
+            "custom" -> "runtime/custom.jar"
+            else -> return null
+        }
+        val root = entries.singleOrNull { it.path == codeRoot } ?: return null
+        return root.bytes().zipEntry(resourcePath)
+    }
 }
 
 object PluginPackageFixtures {
-    /** Valid for manifest/schema/archive-shape checks; synthetic payload bytes are not executable DEX. */
-    fun validFourRoleManifestArchive(): PluginPackageFixture = createFixture()
+    /** Valid for descriptor/schema/admission/archive shape; synthetic class bytes are not executable. */
+    fun validModularManifestArchive(): PluginPackageFixture = createFixture()
 
     fun invalid(case: InvalidPackageCase): PluginPackageFixture {
         val valid = createFixture()
@@ -69,31 +85,35 @@ object PluginPackageFixtures {
                 manifest = manifest.replaceFirst("\"major\":2", "\"major\":2,\"major\":2")
             InvalidPackageCase.UNKNOWN_JSON_MEMBER ->
                 manifest = manifest.dropLast(1) + ",\"unexpected\":true}"
-            InvalidPackageCase.MISSING_PAYLOAD_FILE ->
-                manifest = manifest.replaceFirst(
-                    "\"code\":[\"ui/classes.dex\"]",
-                    "\"code\":[\"ui/missing.dex\"]",
-                )
+            InvalidPackageCase.MISSING_CODE_ROOT ->
+                manifest = manifest.replaceFirst("runtime/main.jar", "runtime/missing.jar")
             InvalidPackageCase.DUPLICATE_FILE_DECLARATION -> {
                 val entry = entries.first { it.path != "manifest.json" }
-                val bytes = entry.bytes()
-                val firstFile =
-                    "{\"path\":\"${entry.path}\",\"sha256\":\"${bytes.sha256()}\",\"size\":${bytes.size}}"
-                manifest = manifest.replaceFirst("\"files\":[$firstFile,", "\"files\":[$firstFile,$firstFile,")
+                val declaration = "{\"path\":\"${entry.path}\",\"sha256\":\"${entry.bytes().sha256()}\"}"
+                manifest = manifest.replaceFirst("\"files\":[$declaration,", "\"files\":[$declaration,$declaration,")
             }
-            InvalidPackageCase.PROVIDER_CONTRACT_MISMATCH ->
+            InvalidPackageCase.BACKEND_SURFACE_MISMATCH ->
                 manifest = manifest.replaceFirst(
-                    "\"staticExports\":[{\"id\":\"physical\",\"contractId\":\"ghostlock.physical\"",
-                    "\"staticExports\":[{\"id\":\"physical\",\"contractId\":\"ghostlock.other\"",
+                    "\"operationSurfaceIds\":[{\"pluginId\":\"dev.ghostlock.fixture\",\"localId\":\"attack\"}]",
+                    "\"operationSurfaceIds\":[{\"pluginId\":\"dev.ghostlock.fixture\",\"localId\":\"missing\"}]",
                 )
-            InvalidPackageCase.WRONG_TARGET_ABI ->
-                manifest = manifest.replaceFirst("\"abi\":\"arm64-v8a\"", "\"abi\":\"x86\"")
+            InvalidPackageCase.OPERATION_SERVICE_SCOPE ->
+                manifest = manifest.replaceFirst("\"scope\":\"RUN_SESSION\"", "\"scope\":\"PLUGIN\"")
+            InvalidPackageCase.OPERATION_DESCRIPTOR_MISMATCH -> {
+                val index = entries.indexOfFirst { it.path == "runtime/main.jar" }
+                val descriptor = descriptorJson().replaceFirst(
+                    "\"serviceInterface\":\"dev.ghostlock.fixture.AttackOperations\"",
+                    "\"serviceInterface\":\"dev.ghostlock.fixture.OtherOperations\"",
+                )
+                entries[index] = FixtureArchiveEntry("runtime/main.jar", mainJar(descriptor))
+                manifest = replaceFileHash(manifest, "runtime/main.jar", entries[index].bytes().sha256())
+            }
             InvalidPackageCase.WRONG_FILE_HASH -> {
-                val firstHash = entries.first { it.path != "manifest.json" }.bytes().sha256()
-                manifest = manifest.replaceFirst(firstHash, "00".repeat(32))
+                val entry = entries.first { it.path != "manifest.json" }
+                manifest = manifest.replaceFirst(entry.bytes().sha256(), "00".repeat(32))
             }
             InvalidPackageCase.DUPLICATE_ARCHIVE_ENTRY -> {
-                val duplicate = entries.first { it.path == "i18n/en.json" }
+                val duplicate = entries.first { it.path == "i18n/en.properties" }
                 entries += FixtureArchiveEntry(duplicate.path, duplicate.bytes())
             }
             InvalidPackageCase.PATH_TRAVERSAL_ENTRY ->
@@ -107,17 +127,18 @@ object PluginPackageFixtures {
 
     private fun createFixture(): PluginPackageFixture {
         val payloadEntries = listOf(
-            FixtureArchiveEntry("ui/classes.dex", "ui-fixture".encodeToByteArray()),
-            FixtureArchiveEntry("runtime/classes.dex", "runtime-fixture".encodeToByteArray()),
+            FixtureArchiveEntry("runtime/main.jar", mainJar(descriptorJson())),
+            FixtureArchiveEntry("runtime/provider.jar", classJar("Provider")),
+            FixtureArchiveEntry("runtime/extractor.jar", classJar("Extractor")),
+            FixtureArchiveEntry("runtime/custom.jar", classJar("Custom")),
             FixtureArchiveEntry("data/profile.json", "{}".encodeToByteArray()),
-            FixtureArchiveEntry("i18n/en.json", "{}".encodeToByteArray()),
+            FixtureArchiveEntry("i18n/en.properties", "backend.name=Fixture\n".encodeToByteArray()),
         )
         val files = payloadEntries.joinToString(",") { entry ->
-            val bytes = entry.bytes()
-            "{\"path\":\"${entry.path}\",\"sha256\":\"${bytes.sha256()}\",\"size\":${bytes.size}}"
+            "{\"path\":\"${entry.path}\",\"sha256\":\"${entry.bytes().sha256()}\"}"
         }
         val manifest = """
-            {"format":{"major":2,"minor":0},"package":{"publisherId":"dev.ghostlock","packageId":"testkit-four-role","versionCode":1,"versionName":"Testkit","variant":"android-arm64"},"target":{"platform":"ANDROID","architecture":"ARM64","abi":"arm64-v8a","minimumPlatformVersion":31,"dataOnly":false},"api":{"runtime":{"major":2,"builtAgainstMinor":0,"minimumHostMinor":0},"ui":{"major":2,"builtAgainstMinor":0,"minimumHostMinor":0}},"files":[$files],"payloads":{"ui":{"code":["ui/classes.dex"]},"runtime":{"code":["runtime/classes.dex"],"nativeLibraries":[]}},"resources":[{"id":"profile","kind":"DOCUMENT","path":"data/profile.json","schemaId":"ghostlock.profile","schemaVersion":{"major":1,"minor":0},"executable":false}],"i18n":{"namespace":"dev.ghostlock.testkit-four-role","defaultLocale":"en","bundles":[{"locale":"en","path":"i18n/en.json"}]},"components":[{"kind":"BACKEND","id":"backend","uiEntryClass":"dev.ghostlock.BackendUi","runtimeEntryClass":"dev.ghostlock.BackendRuntime","resources":[],"dependencies":[],"exports":[],"hostOperations":[],"backendKey":"ghostlock.backend","selectionPolicy":"SELECTABLE","executionDomains":["APP"],"abortPolicy":"COOPERATIVE","providerSlots":[{"id":"physical","required":true,"contractId":"ghostlock.physical","contractVersion":{"major":1,"minMinor":0,"maxMinor":0}}]},{"kind":"BACKEND_PROVIDER","id":"provider","uiEntryClass":"dev.ghostlock.ProviderUi","runtimeEntryClass":"dev.ghostlock.ProviderRuntime","resources":["profile"],"dependencies":[],"exports":[],"staticExports":[{"id":"physical","contractId":"ghostlock.physical","contractVersion":{"major":1,"minor":0},"outputs":[{"outputId":"profile","resourceId":"profile"}]}],"hostOperations":[],"providerBinding":{"parent":{"publisherId":"dev.ghostlock","packageId":"testkit-four-role","componentId":"backend"},"slotId":"physical","contractId":"ghostlock.physical","contractVersion":{"major":1,"minor":0},"physicalStaticExportId":"physical"},"jobs":[]},{"kind":"TOOL","id":"extractor","resources":[],"dependencies":[],"exports":[],"staticExports":[],"hostOperations":[],"jobs":[{"id":"extract","entryClass":"dev.ghostlock.ExtractorJob","inputs":[],"outputs":[{"id":"document","kind":"DOCUMENT","schemaId":"ghostlock.profile","schemaVersion":{"major":1,"minor":0}}]}]},{"kind":"CUSTOM_EXECUTOR","id":"custom","uiEntryClass":"dev.ghostlock.CustomUi","runtimeEntryClass":"dev.ghostlock.CustomRuntime","resources":[],"dependencies":[],"exports":[],"hostOperations":[],"languages":["lua"],"webUiSupport":true}]}
+            {"format":{"major":2,"minor":0},"plugin":{"id":"dev.ghostlock.fixture","versionCode":1,"versionName":"Fixture"},"target":{"platform":"ANDROID","architecture":"ARM64","minimumPlatformVersion":31},"hostApi":{"major":2,"minMinor":0},"files":[$files],"main":{"id":"main","loading":"REQUIRED","dependencies":[],"codeRoots":["runtime/main.jar"],"extensionPoints":[{"id":"dev.ghostlock.fixture.provider","beanClass":"dev.ghostlock.fixture.ProviderBean","cardinality":"MANY"}],"extensions":[{"point":"ghostlock.backend","id":"backend","properties":{"uiFactoryClass":"dev.ghostlock.fixture.BackendUiFactory","operationSurfaceIds":[{"pluginId":"dev.ghostlock.fixture","localId":"attack"}],"primaryRunOperation":{"surfaceId":{"pluginId":"dev.ghostlock.fixture","localId":"attack"},"operationId":{"localId":"run"}}}},{"point":"ghostlock.operationSurface","id":"attack","properties":{"surfaceId":{"pluginId":"dev.ghostlock.fixture","localId":"attack"},"serviceInterface":"dev.ghostlock.fixture.AttackOperations","dispatcherClass":"dev.ghostlock.fixture.AttackDispatcher","descriptorResource":"$DESCRIPTOR_PATH"}}],"services":[{"interfaceClass":"dev.ghostlock.fixture.AttackOperations","implementationClass":"dev.ghostlock.fixture.AttackService","scope":"RUN_SESSION"}],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[{"namespace":"dev.ghostlock.fixture.messages","path":"i18n/en.properties"}]},"content":[{"id":"provider","loading":"OPTIONAL","dependencies":[{"pluginId":"dev.ghostlock.fixture","moduleId":"main","version":{"minVersionCode":1,"maxVersionCode":1}}],"codeRoots":["runtime/provider.jar"],"extensionPoints":[],"extensions":[{"point":"dev.ghostlock.fixture.provider","id":"physical","properties":{"uiFactoryClass":"dev.ghostlock.fixture.ProviderUi"}}],"services":[],"stateComponents":[],"nativeLibraries":[],"resources":[{"id":"profile","path":"data/profile.json","mediaType":"application/json"}],"i18n":[]},{"id":"extractor","loading":"OPTIONAL","dependencies":[{"pluginId":"dev.ghostlock.fixture","moduleId":"main","version":{"minVersionCode":1}}],"codeRoots":["runtime/extractor.jar"],"extensionPoints":[],"extensions":[{"point":"ghostlock.preparationTool","id":"extract","properties":{"entryClass":"dev.ghostlock.fixture.ExtractorEntry","requestClass":"dev.ghostlock.fixture.ExtractorRequest"}},{"point":"ghostlock.extractor","id":"extractor","properties":{"catalogClass":"dev.ghostlock.fixture.ExtractorCatalog","preparationToolExtensionId":"extract","operationSurfaceId":{"pluginId":"dev.ghostlock.fixture","localId":"attack"}}}],"services":[],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[]},{"id":"custom","loading":"OPTIONAL","dependencies":[{"pluginId":"dev.ghostlock.fixture","moduleId":"main","version":{"minVersionCode":1}}],"codeRoots":["runtime/custom.jar"],"extensionPoints":[],"extensions":[{"point":"ghostlock.customExecutor","id":"custom","properties":{"uiFactoryClass":"dev.ghostlock.fixture.CustomUiFactory","runtimeEntryClass":"dev.ghostlock.fixture.CustomRuntime"}}],"services":[],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[]}]}
         """.trimIndent()
         val entries = ArrayList<FixtureArchiveEntry>(payloadEntries.size + 1)
         entries += FixtureArchiveEntry("manifest.json", manifest.encodeToByteArray())
@@ -125,11 +146,36 @@ object PluginPackageFixtures {
         return PluginPackageFixture(manifest, entries, null)
     }
 
+    private fun descriptorJson(): String =
+        """{"id":{"pluginId":"dev.ghostlock.fixture","localId":"attack"},"displayNameKey":"attack.surface","serviceInterface":"dev.ghostlock.fixture.AttackOperations","operations":[{"id":"run","displayNameKey":"attack.run","domains":["APP"],"requestType":{"kind":"PLUGIN_DTO","type":{"pluginId":"dev.ghostlock.fixture","moduleId":"main","className":"dev.ghostlock.fixture.RunRequest"},"nullable":false},"successValueType":{"kind":"PLUGIN_DTO","type":{"pluginId":"dev.ghostlock.fixture","moduleId":"main","className":"dev.ghostlock.fixture.AttackResult"},"nullable":false}}]}"""
+
+    private fun mainJar(descriptor: String): ByteArray = StoredZip.encode(
+        listOf(
+            FixtureArchiveEntry(DESCRIPTOR_PATH, descriptor.encodeToByteArray()),
+            FixtureArchiveEntry("dev/ghostlock/fixture/Fake.class", byteArrayOf(0xCA.toByte(), 0xFE.toByte())),
+        ),
+    )
+
+    private fun classJar(name: String): ByteArray = StoredZip.encode(
+        listOf(FixtureArchiveEntry("dev/ghostlock/fixture/$name.class", byteArrayOf(1, 2, 3))),
+    )
+
+    private fun replaceFileHash(manifest: String, path: String, hash: String): String {
+        val marker = "{\"path\":\"$path\",\"sha256\":\""
+        val start = manifest.indexOf(marker)
+        check(start >= 0)
+        val hashStart = start + marker.length
+        return manifest.replaceRange(hashStart, hashStart + 64, hash)
+    }
+
     private fun replaceManifest(entries: MutableList<FixtureArchiveEntry>, manifest: String) {
         val index = entries.indexOfFirst { it.path == "manifest.json" }
         check(index >= 0)
         entries[index] = FixtureArchiveEntry("manifest.json", manifest.encodeToByteArray())
     }
+
+    private const val DESCRIPTOR_PATH =
+        "META-INF/ghostlock/operation-descriptors/dev.ghostlock.fixture_main_attack.json"
 }
 
 private object StoredZip {
@@ -189,11 +235,26 @@ private object StoredZip {
         return output.toByteArray()
     }
 
-    private data class CentralEntry(val name: ByteArray, val size: Int, val crc: Long, val offset: Int)
+    private data class CentralEntry(
+        val name: ByteArray,
+        val size: Int,
+        val crc: Long,
+        val offset: Int,
+    )
+}
+
+private fun ByteArray.zipEntry(path: String): ByteArray? {
+    ZipInputStream(ByteArrayInputStream(this)).use { input ->
+        while (true) {
+            val entry = input.nextEntry ?: return null
+            if (entry.name == path) return input.readBytes()
+        }
+    }
 }
 
 private fun ByteArray.sha256(): String =
-    MessageDigest.getInstance("SHA-256").digest(this).joinToString("") { "%02x".format(it) }
+    MessageDigest.getInstance("SHA-256").digest(this)
+        .joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
 private fun ByteArrayOutputStream.littleShort(value: Int) {
     write(value and 0xff)

@@ -303,7 +303,7 @@ class GhostLockPluginPackagePluginTest {
         val schema = Path.of(requireNotNull(System.getProperty("ghostlock.repository.root")))
             .resolve(
                 "tools/engineering/openspec/changes/plugin-sdk-v2-exact-design/" +
-                    "schemas/plugin-package-v2-decision06.schema.json",
+                    "schemas/plugin-package-v2.schema.json",
             )
         Files.writeString(
             project.resolve("build.gradle.kts"),
@@ -395,20 +395,20 @@ class GhostLockPluginPackagePluginTest {
             file("i18n/en.json", "{}"),
         ).joinToString(",")
         return """
-            {"format":{"major":2,"minor":0},"package":{"publisherId":"dev.ghostlock","packageId":"fixture","versionCode":1,"versionName":"Fixture","variant":"android-arm64"},"target":{"platform":"ANDROID","architecture":"ARM64","abi":"arm64-v8a","minimumPlatformVersion":31,"dataOnly":false},"api":{"runtime":{"major":2,"builtAgainstMinor":0,"minimumHostMinor":0},"ui":{"major":2,"builtAgainstMinor":0,"minimumHostMinor":0}},"files":[$files],"payloads":{"ui":{"code":["ui/classes.dex","ui/classes2.dex"]},"runtime":{"code":["runtime/classes.dex"],"nativeLibraries":[]}},"resources":[],"i18n":{"namespace":"dev.ghostlock.fixture","defaultLocale":"en","bundles":[{"locale":"en","path":"i18n/en.json"}]},"components":[{"kind":"BACKEND","id":"backend","uiEntryClass":"dev.ghostlock.FixtureUi","runtimeEntryClass":"dev.ghostlock.FixtureRuntime","resources":[],"dependencies":[],"exports":[],"hostOperations":[],"backendKey":"ghostlock.fixture","selectionPolicy":"SELECTABLE","executionDomains":["APP"],"abortPolicy":"COOPERATIVE","providerSlots":[]}]}
+            {"format":{"major":2,"minor":0},"plugin":{"id":"dev.ghostlock.fixture","versionCode":1,"versionName":"Fixture"},"target":{"platform":"ANDROID","architecture":"ARM64","minimumPlatformVersion":31},"hostApi":{"major":2,"minMinor":0},"files":[$files],"main":{"id":"main","loading":"REQUIRED","dependencies":[],"codeRoots":["ui/classes.dex","ui/classes2.dex","runtime/classes.dex"],"extensionPoints":[],"extensions":[],"services":[],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[{"namespace":"dev.ghostlock.fixture","path":"i18n/en.json"}]},"content":[]}
         """.trimIndent()
     }
 
     private fun dataOnlyManifest(): String {
         val files = listOf(file("data/profile.json", "{}"), file("i18n/en.json", "{}")).joinToString(",")
         return """
-            {"format":{"major":2,"minor":0},"package":{"publisherId":"dev.ghostlock","packageId":"fixture","versionCode":1,"versionName":"Fixture","variant":"universal"},"target":{"platform":"UNIVERSAL","architecture":"UNIVERSAL","abi":"universal","minimumPlatformVersion":0,"dataOnly":true},"api":{"runtime":{"major":2,"builtAgainstMinor":0,"minimumHostMinor":0},"ui":{"major":2,"builtAgainstMinor":0,"minimumHostMinor":0}},"files":[$files],"payloads":{},"resources":[{"id":"profile","kind":"DOCUMENT","path":"data/profile.json","schemaId":"ghostlock.profile","schemaVersion":{"major":1,"minor":0},"executable":false}],"i18n":{"namespace":"dev.ghostlock.fixture","defaultLocale":"en","bundles":[{"locale":"en","path":"i18n/en.json"}]},"components":[{"kind":"TOOL","id":"profiles","resources":["profile"],"dependencies":[],"exports":[],"staticExports":[{"id":"profiles","contractId":"ghostlock.profiles","contractVersion":{"major":1,"minor":0},"outputs":[{"outputId":"profile","resourceId":"profile"}]}],"hostOperations":[],"jobs":[]}]}
+            {"format":{"major":2,"minor":0},"plugin":{"id":"dev.ghostlock.fixture","versionCode":1,"versionName":"Fixture"},"target":{"platform":"UNIVERSAL","architecture":"UNIVERSAL"},"hostApi":{"major":2,"minMinor":0},"files":[$files],"main":{"id":"main","loading":"REQUIRED","dependencies":[],"codeRoots":[],"extensionPoints":[],"extensions":[],"services":[],"stateComponents":[],"nativeLibraries":[],"resources":[{"id":"profile","path":"data/profile.json","mediaType":"application/json"}],"i18n":[{"namespace":"dev.ghostlock.fixture","path":"i18n/en.json"}]},"content":[]}
         """.trimIndent()
     }
 
     private fun file(path: String, text: String): String {
         val bytes = text.encodeToByteArray()
-        return "{\"path\":\"$path\",\"sha256\":\"${sha256(bytes)}\",\"size\":${bytes.size}}"
+        return "{\"path\":\"$path\",\"sha256\":\"${sha256(bytes)}\"}"
     }
 
     private fun repackInReverse(archive: Path): ByteArray {

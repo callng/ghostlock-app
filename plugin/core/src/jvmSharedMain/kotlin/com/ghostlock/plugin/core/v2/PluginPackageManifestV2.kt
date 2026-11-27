@@ -4,39 +4,37 @@ import kotlinx.serialization.json.JsonObject
 
 data class PluginPackageManifestV2(
     val format: ContractVersionModel,
-    val packageInfo: PackageInfoModel,
+    val plugin: PluginInfoModel,
     val target: TargetModel,
-    val api: ApiCompatibilityModel,
+    val hostApi: HostApiRangeModel,
     val files: List<FileModel>,
-    val payloads: PayloadsModel,
-    val resources: List<ResourceModel>,
-    val i18n: I18nModel,
-    val components: List<ComponentModel>,
+    val main: ModuleModel,
+    val content: List<ModuleModel>,
     internal val source: JsonObject,
-)
+) {
+    val modules: List<ModuleModel> = listOf(main) + content
+}
 
 data class ExactPackageObjectModel(
-    val packageInfo: PackageInfoModel,
+    val plugin: PluginInfoModel,
     val target: TargetModel,
     val semanticContentRoot: String,
 )
 
-data class ExactComponentObjectModel(
+data class ExactModuleObjectModel(
     val exactPackage: ExactPackageObjectModel,
-    val componentId: String,
-    val kind: ComponentKindModel,
+    val moduleId: String,
+    val loading: ModuleLoadingModel,
 )
 
 data class ContractVersionModel(val major: Int, val minor: Int)
 
-data class ContractVersionRangeModel(val major: Int, val minMinor: Int, val maxMinor: Int)
-
-data class PackageInfoModel(
-    val publisherId: String,
-    val packageId: String,
+data class PluginInfoModel(
+    val id: String,
     val versionCode: Long,
     val versionName: String,
-    val variant: String,
+    val name: String?,
+    val vendor: String?,
 )
 
 enum class PlatformModel { ANDROID, DESKTOP_LINUX, DESKTOP_MACOS, DESKTOP_WINDOWS, UNIVERSAL }
@@ -46,247 +44,229 @@ enum class ArchitectureModel { ARM64, ARMV7, X86, X86_64, UNIVERSAL }
 data class TargetModel(
     val platform: PlatformModel,
     val architecture: ArchitectureModel,
-    val abi: String,
-    val minimumPlatformVersion: Int,
-    val dataOnly: Boolean,
+    val minimumPlatformVersion: Int?,
 )
 
-data class ApiSideModel(
+data class HostApiRangeModel(
     val major: Int,
-    val builtAgainstMinor: Int,
-    val minimumHostMinor: Int,
+    val minMinor: Int,
+    val maxMinor: Int?,
 )
 
-data class ApiCompatibilityModel(val runtime: ApiSideModel, val ui: ApiSideModel)
+data class FileModel(
+    val path: String,
+    val sha256: String,
+)
 
-data class FileModel(val path: String, val sha256: String, val size: Long)
+data class PluginVersionRangeModel(
+    val minVersionCode: Long,
+    val maxVersionCode: Long?,
+)
 
-data class PayloadsModel(val ui: CodePayloadModel?, val runtime: RuntimePayloadModel?)
+data class DependencyModel(
+    val pluginId: String,
+    val moduleId: String?,
+    val version: PluginVersionRangeModel,
+)
 
-data class CodePayloadModel(val code: List<String>)
+enum class ModuleLoadingModel { REQUIRED, OPTIONAL }
 
-data class RuntimePayloadModel(
-    val code: List<String>,
+data class ModuleModel(
+    val id: String,
+    val loading: ModuleLoadingModel,
+    val target: TargetModel?,
+    val dependencies: List<DependencyModel>,
+    val codeRoots: List<String>,
+    val extensionPoints: List<ExtensionPointModel>,
+    val extensions: List<ExtensionModel>,
+    val services: List<ServiceModel>,
+    val stateComponents: List<StateComponentModel>,
     val nativeLibraries: List<NativeLibraryModel>,
+    val resources: List<ResourceModel>,
+    val i18n: List<I18nBundleModel>,
+)
+
+enum class ExtensionPointCardinalityModel { ONE, ZERO_OR_ONE, MANY }
+
+data class ExtensionPointModel(
+    val id: String,
+    val interfaceClass: String?,
+    val beanClass: String?,
+    val cardinality: ExtensionPointCardinalityModel,
+)
+
+data class ExtensionModel(
+    val point: String,
+    val id: String,
+    val implementationClass: String?,
+    val properties: JsonObject,
+    val order: Int?,
+    val coreProperties: CoreExtensionPropertiesModel?,
+)
+
+enum class ServiceScopeModel { HOST, PLUGIN, UI_SESSION, PREPARATION_SESSION, RUN_SESSION }
+
+data class ServiceModel(
+    val interfaceClass: String,
+    val implementationClass: String,
+    val scope: ServiceScopeModel,
+)
+
+data class StateComponentModel(
+    val id: String,
+    val implementationClass: String,
+    val stateClass: String,
+    val storage: String,
 )
 
 data class NativeLibraryModel(
+    val logicalName: String,
     val path: String,
-    val abi: String,
-    val elfClass: Int,
-    val elfMachine: Int,
-    val soname: String,
-    val neededLibraries: List<String>,
+    val platform: PlatformModel,
+    val architecture: ArchitectureModel,
+    val elfClass: Int?,
+    val elfMachine: Int?,
 )
 
-sealed interface ResourceModel {
-    val id: String
-    val path: String
-    val executable: Boolean
-}
+data class ResourceModel(
+    val id: String,
+    val path: String,
+    val mediaType: String?,
+)
 
-data class DocumentResourceModel(
-    override val id: String,
-    override val path: String,
-    val schemaId: String,
-    val schemaVersion: ContractVersionModel,
-) : ResourceModel {
-    override val executable: Boolean = false
-}
-
-data class ArtifactResourceModel(
-    override val id: String,
-    override val path: String,
-    val artifactKind: String,
-    val target: TargetModel,
-) : ResourceModel {
-    override val executable: Boolean = false
-}
-
-data class WebBundleResourceModel(
-    override val id: String,
-    override val path: String,
-    val entryPath: String,
-) : ResourceModel {
-    override val executable: Boolean = true
-}
-
-data class SourceResourceModel(
-    override val id: String,
-    override val path: String,
-    val sourceKindId: String,
-) : ResourceModel {
-    override val executable: Boolean = false
-}
-
-enum class PassiveResourceKind { NOTICE, PASSIVE_DATA }
-
-data class PassiveResourceModel(
-    override val id: String,
-    override val path: String,
-    val kind: PassiveResourceKind,
-) : ResourceModel {
-    override val executable: Boolean = false
-}
-
-data class I18nModel(
+data class I18nBundleModel(
     val namespace: String,
-    val defaultLocale: String,
-    val bundles: List<I18nBundleModel>,
+    val path: String,
 )
 
-data class I18nBundleModel(val locale: String, val path: String)
-
-data class StableComponentSelectorModel(
-    val publisherId: String,
-    val packageId: String,
-    val componentId: String,
+data class AdmittedPluginPackageV2(
+    val manifest: PluginPackageManifestV2,
+    val operationSurfaces: List<OperationSurfaceDeclarationModel>,
 )
 
-enum class DependencyModeModel { CAPABILITY, STATIC }
-
-data class DependencyModel(
-    val slotId: String,
-    val required: Boolean,
-    val mode: DependencyModeModel,
-    val target: StableComponentSelectorModel,
-    val exportId: String,
-    val contractId: String,
-    val contractVersion: ContractVersionRangeModel,
+data class OperationSurfaceIdModel(
+    val pluginId: String,
+    val localId: String,
 )
 
-enum class CapabilityVisibilityModel { DEPENDENCY, CUSTOM_CALLABLE }
+data class OperationRefModel(
+    val surfaceId: OperationSurfaceIdModel,
+    val operationId: String,
+)
 
-data class OperationModel(
+data class PluginTypeIdModel(
+    val pluginId: String,
+    val moduleId: String,
+    val className: String,
+)
+
+enum class OperationDomainModel { APP, SHIZUKU_SHELL, DESKTOP_CHILD }
+
+enum class BuiltinOperationTypeModel {
+    UNIT,
+    BOOLEAN,
+    INT8,
+    INT16,
+    INT32,
+    INT64,
+    UINT8,
+    UINT16,
+    UINT32,
+    UINT64,
+    FLOAT32,
+    FLOAT64,
+    DECIMAL,
+    STRING,
+    BYTES,
+}
+
+sealed interface OperationTypeModel {
+    val nullable: Boolean
+
+    data class Builtin(
+        val kind: BuiltinOperationTypeModel,
+        override val nullable: Boolean,
+    ) : OperationTypeModel
+
+    data class ListType(
+        val element: OperationTypeModel,
+        override val nullable: Boolean,
+    ) : OperationTypeModel
+
+    data class StringMapType(
+        val value: OperationTypeModel,
+        override val nullable: Boolean,
+    ) : OperationTypeModel
+
+    data class PluginDto(
+        val id: PluginTypeIdModel,
+        override val nullable: Boolean,
+    ) : OperationTypeModel
+
+    data class ConfigurationRefType(
+        val valueType: PluginTypeIdModel,
+        override val nullable: Boolean,
+    ) : OperationTypeModel
+
+    data class ArtifactRefType(
+        override val nullable: Boolean,
+    ) : OperationTypeModel
+}
+
+data class OperationDeclarationModel(
     val id: String,
-    val requestSchema: String,
-    val responseSchema: String,
+    val displayNameKey: String,
+    val domains: Set<OperationDomainModel>,
+    val requestType: OperationTypeModel,
+    val successValueType: OperationTypeModel,
 )
 
-data class CapabilityExportModel(
-    val id: String,
-    val contractId: String,
-    val contractVersion: ContractVersionModel,
-    val visibility: Set<CapabilityVisibilityModel>,
+data class OperationSurfaceDeclarationModel(
+    val id: OperationSurfaceIdModel,
+    val displayNameKey: String,
+    val serviceInterface: String,
+    val operations: List<OperationDeclarationModel>,
+)
+
+data class ConfigurationTypeIdModel(
+    val ownerPluginId: String,
+    val localId: String,
+)
+
+sealed interface CoreExtensionPropertiesModel
+
+data class BackendExtensionBeanModel(
+    val uiFactoryClass: String,
+    val operationSurfaceIds: List<OperationSurfaceIdModel>,
+    val primaryRunOperation: OperationRefModel,
+) : CoreExtensionPropertiesModel
+
+data class PreparationToolBeanModel(
     val entryClass: String,
-    val operations: List<OperationModel>,
-)
+    val requestClass: String,
+    val reportClass: String?,
+) : CoreExtensionPropertiesModel
 
-data class StaticOutputModel(val outputId: String, val resourceId: String)
+data class ExtractorBeanModel(
+    val catalogClass: String,
+    val preparationToolExtensionId: String,
+    val operationSurfaceId: OperationSurfaceIdModel,
+) : CoreExtensionPropertiesModel
 
-data class StaticExportModel(
-    val id: String,
-    val contractId: String,
-    val contractVersion: ContractVersionModel,
-    val outputs: List<StaticOutputModel>,
-)
+data object ConfigurationTypeBeanModel : CoreExtensionPropertiesModel
 
-data class HostOperationModel(
-    val slotId: String,
-    val contractId: String,
-    val contractVersion: ContractVersionRangeModel,
-)
+data class ConfigurationExchangeBeanModel(
+    val configurationTypeId: ConfigurationTypeIdModel,
+) : CoreExtensionPropertiesModel
 
-enum class IoKindModel { DOCUMENT, ARTIFACT }
+data class CustomExecutorBeanModel(
+    val uiFactoryClass: String,
+    val runtimeEntryClass: String,
+) : CoreExtensionPropertiesModel
 
-sealed interface IoDeclarationModel {
-    val id: String
-    val kind: IoKindModel
-}
-
-data class DocumentIoModel(
-    override val id: String,
-    val schemaId: String,
-    val schemaVersion: ContractVersionModel,
-) : IoDeclarationModel {
-    override val kind: IoKindModel = IoKindModel.DOCUMENT
-}
-
-data class ArtifactIoModel(
-    override val id: String,
-    val artifactKind: String,
-    val target: TargetModel,
-) : IoDeclarationModel {
-    override val kind: IoKindModel = IoKindModel.ARTIFACT
-}
-
-data class JobModel(
-    val id: String,
-    val entryClass: String,
-    val inputs: List<IoDeclarationModel>,
-    val outputs: List<IoDeclarationModel>,
-)
-
-data class ProviderSlotModel(
-    val id: String,
-    val required: Boolean,
-    val contractId: String,
-    val contractVersion: ContractVersionRangeModel,
-)
-
-data class ProviderBindingModel(
-    val parent: StableComponentSelectorModel,
-    val slotId: String,
-    val contractId: String,
-    val contractVersion: ContractVersionModel,
-    val physicalStaticExportId: String?,
-)
-
-enum class ComponentKindModel { BACKEND, BACKEND_PROVIDER, TOOL, CUSTOM_EXECUTOR }
-
-data class ComponentCommonModel(
-    val id: String,
-    val uiEntryClass: String?,
-    val runtimeEntryClass: String?,
-    val resources: List<String>,
-    val dependencies: List<DependencyModel>,
-    val exports: List<CapabilityExportModel>,
-    val hostOperations: List<HostOperationModel>,
-)
-
-sealed interface ComponentModel {
-    val kind: ComponentKindModel
-    val common: ComponentCommonModel
-}
-
-enum class BackendSelectionPolicyModel { SELECTABLE, HIDDEN }
-
-enum class ExecutionDomainModel { APP, SHIZUKU_SHELL }
-
-enum class AbortPolicyModel { BEFORE_EXECUTE_ONLY, COOPERATIVE }
-
-data class BackendComponentModel(
-    override val common: ComponentCommonModel,
-    val backendKey: String,
-    val selectionPolicy: BackendSelectionPolicyModel,
-    val executionDomains: Set<ExecutionDomainModel>,
-    val abortPolicy: AbortPolicyModel,
-    val providerSlots: List<ProviderSlotModel>,
-) : ComponentModel {
-    override val kind: ComponentKindModel = ComponentKindModel.BACKEND
-}
-
-data class ProviderComponentModel(
-    override val common: ComponentCommonModel,
-    val staticExports: List<StaticExportModel>,
-    val providerBinding: ProviderBindingModel,
-    val jobs: List<JobModel>,
-) : ComponentModel {
-    override val kind: ComponentKindModel = ComponentKindModel.BACKEND_PROVIDER
-}
-
-data class ToolComponentModel(
-    override val common: ComponentCommonModel,
-    val staticExports: List<StaticExportModel>,
-    val jobs: List<JobModel>,
-) : ComponentModel {
-    override val kind: ComponentKindModel = ComponentKindModel.TOOL
-}
-
-data class CustomExecutorComponentModel(
-    override val common: ComponentCommonModel,
-    val languages: Set<String>,
-    val webUiSupport: Boolean,
-) : ComponentModel {
-    override val kind: ComponentKindModel = ComponentKindModel.CUSTOM_EXECUTOR
-}
+data class OperationSurfaceBeanModel(
+    val surfaceId: OperationSurfaceIdModel,
+    val serviceInterface: String,
+    val dispatcherClass: String,
+    val descriptorResource: String,
+) : CoreExtensionPropertiesModel

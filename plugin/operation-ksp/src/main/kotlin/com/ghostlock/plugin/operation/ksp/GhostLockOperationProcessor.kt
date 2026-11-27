@@ -189,6 +189,7 @@ private class GhostLockOperationProcessor(
         const val SURFACE_SIMPLE_NAME = "GhostLockOperationSurface"
         const val PLUGIN_ID_OPTION = "ghostlock.pluginId"
         const val MODULE_ID_OPTION = "ghostlock.moduleId"
-        val STABLE_CODE = Regex("[A-Za-z0-9][A-Za-z0-9._:/-]*")
+        // Canonical manifest identifier grammar: plugin-package-v2.schema.json#/$defs/id.
+        val STABLE_CODE = Regex("[A-Za-z][A-Za-z0-9_.-]{0,127}")
     }
 }

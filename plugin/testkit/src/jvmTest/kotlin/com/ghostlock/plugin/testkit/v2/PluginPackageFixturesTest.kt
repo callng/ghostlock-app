@@ -1,17 +1,19 @@
 package com.ghostlock.plugin.testkit.v2
 
-import com.ghostlock.plugin.core.v2.BackendComponentModel
-import com.ghostlock.plugin.core.v2.CustomExecutorComponentModel
+import com.ghostlock.plugin.core.v2.BackendExtensionBeanModel
+import com.ghostlock.plugin.core.v2.CustomExecutorBeanModel
+import com.ghostlock.plugin.core.v2.ExtractorBeanModel
+import com.ghostlock.plugin.core.v2.ModuleLoadingModel
+import com.ghostlock.plugin.core.v2.OperationSurfaceBeanModel
 import com.ghostlock.plugin.core.v2.PluginMetadataCodecV2
-import com.ghostlock.plugin.core.v2.ProviderComponentModel
-import com.ghostlock.plugin.core.v2.ToolComponentModel
+import com.ghostlock.plugin.core.v2.PreparationToolBeanModel
+import com.networknt.schema.InputFormat
+import com.networknt.schema.SchemaRegistry
+import com.networknt.schema.dialect.Dialects
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
-import com.networknt.schema.InputFormat
-import com.networknt.schema.SchemaRegistry
-import com.networknt.schema.dialect.Dialects
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -21,38 +23,57 @@ import kotlin.test.assertTrue
 
 class PluginPackageFixturesTest {
     @Test
-    fun validArchiveContainsAllFourRolesAndDeclaredFiles() {
-        val fixture = PluginPackageFixtures.validFourRoleManifestArchive()
-        val manifest = PluginMetadataCodecV2.decodeManifest(fixture.manifestJson)
+    fun validArchiveContainsModularDescriptorAndDeclaredFiles() {
+        val fixture = PluginPackageFixtures.validModularManifestArchive()
+        val admitted = PluginMetadataCodecV2.admitManifest(
+            fixture.manifestJson,
+            fixture::operationDescriptor,
+        )
+        val manifest = admitted.manifest
 
-        assertEquals(4, manifest.components.size)
+        assertEquals(4, manifest.modules.size)
+        assertEquals(ModuleLoadingModel.REQUIRED, manifest.main.loading)
+        assertTrue(manifest.content.all { it.loading == ModuleLoadingModel.OPTIONAL })
         assertEquals(FixtureProofScope.METADATA_AND_ARCHIVE_SHAPE, fixture.proofScope)
-        assertIs<BackendComponentModel>(manifest.components[0])
-        assertIs<ProviderComponentModel>(manifest.components[1])
-        assertIs<ToolComponentModel>(manifest.components[2])
-        assertIs<CustomExecutorComponentModel>(manifest.components[3])
+        assertIs<BackendExtensionBeanModel>(manifest.main.extensions[0].coreProperties)
+        assertIs<OperationSurfaceBeanModel>(manifest.main.extensions[1].coreProperties)
+        assertIs<PreparationToolBeanModel>(manifest.content[1].extensions[0].coreProperties)
+        assertIs<ExtractorBeanModel>(manifest.content[1].extensions[1].coreProperties)
+        assertIs<CustomExecutorBeanModel>(manifest.content[2].extensions.single().coreProperties)
+        assertEquals("run", admitted.operationSurfaces.single().operations.single().id)
         assertEquals(fixture.entries.map { it.path }, fixture.archiveBytes().zipEntryNames())
         manifest.files.forEach { file ->
             val bytes = fixture.entries.single { it.path == file.path }.bytes()
-            assertEquals(file.size, bytes.size.toLong())
             assertEquals(file.sha256, bytes.sha256())
         }
     }
 
     @Test
-    fun parserStageInvalidFixturesFailClosed() {
+    fun parserAndSemanticInvalidFixturesFailClosed() {
         listOf(
             InvalidPackageCase.DUPLICATE_JSON_KEY,
             InvalidPackageCase.UNKNOWN_JSON_MEMBER,
-            InvalidPackageCase.MISSING_PAYLOAD_FILE,
+            InvalidPackageCase.MISSING_CODE_ROOT,
             InvalidPackageCase.DUPLICATE_FILE_DECLARATION,
-            InvalidPackageCase.PROVIDER_CONTRACT_MISMATCH,
-            InvalidPackageCase.WRONG_TARGET_ABI,
+            InvalidPackageCase.BACKEND_SURFACE_MISMATCH,
+            InvalidPackageCase.OPERATION_SERVICE_SCOPE,
         ).forEach { invalidCase ->
             val fixture = PluginPackageFixtures.invalid(invalidCase)
             assertFailsWith<IllegalArgumentException>(invalidCase.name) {
                 PluginMetadataCodecV2.decodeManifest(fixture.manifestJson)
             }
+        }
+    }
+
+    @Test
+    fun descriptorAdmissionRejectsGeneratedDeclarationDrift() {
+        val fixture = PluginPackageFixtures.invalid(InvalidPackageCase.OPERATION_DESCRIPTOR_MISMATCH)
+
+        assertFailsWith<IllegalArgumentException> {
+            PluginMetadataCodecV2.admitManifest(
+                fixture.manifestJson,
+                fixture::operationDescriptor,
+            )
         }
     }
 
@@ -65,7 +86,7 @@ class PluginPackageFixturesTest {
         assertNotEquals(first.sha256, actual)
 
         val duplicate = PluginPackageFixtures.invalid(InvalidPackageCase.DUPLICATE_ARCHIVE_ENTRY)
-        assertEquals(2, duplicate.archiveBytes().zipEntryNames().count { it == "i18n/en.json" })
+        assertEquals(2, duplicate.archiveBytes().zipEntryNames().count { it == "i18n/en.properties" })
 
         val traversal = PluginPackageFixtures.invalid(InvalidPackageCase.PATH_TRAVERSAL_ENTRY)
         assertTrue("../escape" in traversal.archiveBytes().zipEntryNames())
@@ -77,30 +98,47 @@ class PluginPackageFixturesTest {
 
     @Test
     fun fixtureByteArraysAreDefensiveCopies() {
-        val fixture = PluginPackageFixtures.validFourRoleManifestArchive()
+        val fixture = PluginPackageFixtures.validModularManifestArchive()
         val entry = fixture.entries.first()
         val first = entry.bytes()
         first.fill(0)
         assertNotEquals(first.toList(), entry.bytes().toList())
     }
 
-
     @Test
-    fun approvedSchemaStrictParserAndSemanticValidatorUseTheSameFixtures() {
+    fun canonicalSchemaStrictParserAndSemanticValidatorUseTheSameFixtures() {
         val schemaPath = requireNotNull(System.getProperty("ghostlock.plugin.v2.schema.source"))
         val schema = SchemaRegistry.withDialect(Dialects.getDraft202012())
             .getSchema(File(schemaPath).readText(), InputFormat.JSON)
-        val valid = PluginPackageFixtures.validFourRoleManifestArchive()
+        val valid = PluginPackageFixtures.validModularManifestArchive()
         assertTrue(schema.validate(valid.manifestJson, InputFormat.JSON).isEmpty())
-        PluginMetadataCodecV2.decodeManifest(valid.manifestJson)
+        PluginMetadataCodecV2.admitManifest(valid.manifestJson, valid::operationDescriptor)
 
         val unknown = PluginPackageFixtures.invalid(InvalidPackageCase.UNKNOWN_JSON_MEMBER)
         assertTrue(schema.validate(unknown.manifestJson, InputFormat.JSON).isNotEmpty())
-        assertFailsWith<IllegalArgumentException> { PluginMetadataCodecV2.decodeManifest(unknown.manifestJson) }
+        assertFailsWith<IllegalArgumentException> {
+            PluginMetadataCodecV2.decodeManifest(unknown.manifestJson)
+        }
 
-        val crossReference = PluginPackageFixtures.invalid(InvalidPackageCase.MISSING_PAYLOAD_FILE)
+        val crossReference = PluginPackageFixtures.invalid(InvalidPackageCase.MISSING_CODE_ROOT)
         assertTrue(schema.validate(crossReference.manifestJson, InputFormat.JSON).isEmpty())
-        assertFailsWith<IllegalArgumentException> { PluginMetadataCodecV2.decodeManifest(crossReference.manifestJson) }
+        assertFailsWith<IllegalArgumentException> {
+            PluginMetadataCodecV2.decodeManifest(crossReference.manifestJson)
+        }
+
+        val unsupportedNativePlatform = valid.manifestJson
+            .replaceFirst(
+                "\"target\":{\"platform\":\"ANDROID\",\"architecture\":\"ARM64\",\"minimumPlatformVersion\":31}",
+                "\"target\":{\"platform\":\"DESKTOP_MACOS\",\"architecture\":\"X86_64\"}",
+            )
+            .replaceFirst(
+                "\"nativeLibraries\":[],\"resources\":[],\"i18n\":[{\"namespace\":\"dev.ghostlock.fixture.messages\",\"path\":\"i18n/en.properties\"}]",
+                "\"nativeLibraries\":[{\"logicalName\":\"fixture\",\"path\":\"i18n/en.properties\",\"platform\":\"DESKTOP_MACOS\",\"architecture\":\"X86_64\"}],\"resources\":[],\"i18n\":[]",
+            )
+        assertTrue(schema.validate(unsupportedNativePlatform, InputFormat.JSON).isNotEmpty())
+        assertFailsWith<IllegalArgumentException> {
+            PluginMetadataCodecV2.decodeManifest(unsupportedNativePlatform)
+        }
     }
 }
 
@@ -116,4 +154,5 @@ private fun ByteArray.zipEntryNames(): List<String> {
 }
 
 private fun ByteArray.sha256(): String =
-    MessageDigest.getInstance("SHA-256").digest(this).joinToString("") { "%02x".format(it) }
+    MessageDigest.getInstance("SHA-256").digest(this)
+        .joinToString("") { "%02x".format(it.toInt() and 0xff) }

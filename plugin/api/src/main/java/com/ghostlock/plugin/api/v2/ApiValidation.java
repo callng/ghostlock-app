@@ -16,6 +16,8 @@ import java.util.regex.Pattern;
 final class ApiValidation {
     private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
     private static final Pattern STABLE_CODE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._:/-]*");
+    // Canonical manifest identifier grammar: plugin-package-v2.schema.json#/$defs/id.
+    private static final Pattern MANIFEST_ID = Pattern.compile("[A-Za-z][A-Za-z0-9_.-]{0,127}");
     private static final Pattern JVM_CLASS_NAME = Pattern.compile(
             "[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)+");
 
@@ -46,6 +48,14 @@ final class ApiValidation {
         text(value, name);
         if (!STABLE_CODE.matcher(value).matches()) {
             throw new IllegalArgumentException(name + " is not a stable code");
+        }
+        return value;
+    }
+
+    static String manifestId(String value, String name) {
+        text(value, name);
+        if (!MANIFEST_ID.matcher(value).matches()) {
+            throw new IllegalArgumentException(name + " is not a canonical manifest identifier");
         }
         return value;
     }

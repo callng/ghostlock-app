@@ -2,7 +2,7 @@
 
 ## 0. Authority
 
-本设计展开[决策06](../plugin-architecture/design.md#p-backend-x-002-decision-06)，并随该决策于2026-11-26获用户明确认可。当前canonical schema/source继续对应已实现旧v2；`schemas/plugin-package-v2-decision06.schema.json`仍是未被构建消费的目标，只能在§12.2对应model/fixtures/ABI批中切换，不做旧v2兼容adapter，也不以批准记录冒充已实施。
+本设计展开[决策06](../plugin-architecture/design.md#p-backend-x-002-decision-06)，并随该决策于2026-11-26获用户明确认可。§12.2第4批实施后，`schemas/plugin-package-v2.schema.json`已切换为本设计的canonical schema/source，原target草案文件随切换删除；不做旧v2兼容adapter，也不以批准记录冒充尚未实施的Host或真实插件能力。
 
 本设计只采用IntelliJ式Plugin/Content Module/Dependency/Extension Point/Extension/Service/Persistent State，并给出GhostLock真实consumer所需的最小公开合同；不恢复facet、grant、通用capability、Object Store或全局generation。
 

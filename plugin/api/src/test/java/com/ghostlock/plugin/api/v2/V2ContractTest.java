@@ -82,6 +82,16 @@ public final class V2ContractTest {
     }
 
     @Test
+    public void stableCodesUseCanonicalManifestIdentifierGrammar() {
+        assertEquals("A" + "x".repeat(127),
+                ApiValidation.manifestId("A" + "x".repeat(127), "value"));
+        for (String invalid : List.of("1value", "a:b", "a/b", "A" + "x".repeat(128))) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> ApiValidation.manifestId(invalid, "value"));
+        }
+    }
+
+    @Test
     public void verifiedWebBundleRetainsEntryPathAndExactDigest() {
         TargetVariant target = new TargetVariant(
                 PluginPlatform.ANDROID, PluginArchitecture.ARM64,
