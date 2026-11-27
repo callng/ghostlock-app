@@ -6,6 +6,7 @@ import org.gradle.api.tasks.TaskAction
 plugins {
     `java-library`
     id("org.jetbrains.kotlin.jvm")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 abstract class VerifyApiDumpTask : DefaultTask() {
@@ -47,8 +48,10 @@ tasks.withType<JavaCompile>().configureEach {
 
 dependencies {
     api(kotlin("stdlib"))
+    api("org.jetbrains.kotlinx:kotlinx-serialization-core:1.12.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation(kotlin("reflect"))
+    testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
 }
 
 val generatedV2ApiDump = layout.buildDirectory.file("reports/api/plugin-api-v2.txt")

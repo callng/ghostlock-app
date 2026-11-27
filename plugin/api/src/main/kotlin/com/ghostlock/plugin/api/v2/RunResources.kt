@@ -1,7 +1,9 @@
 package com.ghostlock.plugin.api.v2
 
+import kotlinx.serialization.Serializable
 import kotlin.reflect.KClass
 
+@Serializable
 data class ConfigurationTypeId(
     val ownerPluginId: String,
     val localId: String,
@@ -12,6 +14,7 @@ data class ConfigurationTypeId(
     }
 }
 
+@Serializable
 data class ConfigurationRecordId(
     val value: String,
 ) {
@@ -20,6 +23,7 @@ data class ConfigurationRecordId(
     }
 }
 
+@Serializable
 data class ConfigurationRef<T : Any>(
     val recordId: ConfigurationRecordId,
     val typeId: ConfigurationTypeId,
@@ -47,6 +51,7 @@ interface ConfigurationType<T : Any> {
     fun validate(value: T): List<ConfigurationIssue>
 }
 
+@Serializable
 data class ArtifactRef(
     val id: String,
     val kind: String,

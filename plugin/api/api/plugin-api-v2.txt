@@ -1,6 +1,8 @@
 # GhostLock plugin API v2 public ABI
 
 TYPE com.ghostlock.plugin.api.v2.ArtifactRef class public final
+  FIELD public static final com.ghostlock.plugin.api.v2.ArtifactRef$Companion Companion
+  CTOR public ArtifactRef(int,java.lang.String,java.lang.String,java.lang.String,kotlinx.serialization.internal.SerializationConstructorMarker)
   CTOR public ArtifactRef(java.lang.String,java.lang.String,java.lang.String)
   METHOD public final java.lang.String component1()
   METHOD public final java.lang.String component2()
@@ -23,6 +25,11 @@ TYPE com.ghostlock.plugin.api.v2.ArtifactRef class public final
   KOTLIN_FUNCTION equals(VALUE:other:kotlin.Any?:optional=false:vararg=false):kotlin.Boolean:suspend=false:typeParameters=[]
   KOTLIN_FUNCTION hashCode():kotlin.Int:suspend=false:typeParameters=[]
   KOTLIN_FUNCTION toString():kotlin.String:suspend=false:typeParameters=[]
+
+TYPE com.ghostlock.plugin.api.v2.ArtifactRef$Companion class public static final
+  CTOR public Companion(kotlin.jvm.internal.DefaultConstructorMarker)
+  METHOD public final kotlinx.serialization.KSerializer<com.ghostlock.plugin.api.v2.ArtifactRef> serializer()
+  KOTLIN_FUNCTION serializer():kotlinx.serialization.KSerializer<com.ghostlock.plugin.api.v2.ArtifactRef>:suspend=false:typeParameters=[]
 
 TYPE com.ghostlock.plugin.api.v2.BackendEntryPoint interface public abstract
   METHOD public abstract com.ghostlock.plugin.api.v2.BackendRun createRun(com.ghostlock.plugin.api.v2.BackendRunContext) throws com.ghostlock.plugin.api.v2.PluginException
@@ -164,6 +171,8 @@ TYPE com.ghostlock.plugin.api.v2.ConfigurationIssue class public final
   KOTLIN_FUNCTION toString():kotlin.String:suspend=false:typeParameters=[]
 
 TYPE com.ghostlock.plugin.api.v2.ConfigurationRecordId class public final
+  FIELD public static final com.ghostlock.plugin.api.v2.ConfigurationRecordId$Companion Companion
+  CTOR public ConfigurationRecordId(int,java.lang.String,kotlinx.serialization.internal.SerializationConstructorMarker)
   CTOR public ConfigurationRecordId(java.lang.String)
   METHOD public final java.lang.String component1()
   METHOD public final com.ghostlock.plugin.api.v2.ConfigurationRecordId copy(java.lang.String)
@@ -179,8 +188,15 @@ TYPE com.ghostlock.plugin.api.v2.ConfigurationRecordId class public final
   KOTLIN_FUNCTION hashCode():kotlin.Int:suspend=false:typeParameters=[]
   KOTLIN_FUNCTION toString():kotlin.String:suspend=false:typeParameters=[]
 
+TYPE com.ghostlock.plugin.api.v2.ConfigurationRecordId$Companion class public static final
+  CTOR public Companion(kotlin.jvm.internal.DefaultConstructorMarker)
+  METHOD public final kotlinx.serialization.KSerializer<com.ghostlock.plugin.api.v2.ConfigurationRecordId> serializer()
+  KOTLIN_FUNCTION serializer():kotlinx.serialization.KSerializer<com.ghostlock.plugin.api.v2.ConfigurationRecordId>:suspend=false:typeParameters=[]
+
 TYPE com.ghostlock.plugin.api.v2.ConfigurationRef class public final
+  FIELD public static final com.ghostlock.plugin.api.v2.ConfigurationRef$Companion Companion
   CTOR public ConfigurationRef(com.ghostlock.plugin.api.v2.ConfigurationRecordId,com.ghostlock.plugin.api.v2.ConfigurationTypeId,java.lang.String)
+  CTOR public ConfigurationRef(int,com.ghostlock.plugin.api.v2.ConfigurationRecordId,com.ghostlock.plugin.api.v2.ConfigurationTypeId,java.lang.String,kotlinx.serialization.internal.SerializationConstructorMarker)
   METHOD public final com.ghostlock.plugin.api.v2.ConfigurationRecordId component1()
   METHOD public final com.ghostlock.plugin.api.v2.ConfigurationTypeId component2()
   METHOD public final java.lang.String component3()
@@ -204,6 +220,11 @@ TYPE com.ghostlock.plugin.api.v2.ConfigurationRef class public final
   KOTLIN_FUNCTION hashCode():kotlin.Int:suspend=false:typeParameters=[]
   KOTLIN_FUNCTION toString():kotlin.String:suspend=false:typeParameters=[]
 
+TYPE com.ghostlock.plugin.api.v2.ConfigurationRef$Companion class public static final
+  CTOR public Companion(kotlin.jvm.internal.DefaultConstructorMarker)
+  METHOD public final kotlinx.serialization.KSerializer<com.ghostlock.plugin.api.v2.ConfigurationRef<T>> serializer(kotlinx.serialization.KSerializer<T>)
+  KOTLIN_FUNCTION serializer(VALUE:typeSerial0:kotlinx.serialization.KSerializer<T>:optional=false:vararg=false):kotlinx.serialization.KSerializer<com.ghostlock.plugin.api.v2.ConfigurationRef<T>>:suspend=false:typeParameters=[0:T:INVARIANT:reified=false:bounds=kotlin.Any?]
+
 TYPE com.ghostlock.plugin.api.v2.ConfigurationType interface public abstract
   METHOD public abstract com.ghostlock.plugin.api.v2.ConfigurationTypeId getId()
   METHOD public abstract kotlin.reflect.KClass<T> getValueClass()
@@ -214,6 +235,8 @@ TYPE com.ghostlock.plugin.api.v2.ConfigurationType interface public abstract
   KOTLIN_FUNCTION validate(VALUE:value:T:optional=false:vararg=false):kotlin.collections.List<com.ghostlock.plugin.api.v2.ConfigurationIssue>:suspend=false:typeParameters=[]
 
 TYPE com.ghostlock.plugin.api.v2.ConfigurationTypeId class public final
+  FIELD public static final com.ghostlock.plugin.api.v2.ConfigurationTypeId$Companion Companion
+  CTOR public ConfigurationTypeId(int,java.lang.String,java.lang.String,kotlinx.serialization.internal.SerializationConstructorMarker)
   CTOR public ConfigurationTypeId(java.lang.String,java.lang.String)
   METHOD public final java.lang.String component1()
   METHOD public final java.lang.String component2()
@@ -232,6 +255,11 @@ TYPE com.ghostlock.plugin.api.v2.ConfigurationTypeId class public final
   KOTLIN_FUNCTION equals(VALUE:other:kotlin.Any?:optional=false:vararg=false):kotlin.Boolean:suspend=false:typeParameters=[]
   KOTLIN_FUNCTION hashCode():kotlin.Int:suspend=false:typeParameters=[]
   KOTLIN_FUNCTION toString():kotlin.String:suspend=false:typeParameters=[]
+
+TYPE com.ghostlock.plugin.api.v2.ConfigurationTypeId$Companion class public static final
+  CTOR public Companion(kotlin.jvm.internal.DefaultConstructorMarker)
+  METHOD public final kotlinx.serialization.KSerializer<com.ghostlock.plugin.api.v2.ConfigurationTypeId> serializer()
+  KOTLIN_FUNCTION serializer():kotlinx.serialization.KSerializer<com.ghostlock.plugin.api.v2.ConfigurationTypeId>:suspend=false:typeParameters=[]
 
 TYPE com.ghostlock.plugin.api.v2.ContractVersion record public final
   RECORD_COMPONENTS int major,int minor

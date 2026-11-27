@@ -1,11 +1,13 @@
 package com.ghostlock.plugin.api.v2
 
+import java.util.AbstractMap.SimpleImmutableEntry
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
-import java.util.AbstractMap.SimpleImmutableEntry
 
 class OperationContractsTest {
     @Test
@@ -194,6 +196,19 @@ class OperationContractsTest {
             setOf("artifact", "checkArtifact", "checkConfiguration", "configuration", "getExecutionDomain"),
             methods.keys,
         )
+    }
+
+    @Test
+    fun frozenReferencesUseGeneratedKotlinSerialization() {
+        val configuration = ConfigurationRef<String>(
+            ConfigurationRecordId("profile"),
+            ConfigurationTypeId("dev.example", "profile"),
+            "11".repeat(32),
+        )
+        val artifact = ArtifactRef("payload", "ko", "22".repeat(32))
+
+        assertEquals(configuration, Json.decodeFromString<ConfigurationRef<String>>(Json.encodeToString(configuration)))
+        assertEquals(artifact, Json.decodeFromString<ArtifactRef>(Json.encodeToString(artifact)))
     }
 
     @Test
