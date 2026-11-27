@@ -1,38 +1,69 @@
 ## ADDED Requirements
 
-### Requirement: Custom is one execution plugin, not a family of script components
+### Requirement: Custom is one executor extension
 
-The system SHALL permit at most one active `CUSTOM_EXECUTOR` component in a catalog generation. It SHALL own Lua and JavaScript engines, editor/runtime Compose UI, script input handling, capability bridging, and optional WebUI hosting. User scripts and WebUI bundles SHALL be input Artifacts, not plugin packages or component kinds.
+The `ghostlock.customExecutor` point SHALL resolve at most one active extension in a PluginSet. Lua/JavaScript/WebUI bundles SHALL be Artifact inputs, not plugins or component kinds.
 
-#### Scenario: The catalog has zero or multiple Custom Executors
+#### Scenario: Selection is absent or ambiguous
 
-- **WHEN** Custom selection is absent or ambiguous
-- **THEN** the Custom entry is explicitly `NOT_READY` and the Host does not choose by package order.
+- **WHEN** zero or multiple executors remain active
+- **THEN** Custom is not ready and Host does not choose by install order.
 
-#### Scenario: A script calls another backend plugin
+Custom UI SHALL build one run draft containing script, execution domain, surface selection and configuration/artifact refs. `AllCompatible` SHALL freeze every compatible active surface; `Explicit` SHALL only reduce the frozen closure and SHALL NOT represent a permission grant. Host SHALL execute the draft through the same APP/SHIZUKU/Desktop transport and terminal lifecycle as Backend.
 
-- **WHEN** the session directory contains a compatible `CUSTOM_CALLABLE` capability exported by that plugin
-- **THEN** Lua or JavaScript invokes it through the versioned descriptor/value/handle bridge without importing the provider's private classes or asking the Host to perform its native call.
+#### Scenario: Custom runs under Shizuku
 
-### Requirement: Custom exposes explicit low-level capabilities
+- **WHEN** the selected script requests a shell-domain NativeMemory operation
+- **THEN** Host materializes the Custom and selected surface-provider closure in the shell workspace before invoking the single Custom runtime entry.
 
-The system SHALL provide a standard raw-memory capability capable of bounded reads and writes at an explicitly selected address space, target, and absolute address, plus separately identified owned-region allocation/query/free. The contract SHALL expose width, alignment, endianness, partial transfer, and native-error facts and SHALL NOT imply rollback of arbitrary writes.
+### Requirement: Custom calls the same public operations as plugins
 
-#### Scenario: A script writes a specified address
+The `ghostlock.operationSurface` point SHALL enumerate public operations generated from explicitly annotated typed interfaces. Every Backend SHALL contribute at least one surface. Custom SHALL call those same implementations through generated dynamic dispatchers; no `scriptVisible` flag or script-only implementation surface SHALL exist.
 
-- **WHEN** the user supplies a target, absolute address, and bytes/scalar and the selected plugin export supports that address space
-- **THEN** the call reaches the exporting plugin's Kotlin/native implementation through the raw-memory handle and returns exact transfer/error facts; the Host does not own or reinterpret the pointer.
+#### Scenario: Script writes an address
 
-#### Scenario: A session closes after an arbitrary write
+- **WHEN** a Backend surface explicitly exports a NativeMemory or JNA-backed address-write operation
+- **THEN** Custom invokes it through OperationRegistry, the exporting plugin Kotlin/native performs the call and returns exact facts, and Host does not own the pointer or promise rollback.
 
-- **WHEN** the Custom RunHost and capability handles are destroyed
-- **THEN** owned allocations are closed according to their contract, but external/process/device/kernel memory changes are not claimed to have been reverted.
+### Requirement: Dynamic values preserve native identities exactly
 
-### Requirement: Custom WebUI and execution use a typed bridge
+Operation values SHALL represent signed, unsigned and decimal values canonically without JavaScript Number precision loss. Large files and streams SHALL use frozen Artifact references rather than raw dynamic values.
 
-The system SHALL display a script bundle's declared WebUI under the Custom Executor's Compose UI in the UI process and SHALL execute its Lua/JavaScript in the Custom RunHost. The two sides SHALL exchange only typed message values and artifact references through the Custom Executor-owned bridge.
+#### Scenario: JavaScript writes a 64-bit address
 
-#### Scenario: WebUI sends an execution request
+- **WHEN** a script passes an address above JavaScript's exact Number range
+- **THEN** the tagged unsigned-decimal value reaches the typed ULong request exactly before the Backend calls JNA.
 
-- **WHEN** WebUI JavaScript posts a valid typed message
-- **THEN** the Custom Executor validates and translates it into its script/session model; neither the Web page nor the Host obtains arbitrary JVM reflection, JNA objects, or private plugin instances.
+### Requirement: Operation outcomes preserve external effects
+
+Typed and dynamic callers SHALL receive the same completed/refused/failed/cancelled/unknown outcome and external-effect state. Host SHALL NOT automatically retry an operation.
+
+#### Scenario: Process dies after entering native code
+
+- **WHEN** no valid plugin outcome returns after native entry
+- **THEN** the call and enclosing Custom run report UNKNOWN effect without claiming rollback or retrying the write.
+
+OperationRegistry SHALL record run-local invocation id, operation ref, terminal, effect and stable reason code without recording arguments or results. Host SHALL compose these facts with the Custom terminal and cleanup report.
+
+#### Scenario: Concurrent calls finish out of order
+
+- **WHEN** the second invocation completes first
+- **THEN** both facts retain their original invocation ids and exact outcomes without exposing address or byte arguments.
+
+### Requirement: WebUI uses the Custom-owned operation bridge
+
+WebUI SHALL submit the same OperationCall through the Custom Executor message bridge. It SHALL NOT receive JVM reflection, service instances, JNA objects or Host-private paths.
+
+#### Scenario: WebUI invokes an operation
+
+- **WHEN** a valid tagged request references a frozen surface
+- **THEN** Custom forwards it through OperationRegistry and returns the dynamic OperationOutcome.
+
+### Requirement: Extractor catalogs bind exact public operations
+
+Extractors SHALL publish content/algorithm catalogs whose entries carry complete surface/operation identities. Admission SHALL require each operation result type to match the declared configuration type.
+
+#### Scenario: Script invokes an extractor algorithm
+
+- **WHEN** Custom selects an algorithm from an Extractor's published content table
+- **THEN** the catalog's exact surface/operation reference invokes the same typed algorithm implementation used by normal preparation and returns the declared typed result without an intermediate configuration file.

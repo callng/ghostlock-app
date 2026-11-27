@@ -1,44 +1,28 @@
 ## ADDED Requirements
 
-### Requirement: A verified multi-component plugin package
+### Requirement: Plugin packaging follows installed-directory semantics
 
-The system SHALL distribute plugins as ordinary editable `.glplugin.zip` archives whose manifest lists the SHA-256 of every non-manifest regular file and may declare multiple `BACKEND`, `BACKEND_PROVIDER`, `TOOL`, and `CUSTOM_EXECUTOR` components. ZIP bytes, ZIP byte size, payload byte size, and compression layout SHALL NOT be package identity fields, and the verifier SHALL NOT impose the rejected fixed archive/entry/manifest/expanded-file limits.
+The system SHALL distribute ordinary editable `.glplugin.zip` archives and install them as expanded version/target directories containing descriptor, code, resources and native files. Runtime SHALL use the installed directory, not require a retained source ZIP or whole-ZIP hash.
 
-#### Scenario: Equivalent content is repacked
+#### Scenario: Equivalent archive is repacked
 
-- **WHEN** entry order, timestamps, compression method, or ZIP comments change while manifest-declared file bytes remain identical
-- **THEN** component/file identity remains identical, ZIP CRC remains a container check only, and no whole-ZIP SHA-256 is required.
+- **WHEN** ZIP order, timestamp or compression changes while declared file bytes/hashes do not
+- **THEN** plugin identity and installed content remain equivalent; CRC is only a container check.
 
-#### Scenario: One archive groups a backend and its provider
+### Requirement: Descriptor supports IntelliJ-style modules and dependencies
 
-- **WHEN** one archive declares a backend and one mutually bound provider component
-- **THEN** both enter the same atomic installed package object while remaining distinct components with distinct UI/runtime entries and lifecycle roles.
+A Plugin SHALL declare id/versionCode/API/target and complete main/content module fragments. Each fragment SHALL own its dependencies, code, points/extensions, services/state and native/resources/i18n. Main/REQUIRED closure failure SHALL make the plugin unavailable; OPTIONAL failure SHALL skip the whole fragment. Dependency ranges SHALL compare inclusive integer versionCode values separately from Host API ranges.
 
-#### Scenario: A code-bearing logical release supports several targets
+#### Scenario: Extractor is absent
 
-- **WHEN** the publisher produces Android ARM64, ARMv7, x86, x86_64, or desktop variants
-- **THEN** each target is a separate thin archive for the same logical release and the installer selects only target-compatible variants; a data-only release may be universal.
+- **WHEN** a backend optional extractor-integration module depends on it
+- **THEN** core backend remains available and only that integration is not loaded.
 
-#### Scenario: A package uses multidex
+### Requirement: Builtin and external plugins share PluginManager
 
-- **WHEN** its UI or runtime payload requires more than one DEX
-- **THEN** the corresponding ordered payload code list admits all declared DEX files and the verifier rejects missing, extra, duplicate, or unhashed code rather than limiting the package to one DEX.
+Builtin seed and externally installed plugins SHALL use the same descriptor, dependency, extension, service, state and classloading path. Differences SHALL be limited to seed/default enabled/removable/update-source policy.
 
-### Requirement: Builtin and imported packages share the runtime path
+#### Scenario: External plugin is installed
 
-The system SHALL pass builtin seed and imported archives through the same verifier, immutable object store, catalog, component resolver, UI loader, and runtime loader. Their differences SHALL be limited to provenance, initial trust, seed reconciliation, update source, and disable/uninstall policy.
-
-#### Scenario: The APK is installed for the first time
-
-- **WHEN** the catalog has not reached READY
-- **THEN** the builtin index is idempotently admitted through the ordinary installer before selection or execution is published, and builtin implementation/native classes are not merged into the Host runtime path.
-
-#### Scenario: A user imports code
-
-- **WHEN** an imported archive passes structural and integrity checks but no publisher-authentication scheme exists
-- **THEN** it is recorded as `USER_IMPORT_UNVERIFIED`; file hashes establish exact integrity but do not claim publisher authenticity, and any executable payload remains `NOT_GRANTED` until a separate explicit high-risk execution grant.
-
-#### Scenario: Imported executable trust changes
-
-- **WHEN** a user revokes a grant, or the package version or semantic content root changes
-- **THEN** the single execution-eligibility resolver rejects new UI, preparation, runtime, and Custom entry creation; a changed package does not inherit the old grant, while an already-cutoff run follows its frozen cancellation and cleanup semantics.
+- **WHEN** structural/integrity/compatibility checks pass
+- **THEN** it is treated as trusted installed code and becomes eligible in the next PluginSet without a separate execution-grant protocol.

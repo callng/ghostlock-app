@@ -634,10 +634,10 @@ JNA 与 process carrier 是两种 native 形态，不是新旧两条产品路径
 5. `P-BACKEND-CORE-001/批次02` 以“未批准、被取代”关闭，不执行旧69行；
 6. `P-BACKEND-X-002/决策01` 以未批准／未实施被决策02取代，完整机制只留研究沿革；
 7. `P-BACKEND-X-002/决策02` 虽曾获认可，但其filtered Custom、通用`ComponentContext`、Diagnose自用service registry及批次01 exact design在production前被新需求取代；旧240行ledger只留历史；
-8. `P-BACKEND-X-002/决策03`作者自检、独立审查及用户认可已完成；它保留唯一package catalog，分离preparation job、ordinary dependency view和privileged Custom capability directory，Custom可调用任意已加载plugin明确公开的raw-memory／operation能力；
-9. 当前只细化首个最小vertical且不复用旧exact合同：先以builtin Diagnose package的私有native直调建立package/catalog，完成`BXP3-B1`作者自检、独立critic与production批准gate后，再以data-only profile provider关闭“不重装APK更新输入”的当前痛点，并由真实Custom consumer冻结能力目录与raw-memory contract；
-10. 依据真实纵向证据逐批迁移43499、extractor、KO/43284、98260及其他架构；远期PC/OCI/TUF/toolchain/exporter按触发细化，不阻断较早批次；
-11. 依据最终plugin owner重新细化并审查 `P-UI-CORE-001/批次01` 的`:app:shared` KMP UI、App builtin catalogs→唯一`I18nRegistry`迁移、Compose Multiplatform非文本资源、`:app:android`／`:app:desktop`平台壳与feature/package迁移，再排定 `P-DIAG-NATIVE-001/批次02`；后续路径改变后重跑适用RunHost regression，真实process-kill、DataStore Android runtime、automatic-export真实设备/最终验收按原判据继续。
+8. `P-BACKEND-X-002/决策03–05`的历史审查、证据与未批准沿革保留，但现行架构语义由决策06取代；
+9. `P-BACKEND-X-002/决策06`采用IntelliJ-style Plugin/Content Module/Dependency/Extension/Service/Persistent State，只增加Compose、Configuration/Artifact、Preparation与BackendRunHost；
+10. 新SDK model通过后串行实现installer/scan/registry/disabled/PluginSet、ClassLoader/ExtensionArea/Services/State、UI、Configuration/Artifact/Preparation、RunHost，最后把Diagnose单线迁移并删除`diagnostic-v1`；
+11. 再依据真实纵向证据迁移43499/provider/extractor、KO/43284、98260和Custom；App仅在Host ports稳定后抽最小KMP plugin shell，远期PC/OCI/TUF/repository按consumer触发，不阻断较早批次。真实process-kill、DataStore Android runtime、automatic-export真实设备/最终验收按原判据继续。
 
 前序普通/AVD证据继续作为历史回归基线，但 BackendPackage cutover 后必须在最终树重跑对应 current gate；未重跑项保持 `NOT_RUN`，不因历史 PASS 自动继承。真实攻击 backend 继续断开。
 
@@ -658,7 +658,7 @@ JNA 与 process carrier 是两种 native 形态，不是新旧两条产品路径
 - P-RUN-X-001/批次02：已完成RunHost owner/package收口：Beads [gl-2q8](../runhost-foundations/design.md#record-gl-2q8)
 - P-RUN-X-001/批次03：共享controller与双域终结合同：Beads [gl-oaq](../runhost-foundations/design.md#record-gl-oaq)
 - P-RUN-X-001/批次04：已完成执行域命名：Beads [gl-i94](../runhost-foundations/design.md#record-gl-i94)
-- P-BACKEND-X-002/决策03：分平面插件与真实消费者：Beads [gl-sfg](../plugin-architecture/design.md#record-gl-sfg)
+- P-BACKEND-X-002/决策06：IntelliJ-style插件架构：OpenSpec [current authority](../plugin-architecture/design.md#p-backend-x-002-decision-06)
 - E-DOC-X-001：已完成旧权威收口沿革：Beads [gl-8zk](../archive/2026-11-21-workflow-history/design.md#record-gl-8zk)
 
 <a id="acceptance-gl-4tt"></a>
@@ -1083,7 +1083,7 @@ Android/AVD：
 
 <!-- migrated-source: 043fdf6a Beads gl-7yv description -->
 2026-11-21迁入的共享设计记录，不是新的执行任务。closed仅表示该记录收录完毕，不表示业务实现、新批准或门禁通过。
-已批准领域描述/配置边界保留。BackendDefinition/static registry与同APK Custom机制是B1前基线，已由plugin决策03和B1替代；BD-I3仅真实consumer触发，见gl-2zi。
+已批准领域描述/配置边界保留。BackendDefinition/static registry与同APK Custom机制是B1前基线，现行目标由plugin决策06取代；BD-I3仅真实consumer触发，见gl-2zi。
 
 <!-- migrated-source: design gl-7yv -->
 <!-- source: f882e670:docs/plan/backend-root-execution-unification-plan.md:L572-L647 -->

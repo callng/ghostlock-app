@@ -1,110 +1,145 @@
 ## ADDED Requirements
 
-### Requirement: Cross-component values are immutable and closed
+### Requirement: Configuration and Artifact services have distinct payload roles
 
-The system SHALL exchange only immutable `PluginValue` null/bool/signed/unsigned/decimal/string/bytes/list/object values plus Document/Artifact handles for larger or streamed content. Object keys SHALL be unique and deterministically ordered; implementation objects SHALL NOT cross component classloaders.
+ConfigurationManager SHALL manage typed importable/extracted/shared configuration; ArtifactManager SHALL manage file-backed large bytes. Neither service SHALL redefine plugin membership, dependencies or ordinary state.
 
-#### Scenario: A capability returns a plugin-private object
+Importer/Exporter SHALL be ordinary extensions bound to a configuration type or backend-owned point; Extractor/PreparationTool SHALL be able to save the same typed value directly.
 
-- **WHEN** an implementation attempts to return an arbitrary JVM, JNA or native wrapper instead of an SDK value/handle
-- **THEN** the boundary rejects it as contract violation and closes any partially created lease.
+#### Scenario: Extractor saves a typed profile
 
-### Requirement: One public codec owns the canonical value wire
+- **WHEN** an Extractor returns a valid configuration value
+- **THEN** ConfigurationManager stores it in the same typed view used for imported and package profiles without requiring an intermediate file.
 
-`:plugin:api` SHALL own the only canonical binary codec/bytes and lifecycle-scoped handle resolver used by Host transport, UI bridge, testkit and plugins. No layer SHALL copy a second canonical binary codec. The separately specified WebUI tagged JSON projection SHALL remain an explicit projection and SHALL NOT replace binary authority.
+ConfigurationManager SHALL expose typed record/ref/origin, validation, fork/delete, compare-revision selection and immutable run snapshot operations. Package-origin identity SHALL include plugin version/target/resource; package removal SHALL make that record unavailable without deleting user forks or silently reselecting another record.
 
-#### Scenario: A canonical value contains an Artifact descriptor
+#### Scenario: Selected data package is uninstalled
 
-- **WHEN** another lifecycle decodes that value
-- **THEN** the shared codec asks the current scoped resolver for a fresh authorized handle, fails closed on missing or mismatched identity, and never treats the descriptor as storage authority.
+- **WHEN** its owning PluginSet is replaced after uninstall
+- **THEN** the package record and selection become explicitly unavailable/missing while an existing run snapshot and user fork remain valid.
 
-### Requirement: Document and Artifact handles carry exact identity and caller-owned reads
+### Requirement: Plugins publish one formal operation surface
 
-The system SHALL expose schema/kind, content SHA-256, provenance, target facts and immutable object id. Each open SHALL return a new caller-close stream/channel; materialized files SHALL be read-only, lifecycle-bound leases and SHALL NOT transfer ownership of Host storage.
+The `ghostlock.operationSurface` point SHALL contain build-generated descriptors and dispatchers for explicitly annotated typed interfaces. Every Backend SHALL reference at least one such surface. The dispatcher and ordinary typed callers SHALL resolve the same RUN_SESSION service implementation; no script-only implementation or `scriptVisible` flag SHALL exist.
 
-#### Scenario: A handle content digest changes or its lease is closed
+#### Scenario: Custom calls memory service
 
-- **WHEN** reopen verification disagrees or a caller reads after close
-- **THEN** access fails closed and the stale/corrupt object cannot enter preparation or runtime.
+- **WHEN** a Backend explicitly annotates its NativeMemory or JNA-backed address-write method
+- **THEN** ordinary plugins can call its typed interface and Custom can call the generated dispatcher, while both reach the same plugin implementation and Host does not own the JNA object or pointer.
 
-### Requirement: Preparation publication is atomic
+#### Scenario: Private helper is not annotated
 
-The system SHALL create Document/Artifact outputs through a begin-write/publish/abort owner. Publish SHALL validate declared output id, schema/kind, target and content digest before returning an immutable handle; close without publish SHALL abort and remove only that owned transient.
+- **WHEN** the Backend contains an internal native helper absent from its annotated interface
+- **THEN** it does not appear in the generated descriptor and Custom cannot discover it by runtime reflection.
 
-#### Scenario: A job fails after writing half an output
+### Requirement: Operation generation and admission stay consistent
 
-- **WHEN** no successful publish occurs
-- **THEN** no catalog-visible handle is created and reverse cleanup removes the partial owned transient.
+The build processor SHALL reject operation signatures that cannot be represented by supported dynamic values or generated serializers. Semantic validation SHALL reject a missing operation, mismatched descriptor/interface/service, duplicate identity or non-RUN_SESSION surface before PluginSet construction.
 
-### Requirement: Host Object Store shares the object data plane, not management authority
+#### Scenario: Generated surface points to a UI service
 
-The system SHALL implement package resources, user imports, preparation outputs and runtime temporaries through one Host-owned Object Store. Plugins SHALL use the same handle, writer, batch and publisher contracts for every origin. Enumeration, lookup-by-id, deletion, pinning, retention, path management and GC SHALL remain Host-internal.
+- **WHEN** an operation contribution references a non-RUN_SESSION service
+- **THEN** semantic validation rejects the plugin before PluginSet construction.
 
-#### Scenario: A plugin asks to open an arbitrary object id
+### Requirement: Public operations use one typed method form
 
-- **WHEN** that object was not granted through its lifecycle context
-- **THEN** no public API performs the lookup or reveals whether the object exists.
+Each annotated method SHALL be a suspend function with exactly one serializable request and `OperationOutcome<Result>`. KSP SHALL reject overload identity, vararg, arbitrary generic, platform object, JNA object and pointer-wrapper signatures.
 
-### Requirement: Preparation records are persistent and content-bound
+#### Scenario: Plugin annotates a JNA Pointer return
 
-Host SHALL persist records binding exact producer/job, ordered input and parameter digests, outputs, provider revision and provenance. It SHALL separately bind the selected record to stable context and a plugin-declared selection slot. A later scoped UI restore SHALL issue fresh handles only after revalidation. A UI session revision SHALL prevent stale completion but SHALL NOT replace persistent cache facts.
+- **WHEN** the public method returns the JNA wrapper rather than an operation value DTO
+- **THEN** operation generation fails before packaging.
 
-#### Scenario: A prepared profile is reused after application restart
+Operation outcome factories and dispatch SHALL reject illegal completion/effect combinations rather than accepting contradictory plugin reports.
 
-- **WHEN** exact package roots, target, trust, ordered input/parameter digests and referenced output objects still match
-- **THEN** Host may restore the preparation record and issue fresh lifecycle handles without rerunning extraction; any mismatch makes the record stale rather than silently substituting another object.
+#### Scenario: Completed operation reports unknown effect
 
-#### Scenario: A persistent preparation record becomes stale
+- **WHEN** a plugin returns Completed with UNKNOWN effect
+- **THEN** validation reports plugin failure and the call is not presented as successful.
 
-- **WHEN** any package root, trust, target, input, parameter or output validation no longer matches
-- **THEN** Host atomically removes it from the reusable index and releases its output GC roots; retained audit metadata holds no object lease.
+### Requirement: Surface identities derive from plugin ownership
 
-#### Scenario: An object loses every authoritative reference
+The full surface identity SHALL be declaring plugin id plus local surface id. Operation ids SHALL be local to one surface, and calls SHALL always carry a complete OperationRef. No separate operation-version axis SHALL be added before a released compatibility need exists.
 
-- **WHEN** no package resource, preparation record, UI snapshot or active cutoff lease references it
-- **THEN** Host may collect it without exposing a plugin-visible delete or GC operation.
+#### Scenario: Two plugins declare a memory surface
 
-### Requirement: Ordinary and Custom capability discovery remain distinct
+- **WHEN** both use the same local surface and operation ids
+- **THEN** their declaring plugin ids keep the OperationRefs distinct.
 
-The system SHALL make `DependencyView` non-enumerable by manifest dependency id and distinguish callable capability bindings from immutable static Document/Artifact bindings. Custom `CapabilityDirectory` SHALL enumerate only trusted, target-compatible `CUSTOM_CALLABLE` capability exports frozen for that session.
+### Requirement: Operation types include ClassLoader ownership
 
-#### Scenario: Ordinary backend attempts global capability discovery
+Operation types SHALL use one explicit algebra for builtin scalar/bytes, nested List/StringMap, plugin DTO, typed ConfigurationRef and ArtifactRef. Plugin DTO identities SHALL include defining plugin id, module id and class name; build and admission SHALL reject ambiguous owners or serializers from another loader.
 
-- **WHEN** it lacks a declared dependency id
-- **THEN** no API reveals installed packages or Custom exports; only Custom Executor may enumerate its frozen directory.
+#### Scenario: Two dependencies contain the same class name
 
-### Requirement: Static dependency binding is code-free
+- **WHEN** both define `com.example.Profile`
+- **THEN** their PluginTypeIds remain distinct and an Extractor cannot satisfy one ConfigurationType with the other.
 
-Opening a capability SHALL return a lifecycle-bound handle with an exact descriptor and contract version. Opening a static dependency SHALL return only exact immutable Document/Artifact handles and SHALL NOT construct provider code.
+#### Scenario: Operation uses nested bytes and unsigned integers
 
-#### Scenario: A provider consumes a static profile pack
+- **WHEN** KSP processes `List<Map<String, ULong>>` and ByteArray fields
+- **THEN** descriptor, converter and admission use the same builtin/collection type tree without inventing a plugin owner.
 
-- **WHEN** its declared dependency mode is `STATIC`
-- **THEN** it receives the frozen exact resource handles and cannot invoke that slot as a capability.
+### Requirement: Extractor publishes content and algorithm metadata
 
-### Requirement: Raw memory is an explicit typed standard capability
+Each Extractor SHALL publish an ExtractionCatalog listing stable content ids, output configuration types, algorithms and the full surface/operation identity implementing each algorithm.
 
-The system SHALL define a standard raw-memory contract for address spaces, bounded absolute reads/writes, owned regions and partial-transfer/native-error facts. A checked SDK adapter SHALL own the generic exact export handle before exposing typed operations. Close SHALL release owned resources but SHALL NOT claim rollback of arbitrary completed writes.
+#### Scenario: Custom calls an extractor
 
-#### Scenario: Custom writes a specified kernel address
+- **WHEN** a script selects a catalog algorithm
+- **THEN** CustomRuntimeContext exposes the frozen read-only catalog, and OperationRegistry invokes its exact surface/operation reference and returns the typed algorithm result without requiring an intermediate file or a separate script implementation.
 
-- **WHEN** a trusted loaded export advertises writable kernel address space and the script requests an aligned bounded write
-- **THEN** the export performs or rejects the exact write and returns transferred length/native status; Host does not perform the native write or retain its pointer.
+#### Scenario: Two surfaces use the same operation id
 
-### Requirement: Unknown raw-memory cleanup remains auditable
+- **WHEN** Custom selects an Extractor algorithm whose operation id also exists on another surface
+- **THEN** its catalog surface id selects the declared dispatcher without name guessing.
 
-A child `FREE_UNKNOWN` SHALL never be retried. The first parent close SHALL surface aggregate cleanup failure preserving the uncertainty. The Host-owned generic capability handle SHALL retain the authoritative operation, token, completion, effect and close ledger; v2 SHALL expose no global cleanup-query SPI to plugins.
+### Requirement: Extractor callers share implementation, not instances
 
-#### Scenario: Region free returns an unknown effect before parent close
+Normal Preparation SHALL open and close a child operation RUN_SESSION inside its worker; Custom SHALL use its RunHost session. Both SHALL call the same typed algorithm implementation class without sharing an instance across lifecycles. Only the normal Preparation success path SHALL atomically publish a ConfigurationRecord.
 
-- **WHEN** the adapter records `FREE_UNKNOWN` and the caller later closes the parent
-- **THEN** the token is not retried, parent close cannot report silent success, and the aggregate cleanup failure plus Host capability ledger preserve the uncertain ownership fact.
+#### Scenario: Custom and Preparation invoke one algorithm
 
-### Requirement: Value resource limits are explicit and queryable
+- **WHEN** each caller selects the same catalog algorithm
+- **THEN** each session creates the same declared service implementation class, while only Preparation can publish its result.
 
-The system SHALL expose the current value depth/node/string/byte/encoded-size budget to callers, guarantee the SDK minimum budget, and use Document/Artifact handles above it. Resource exhaustion SHALL be a closed error without a partial capability or Host operation side effect.
+### Requirement: Extractor catalog types are admitted exactly
 
-#### Scenario: WebUI sends a value beyond the active budget
+Semantic validation SHALL require every algorithm operation to belong to its Extractor bean's surface and its success value type to equal the declared ConfigurationType value class.
 
-- **WHEN** depth or encoded size exceeds the session limits
-- **THEN** decoding fails before handler invocation and the Custom session remains governed by its declared error policy.
+#### Scenario: Extractor result type is wrong
+
+- **WHEN** an algorithm operation result class differs from its content ConfigurationType value class
+- **THEN** semantic validation rejects the plugin before PluginSet construction.
+
+### Requirement: Custom uses the normal run lifecycle
+
+Custom UI SHALL select script, execution domain, AllCompatible or Explicit surfaces, and configuration/artifact refs. Host SHALL freeze Custom plus the selected surface-provider dependency modules and immutable inputs, then use the normal run transport. Custom runtime SHALL use finite execute, at-most-once stop and reverse close.
+
+#### Scenario: Custom runs in shell domain
+
+- **WHEN** a selected operation surface requires SHIZUKU_SHELL execution
+- **THEN** RunHost materializes the exact Custom/surface-provider closure before calling the single Custom runtime entry.
+
+### Requirement: Operation domains constrain both call paths
+
+AllCompatible SHALL include surfaces with at least one operation compatible with the selected domain. Dynamic dispatch SHALL refuse incompatible operations before service entry, and the typed service contract SHALL recheck the same RunResources domain.
+
+#### Scenario: APP caller selects a shell-only operation
+
+- **WHEN** Custom or a typed caller invokes it in an APP run
+- **THEN** it returns REFUSED/NONE without entering JNA.
+
+### Requirement: Generated request guard validates frozen references first
+
+KSP SHALL generate a guard that recursively traverses supported DTO/List/StringMap request fields and checks every ConfigurationRef and ArtifactRef against side-effect-free RunResources membership before resolving the provider service.
+
+#### Scenario: Nested artifact is absent
+
+- **WHEN** a request DTO contains an unfrozen ArtifactRef inside a list
+- **THEN** dispatch returns REFUSED/NONE and does not construct or invoke the provider service or native code.
+
+#### Scenario: Repeated references disagree
+
+- **WHEN** the same record id appears with different type or digest
+- **THEN** the guard returns the corresponding mismatch; exact duplicates are checked once.

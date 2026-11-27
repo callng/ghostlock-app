@@ -1,0 +1,268 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ghostlock.dev/schema/draft/plugin-package-v2-decision06.schema.json",
+  "title": "GhostLock IntelliJ-style plugin descriptor draft",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "plugin",
+    "target",
+    "hostApi",
+    "files",
+    "main",
+    "content"
+  ],
+  "properties": {
+    "format": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["major", "minor"],
+      "properties": {
+        "major": { "const": 2 },
+        "minor": { "const": 0 }
+      }
+    },
+    "plugin": { "$ref": "#/$defs/plugin" },
+    "target": { "$ref": "#/$defs/target" },
+    "hostApi": { "$ref": "#/$defs/hostApiRange" },
+    "files": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/file" }
+    },
+    "main": { "$ref": "#/$defs/mainModule" },
+    "content": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/module" }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,127}$"
+    },
+    "className": {
+      "type": "string",
+      "pattern": "^[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)+$"
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\).+$"
+    },
+    "hostApiRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["major", "minMinor"],
+      "properties": {
+        "major": { "type": "integer", "minimum": 1 },
+        "minMinor": { "type": "integer", "minimum": 0 },
+        "maxMinor": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "pluginVersionRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["minVersionCode"],
+      "properties": {
+        "minVersionCode": { "type": "integer", "minimum": 1 },
+        "maxVersionCode": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "plugin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "versionCode", "versionName"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "versionCode": { "type": "integer", "minimum": 1 },
+        "versionName": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "vendor": { "type": "string" }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["platform", "architecture"],
+      "properties": {
+        "platform": {
+          "enum": ["ANDROID", "DESKTOP_LINUX", "DESKTOP_MACOS", "DESKTOP_WINDOWS", "UNIVERSAL"]
+        },
+        "architecture": {
+          "enum": ["ARM64", "ARMV7", "X86", "X86_64", "UNIVERSAL"]
+        },
+        "minimumPlatformVersion": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": { "$ref": "#/$defs/path" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pluginId", "version"],
+      "properties": {
+        "pluginId": { "$ref": "#/$defs/id" },
+        "moduleId": { "$ref": "#/$defs/id" },
+        "version": { "$ref": "#/$defs/pluginVersionRange" }
+      }
+    },
+    "mainModule": {
+      "allOf": [
+        { "$ref": "#/$defs/module" },
+        {
+          "properties": {
+            "loading": { "const": "REQUIRED" }
+          }
+        }
+      ]
+    },
+    "module": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "loading",
+        "dependencies",
+        "codeRoots",
+        "extensionPoints",
+        "extensions",
+        "services",
+        "stateComponents",
+        "nativeLibraries",
+        "resources",
+        "i18n"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "loading": { "enum": ["REQUIRED", "OPTIONAL"] },
+        "target": { "$ref": "#/$defs/target" },
+        "dependencies": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/dependency" }
+        },
+        "codeRoots": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/path" }
+        },
+        "extensionPoints": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/extensionPoint" }
+        },
+        "extensions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/extension" }
+        },
+        "services": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/service" }
+        },
+        "stateComponents": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/stateComponent" }
+        },
+        "nativeLibraries": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/nativeLibrary" }
+        },
+        "resources": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/resource" }
+        },
+        "i18n": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/i18n" }
+        }
+      }
+    },
+    "extensionPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "cardinality"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "interfaceClass": { "$ref": "#/$defs/className" },
+        "beanClass": { "$ref": "#/$defs/className" },
+        "cardinality": { "enum": ["ONE", "ZERO_OR_ONE", "MANY"] }
+      },
+      "oneOf": [
+        { "required": ["interfaceClass"] },
+        { "required": ["beanClass"] }
+      ]
+    },
+    "extension": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["point", "id", "properties"],
+      "properties": {
+        "point": { "$ref": "#/$defs/id" },
+        "id": { "$ref": "#/$defs/id" },
+        "implementationClass": { "$ref": "#/$defs/className" },
+        "properties": { "type": "object", "additionalProperties": true },
+        "order": { "type": "integer" }
+      }
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["interfaceClass", "implementationClass", "scope"],
+      "properties": {
+        "interfaceClass": { "$ref": "#/$defs/className" },
+        "implementationClass": { "$ref": "#/$defs/className" },
+        "scope": {
+          "enum": ["HOST", "PLUGIN", "UI_SESSION", "PREPARATION_SESSION", "RUN_SESSION"]
+        }
+      }
+    },
+    "stateComponent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "implementationClass", "stateClass", "storage"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "implementationClass": { "$ref": "#/$defs/className" },
+        "stateClass": { "$ref": "#/$defs/className" },
+        "storage": { "$ref": "#/$defs/id" }
+      }
+    },
+    "nativeLibrary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["logicalName", "path", "platform", "architecture"],
+      "properties": {
+        "logicalName": { "$ref": "#/$defs/id" },
+        "path": { "$ref": "#/$defs/path" },
+        "platform": { "enum": ["ANDROID", "DESKTOP_LINUX"] },
+        "architecture": { "enum": ["ARM64", "ARMV7", "X86", "X86_64"] },
+        "elfClass": { "enum": [32, 64] },
+        "elfMachine": { "type": "integer", "minimum": 0, "maximum": 65535 }
+      }
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "path"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "path": { "$ref": "#/$defs/path" },
+        "mediaType": { "type": "string" }
+      }
+    },
+    "i18n": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["namespace", "path"],
+      "properties": {
+        "namespace": { "$ref": "#/$defs/id" },
+        "path": { "$ref": "#/$defs/path" }
+      }
+    }
+  }
+}
