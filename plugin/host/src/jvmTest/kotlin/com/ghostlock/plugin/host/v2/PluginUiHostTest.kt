@@ -61,6 +61,7 @@ class PluginUiHostTest {
         val backend = assertIs<BackendPluginUiSession>(host.open(entries[0].exactRef))
         val custom = assertIs<CustomPluginUiSession>(host.open(entries[1].exactRef))
         assertTrue(events.values().any { it.startsWith("backend-context:") && it.endsWith(":${System.identityHashCode(NoNavigation)}") })
+        assertTrue("backend-preparations:prepare" in events.values())
         val backendDraft = runBlocking { backend.buildRunDraft() }
         assertEquals(7, backendDraft.typedInput.javaClass.getMethod("getCpu").invoke(backendDraft.typedInput))
         assertEquals("script-1", runBlocking { custom.buildRunDraft() }.script.id)

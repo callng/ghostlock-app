@@ -10,6 +10,7 @@ import com.ghostlock.plugin.api.v2.ExactExtensionRef
 import com.ghostlock.plugin.api.v2.PluginContext
 import com.ghostlock.plugin.api.v2.PluginFailure
 import com.ghostlock.plugin.api.v2.PluginFailurePhase
+import com.ghostlock.plugin.api.v2.PreparationManager
 import com.ghostlock.plugin.api.v2.ServiceScope
 import com.ghostlock.plugin.core.v2.BackendExtensionBeanModel
 import com.ghostlock.plugin.core.v2.CustomExecutorBeanModel
@@ -104,6 +105,7 @@ class PluginUiHost private constructor(
                             extension = exactRef,
                             configurations = dataRuntime.configurations(exactRef),
                             artifacts = dataRuntime.artifacts,
+                            preparations = dataRuntime.preparations,
                             navigation = navigation,
                         ),
                     )
@@ -117,6 +119,7 @@ class PluginUiHost private constructor(
                             extension = exactRef,
                             configurations = dataRuntime.configurations(exactRef),
                             artifacts = dataRuntime.artifacts,
+                            preparations = dataRuntime.preparations,
                             navigation = navigation,
                         ),
                     )
@@ -418,6 +421,7 @@ private data class BackendUiContextImpl(
     override val extension: ExactExtensionRef,
     override val configurations: ConfigurationManager,
     override val artifacts: ArtifactManager,
+    override val preparations: PreparationManager,
     override val navigation: PluginNavigation,
 ) : BackendUiContext
 
@@ -426,6 +430,7 @@ private data class PluginUiContextImpl(
     override val extension: ExactExtensionRef,
     override val configurations: ConfigurationManager,
     override val artifacts: ArtifactManager,
+    override val preparations: PreparationManager,
     override val navigation: PluginNavigation,
 ) : PluginUiContext
 

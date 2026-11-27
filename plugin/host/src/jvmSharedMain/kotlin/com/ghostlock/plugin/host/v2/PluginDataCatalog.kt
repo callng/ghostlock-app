@@ -77,6 +77,12 @@ internal sealed interface CatalogSelectResult {
     data object Unavailable : CatalogSelectResult
 }
 
+internal data class StoredPreparationSelection(
+    val value: StoredSelection,
+    val expectedRevision: Long,
+    val expectedRecordId: String?,
+)
+
 @Serializable
 private data class CatalogEvent(
     val kind: String,
@@ -150,6 +156,24 @@ internal class PluginDataCatalog(
     ) = publish(
         configurations.map { CatalogEvent(kind = "configuration-create", configuration = it) } +
             artifacts.map { CatalogEvent(kind = "artifact-create", artifact = it) },
+    )
+
+    @Synchronized
+    fun publishPreparation(
+        configurations: List<StoredConfiguration>,
+        artifacts: List<StoredArtifact>,
+        selections: List<StoredPreparationSelection>,
+    ) = publish(
+        configurations.map { CatalogEvent(kind = "configuration-create", configuration = it) } +
+            artifacts.map { CatalogEvent(kind = "artifact-create", artifact = it) } +
+            selections.map {
+                CatalogEvent(
+                    kind = "selection-update",
+                    selection = it.value,
+                    expectedRevision = it.expectedRevision,
+                    expectedRecordId = it.expectedRecordId,
+                )
+            },
     )
 
     @Synchronized

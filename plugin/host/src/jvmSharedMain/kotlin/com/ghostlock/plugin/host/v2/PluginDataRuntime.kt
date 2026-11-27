@@ -40,12 +40,16 @@ class PluginDataRuntime private constructor(
     private val root: Path,
     private val extensions: PluginExtensionRuntime,
     private val modules: PluginModuleRuntime,
+    private val services: PluginServiceRuntime,
     private val contexts: PluginRuntimeContextFactory,
     private val io: PluginDataIo,
+    private val preparationHooks: PreparationRuntimeHooks,
 ) : AutoCloseable {
     private val catalog: PluginDataCatalog
     private val types: MutableMap<ConfigurationTypeId, AdmittedConfigurationType>
     private val exchanges: MutableMap<ExactExtensionRef, AdmittedExchange>
+    private val preparationTools: MutableMap<ExactExtensionRef, AdmittedPreparationTool>
+    private val preparationRunner: PreparationRunner
     private val packageConfigurations = LinkedHashMap<String, Path>()
     private val packageArtifacts = LinkedHashMap<String, Path>()
     private val configurationFlows = HashMap<ConfigurationTypeId, MutableStateFlow<List<ConfigurationRecord<Any>>>>()
@@ -60,27 +64,48 @@ class PluginDataRuntime private constructor(
 
     val configurations: ConfigurationManager
     val artifacts: ArtifactManager
+    val preparations: PreparationManager
 
     init {
         createNoFollowDirectories(root, Path.of("objects", "configuration"))
         createNoFollowDirectories(root, Path.of("objects", "artifact"))
         createNoFollowDirectories(root, Path.of("staging"))
         cleanStaging()
+        isolatePreexistingH4Failures()
         val admittedTypes = admitTypes()
         val initiallyActiveTypes = extensions.coreContributions(CONFIGURATION_TYPE_POINT).toSet()
         val filteredTypes = admittedTypes.filterValues { it.contribution in initiallyActiveTypes }
         val admittedExchanges = admitExchanges(filteredTypes)
+        val admittedPreparationTools = admitPreparationTools()
         val activeTypes = extensions.coreContributions(CONFIGURATION_TYPE_POINT).toSet()
         val activeExchangeRefs = listOf(CONFIGURATION_IMPORTER_POINT, CONFIGURATION_EXPORTER_POINT)
             .flatMap(extensions::coreContributions).mapTo(hashSetOf(), CoreRuntimeContribution::exactRef)
+        val activePreparationRefs = extensions.coreContributions(PREPARATION_TOOL_POINT)
+            .mapTo(hashSetOf(), CoreRuntimeContribution::exactRef)
         types = LinkedHashMap(filteredTypes.filterValues { it.contribution in activeTypes })
         exchanges = LinkedHashMap(admittedExchanges.filterKeys { it in activeExchangeRefs })
+        preparationTools = LinkedHashMap(admittedPreparationTools.filterKeys { it in activePreparationRefs })
         runtimeMapsReady = true
         catalog = PluginDataCatalog(root, ::validateStoredConfiguration, ::validateStoredArtifact)
         projectPackageResources()
         reclaimOrphans()
         configurations = ConfigurationManagerImpl(null)
         artifacts = ArtifactManagerImpl()
+        preparationRunner = PreparationRunner(
+            root = root,
+            tools = preparationTools.values.toList(),
+            services = services,
+            contexts = contexts,
+            freezeConfiguration = ::freezePreparationConfiguration,
+            freezeArtifact = ::freezePreparationArtifact,
+            requireType = ::preparationType,
+            publish = ::publishPreparation,
+            recordFailure = ::recordPreparationFailure,
+            acquireSessionLease = ::acquirePayloadLease,
+            releaseSessionLease = ::releasePayloadLease,
+            hooks = preparationHooks,
+        )
+        preparations = preparationRunner
     }
 
     fun configurations(caller: ExactExtensionRef?): ConfigurationManager {
@@ -89,7 +114,7 @@ class PluginDataRuntime private constructor(
         return ConfigurationManagerImpl(caller)
     }
 
-    fun failures(): List<PluginFailure> = extensions.failures() + dataFailures
+    fun failures(): List<PluginFailure> = synchronized(this) { extensions.failures() + dataFailures.toList() }
 
     internal fun acquireUiLease() = acquirePayloadLease()
 
@@ -108,6 +133,12 @@ class PluginDataRuntime private constructor(
                 )
             }
             state = DataRuntimeState.CLOSING
+        }
+        try {
+            preparationRunner.closeRunner()
+        } catch (error: Throwable) {
+            synchronized(this) { state = DataRuntimeState.OPEN }
+            throw error
         }
         owner.dataRuntimeClosed(this)
         synchronized(this) { state = DataRuntimeState.CLOSED }
@@ -159,6 +190,23 @@ class PluginDataRuntime private constructor(
         return admitted
     }
 
+    private fun isolatePreexistingH4Failures() {
+        extensions.failures().filter { failure ->
+            failure.subject.substringBefore('/') in H4_POINTS
+        }.groupBy { failure -> RuntimeModuleId(failure.plugin.id, failure.module.id) }
+            .forEach { (moduleId, failures) ->
+                H4_POINTS.flatMap(extensions::coreContributions)
+                    .filter { it.owner.dataRuntimeId() == moduleId }
+                    .forEach(extensions::removeCoreContribution)
+                dataFailures += contexts.failure(
+                    moduleId,
+                    "h4-fragment",
+                    PluginFailurePhase.VALIDATE,
+                    failures.first(),
+                )
+            }
+    }
+
     private fun admitExchanges(
         admittedTypes: Map<ConfigurationTypeId, AdmittedConfigurationType>,
     ): Map<ExactExtensionRef, AdmittedExchange> {
@@ -203,6 +251,55 @@ class PluginDataRuntime private constructor(
                 } catch (error: Throwable) {
                     isolateOptional(contribution, error)
                 }
+            }
+        }
+        return admitted
+    }
+
+    private fun admitPreparationTools(): Map<ExactExtensionRef, AdmittedPreparationTool> {
+        val admitted = linkedMapOf<ExactExtensionRef, AdmittedPreparationTool>()
+        extensions.coreContributions(PREPARATION_TOOL_POINT).forEach { contribution ->
+            try {
+                val properties = contribution.properties as PreparationToolBeanModel
+                val moduleId = contribution.owner.dataRuntimeId()
+                val entryClass = modules.requireOwnedClass(moduleId, properties.entryClass)
+                require(PreparationTool::class.java.isAssignableFrom(entryClass)) {
+                    "${properties.entryClass} does not implement PreparationTool"
+                }
+                val constructors = entryClass.constructors.filter { constructor ->
+                    Modifier.isPublic(constructor.modifiers) &&
+                        constructor.parameterTypes.contentEquals(arrayOf(PluginContext::class.java))
+                }
+                require(constructors.size == 1 && entryClass.constructors.size == 1) {
+                    "${properties.entryClass} must have exactly one public (PluginContext) constructor"
+                }
+                val requestClass = modules.requireOwnedClass(moduleId, properties.requestClass)
+                require(PreparationRequest::class.java.isAssignableFrom(requestClass)) {
+                    "${properties.requestClass} does not implement PreparationRequest"
+                }
+                @Suppress("UNCHECKED_CAST")
+                val requestSerializer = serializer(requestClass.kotlin.createType()) as KSerializer<Any>
+                val reportClass = properties.reportClass?.let { modules.requireOwnedClass(moduleId, it) }
+                @Suppress("UNCHECKED_CAST")
+                val reportSerializer = reportClass?.let {
+                    serializer(it.kotlin.createType()) as KSerializer<Any>
+                }
+                val exactRef = contribution.exactRef()
+                require(
+                    admitted.put(
+                        exactRef,
+                        AdmittedPreparationTool(
+                            contribution = contribution,
+                            requestClass = requestClass,
+                            requestSerializer = requestSerializer,
+                            reportClass = reportClass,
+                            reportSerializer = reportSerializer,
+                            constructor = constructors.single(),
+                        ),
+                    ) == null,
+                ) { "duplicate preparation tool $exactRef" }
+            } catch (error: Throwable) {
+                isolateOptional(contribution, error)
             }
         }
         return admitted
@@ -313,6 +410,7 @@ class PluginDataRuntime private constructor(
         if (runtimeMapsReady) {
             types.entries.removeIf { it.value.contribution.owner.dataRuntimeId() == moduleId }
             exchanges.entries.removeIf { it.value.contribution.owner.dataRuntimeId() == moduleId }
+            preparationTools.entries.removeIf { it.value.contribution.owner.dataRuntimeId() == moduleId }
         }
         dataFailures += contexts.failure(moduleId, "h4-fragment", PluginFailurePhase.VALIDATE, error)
         return null
@@ -623,8 +721,158 @@ class PluginDataRuntime private constructor(
 
     private fun requireType(type: ConfigurationType<*>): AdmittedConfigurationType {
         val admitted = requireNotNull(types[type.id]) { "configuration type is not admitted" }
-        require(admitted.type.valueClass === type.valueClass) { "configuration type class identity differs" }
+        require(admitted.type.javaClass === type.javaClass && admitted.type.valueClass === type.valueClass) {
+            "configuration type class identity differs"
+        }
         return admitted
+    }
+
+    private fun preparationType(type: ConfigurationType<*>): PreparationConfigurationType {
+        val admitted = requireType(type)
+        return PreparationConfigurationType(admitted.type, admitted.serializer)
+    }
+
+    private fun freezePreparationConfiguration(ref: ConfigurationRef<*>): FrozenPreparationConfiguration {
+        val stored = requireConfiguration(ref)
+        val admitted = requireNotNull(types[ref.typeId]) { "configuration type is not admitted" }
+        return FrozenPreparationConfiguration(
+            ref,
+            readConfiguration(stored),
+            PreparationConfigurationType(admitted.type, admitted.serializer),
+        )
+    }
+
+    private fun freezePreparationArtifact(ref: ArtifactRef): ArtifactSnapshot {
+        val stored = requireArtifact(ref)
+        acquirePayloadLease()
+        return try {
+            FileArtifactSnapshot(stored, artifactPath(stored), ::acquirePayloadLease, ::releasePayloadLease)
+        } catch (error: Throwable) {
+            releasePayloadLease()
+            throw error
+        }
+    }
+
+    private fun publishPreparation(
+        tool: ExactExtensionRef,
+        configurations: List<PreparedConfigurationOutput>,
+        artifacts: List<PreparedArtifactOutput>,
+        report: Any?,
+        beforeCommit: () -> Unit,
+        publishIfCurrent: (() -> Unit) -> Boolean,
+    ): PreparationTerminal.Succeeded {
+        val storedConfigurations = ArrayList<StoredConfiguration>(configurations.size)
+        val storedArtifacts = ArrayList<StoredArtifact>(artifacts.size)
+        val selections = ArrayList<StoredPreparationSelection>()
+        try {
+            synchronized(publicationLock) {
+                configurations.forEach { output ->
+                    val admitted = requireNotNull(types[output.prepared.typeId]) {
+                        "prepared configuration type is not admitted"
+                    }
+                    require(
+                        output.type.type.id == admitted.type.id &&
+                            output.type.type.valueClass === admitted.type.valueClass &&
+                            output.type.serializer === admitted.serializer,
+                    ) { "prepared configuration type identity differs" }
+                    val value = JSON.decodeFromString(admitted.serializer, output.prepared.jsonBytes.decodeToString())
+                    require(admitted.type.validate(value).isEmpty()) {
+                        "prepared configuration does not pass validation"
+                    }
+                    val canonical = JSON.encodeToString(admitted.serializer, value).encodeToByteArray()
+                    require(dataSha256(canonical) == output.prepared.payloadDigest) {
+                        "prepared configuration digest differs"
+                    }
+                    val digest = storeObject("configuration", "json", canonical)
+                    val stored = StoredConfiguration(
+                        recordId = userRecordId(digest),
+                        ownerPluginId = admitted.type.id.ownerPluginId,
+                        typeLocalId = admitted.type.id.localId,
+                        payloadDigest = digest,
+                        displayName = "preparation.${admitted.type.id.localId}",
+                        originKind = "preparation",
+                        originExtension = tool.stored(),
+                    )
+                    storedConfigurations += stored
+                    output.prepared.selectKey?.let { key ->
+                        val expectedRevision = requireNotNull(output.prepared.expectedSelectionRevision)
+                        val current = catalog.selection(key.storedKey())
+                        require((current?.revision ?: 0L) == expectedRevision) {
+                            "prepared selection revision differs"
+                        }
+                        selections += StoredPreparationSelection(
+                            value = StoredSelection(key.storedKey(), stored.recordId, expectedRevision + 1),
+                            expectedRevision = expectedRevision,
+                            expectedRecordId = current?.recordId,
+                        )
+                    }
+                }
+                require(selections.map { it.value.key }.toSet().size == selections.size) {
+                    "preparation updates a selection key more than once"
+                }
+                artifacts.forEach { output ->
+                    val bytes = Files.readAllBytes(output.path)
+                    require(dataSha256(bytes) == output.prepared.expectedDigest) {
+                        "prepared artifact digest differs"
+                    }
+                    val digest = storeObject("artifact", "blob", bytes)
+                    storedArtifacts += StoredArtifact(
+                        artifactId = userRecordId(digest),
+                        kind = output.prepared.kind,
+                        payloadDigest = digest,
+                        displayName = "preparation.${output.prepared.kind}",
+                        mediaType = output.prepared.mediaType,
+                        originKind = "preparation",
+                        originExtension = tool.stored(),
+                    )
+                }
+                preparationHooks.afterObjectsFinalizedBeforeCommit()
+                require(publishIfCurrent {
+                    beforeCommit()
+                    catalog.publishPreparation(storedConfigurations, storedArtifacts, selections)
+                    runCatching { preparationHooks.afterCommitPublishedBeforeReturn() }
+                        .exceptionOrNull()
+                        ?.let { error ->
+                            runCatching {
+                                recordPreparationFailure(requireNotNull(preparationTools[tool]), error)
+                            }
+                        }
+                }) { "preparation result is no longer current" }
+            }
+        } catch (error: Throwable) {
+            reclaimOrphans()
+            throw error
+        }
+        runCatching {
+            configurations.mapTo(linkedSetOf()) { it.prepared.typeId }.forEach(::refreshConfigurations)
+            artifacts.mapTo(linkedSetOf()) { it.prepared.kind }.forEach(::refreshArtifacts)
+        }.onFailure { error ->
+            runCatching {
+                val contribution = requireNotNull(preparationTools[tool]).contribution
+                val failure = contexts.failure(
+                    contribution.owner.dataRuntimeId(),
+                    "preparation-refresh",
+                    PluginFailurePhase.VALIDATE,
+                    error,
+                )
+                synchronized(this) { dataFailures += failure }
+            }
+        }
+        return PreparationTerminal.Succeeded(
+            storedConfigurations.map { it.configurationRef<Any>() },
+            storedArtifacts.map(StoredArtifact::artifactRef),
+            report,
+        )
+    }
+
+    private fun recordPreparationFailure(tool: AdmittedPreparationTool, error: Throwable) {
+        val failure = contexts.failure(
+            tool.contribution.owner.dataRuntimeId(),
+            "preparation:${tool.exactRef.extensionId}",
+            PluginFailurePhase.VALIDATE,
+            error,
+        )
+        synchronized(this) { dataFailures += failure }
     }
 
     private fun requireConfiguration(ref: ConfigurationRef<*>): StoredConfiguration {
@@ -716,9 +964,13 @@ class PluginDataRuntime private constructor(
             root: Path,
             extensions: PluginExtensionRuntime,
             modules: PluginModuleRuntime,
+            services: PluginServiceRuntime,
             contexts: PluginRuntimeContextFactory,
             io: PluginDataIo,
-        ): PluginDataRuntime = PluginDataRuntime(owner, root.toAbsolutePath().normalize(), extensions, modules, contexts, io)
+            preparationHooks: PreparationRuntimeHooks = PreparationRuntimeHooks.None,
+        ): PluginDataRuntime = PluginDataRuntime(
+            owner, root.toAbsolutePath().normalize(), extensions, modules, services, contexts, io, preparationHooks,
+        )
     }
 }
 
@@ -822,12 +1074,14 @@ private fun StoredConfiguration.configurationOrigin(): ConfigurationOrigin = whe
     "import" -> ConfigurationOrigin.UserImport(originExtension?.toApi())
     "fork" -> ConfigurationOrigin.UserFork(ConfigurationRecordId(requireNotNull(originRecordId)))
     "created" -> ConfigurationOrigin.UserCreated(originExtension?.toApi())
+    "preparation" -> ConfigurationOrigin.Preparation(requireNotNull(originExtension).toApi())
     else -> error("unknown configuration origin $originKind")
 }
 private fun StoredArtifact.artifactOrigin(): ArtifactOrigin = when (originKind) {
     "package" -> ArtifactOrigin.Package(requireNotNull(originResource).toApi())
     "import" -> ArtifactOrigin.UserImport(originExtension?.toApi())
     "created" -> ArtifactOrigin.UserCreated(originExtension?.toApi())
+    "preparation" -> ArtifactOrigin.Preparation(requireNotNull(originExtension).toApi())
     else -> error("unknown artifact origin $originKind")
 }
 private fun ConfigurationSelectionKey.storedKey() =
@@ -839,10 +1093,12 @@ private const val CONFIGURATION_IMPORTER_POINT = "ghostlock.configurationImporte
 private const val CONFIGURATION_EXPORTER_POINT = "ghostlock.configurationExporter"
 private const val CONFIGURATION_RESOURCE_POINT = "ghostlock.configurationResource"
 private const val ARTIFACT_RESOURCE_POINT = "ghostlock.artifactResource"
+private const val PREPARATION_TOOL_POINT = "ghostlock.preparationTool"
 private val H4_POINTS = listOf(
     CONFIGURATION_TYPE_POINT,
     CONFIGURATION_IMPORTER_POINT,
     CONFIGURATION_EXPORTER_POINT,
     CONFIGURATION_RESOURCE_POINT,
     ARTIFACT_RESOURCE_POINT,
+    PREPARATION_TOOL_POINT,
 )

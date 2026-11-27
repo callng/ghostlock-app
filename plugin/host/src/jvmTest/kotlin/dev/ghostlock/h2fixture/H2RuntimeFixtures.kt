@@ -4,10 +4,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import com.ghostlock.plugin.api.v2.ArtifactRef
 import com.ghostlock.plugin.api.v2.ConfigurationIssue
+import com.ghostlock.plugin.api.v2.ConfigurationRef
 import com.ghostlock.plugin.api.v2.ConfigurationExporter
 import com.ghostlock.plugin.api.v2.ConfigurationImporter
 import com.ghostlock.plugin.api.v2.ConfigurationType
 import com.ghostlock.plugin.api.v2.ConfigurationTypeId
+import com.ghostlock.plugin.api.v2.ConfigurationSelectionKey
 import com.ghostlock.plugin.api.v2.ArtifactReader
 import com.ghostlock.plugin.api.v2.ArtifactWriter
 import com.ghostlock.plugin.api.v2.ExportResult
@@ -27,6 +29,11 @@ import com.ghostlock.plugin.api.v2.OperationSurfaceDescriptor
 import com.ghostlock.plugin.api.v2.OperationSurfaceId
 import com.ghostlock.plugin.api.v2.OperationType
 import com.ghostlock.plugin.api.v2.PluginTypeId
+import com.ghostlock.plugin.api.v2.PreparationCompletion
+import com.ghostlock.plugin.api.v2.PreparationContext
+import com.ghostlock.plugin.api.v2.PreparationRequest
+import com.ghostlock.plugin.api.v2.PreparationResult
+import com.ghostlock.plugin.api.v2.PreparationTool
 import com.ghostlock.plugin.api.v2.RunResources
 import com.ghostlock.plugin.api.v2.ServiceKey
 import com.ghostlock.plugin.api.v2.StateIssue
@@ -60,6 +67,9 @@ data class ProviderBean(val label: String)
 @Serializable
 data class Profile(val cpu: Int)
 
+@Serializable
+data class OptionalProfile(val cpu: Int)
+
 class ProfileType(@Suppress("UNUSED_PARAMETER") context: PluginContext) : ConfigurationType<Profile> {
     override val id = ConfigurationTypeId("dev.ghostlock.h2fixture", "profile")
     override val valueClass = Profile::class
@@ -71,6 +81,18 @@ class WrongProfileType(@Suppress("UNUSED_PARAMETER") context: PluginContext) : C
     override val id = ConfigurationTypeId("dev.ghostlock.h2fixture", "different")
     override val valueClass = Profile::class
     override fun validate(value: Profile): List<ConfigurationIssue> = emptyList()
+}
+
+class OptionalProfileType(@Suppress("UNUSED_PARAMETER") context: PluginContext) : ConfigurationType<OptionalProfile> {
+    override val id = ConfigurationTypeId("dev.ghostlock.h2fixture", "optionalProfile")
+    override val valueClass = OptionalProfile::class
+    override fun validate(value: OptionalProfile): List<ConfigurationIssue> = emptyList()
+}
+
+class OptionalProfileImporter(context: PluginContext) : ConfigurationImporter<OptionalProfile> {
+    override val type = OptionalProfileType(context)
+    override suspend fun import(input: ArtifactReader): ImportResult<OptionalProfile> =
+        ImportResult.Success(OptionalProfile(1), "optional profile")
 }
 
 class ProfileImporter(context: PluginContext) : ConfigurationImporter<Profile> {
@@ -93,6 +115,129 @@ class ProfileExporter(context: PluginContext) : ConfigurationExporter<Profile> {
         val bytes = value.cpu.toString().encodeToByteArray()
         output.write(bytes, 0, bytes.size)
         return ExportResult.Success(bytes.size.toLong())
+    }
+}
+
+@Serializable
+data class PreparationRequestFixture(
+    override val configurationInputs: List<ConfigurationRef<Profile>>,
+    override val artifactInputs: List<ArtifactRef>,
+    val outputCpu: Int,
+    val expectedSelectionRevision: Long? = null,
+    val mode: String = "success",
+) : PreparationRequest
+
+@Serializable
+data class PreparationReport(val message: String)
+
+class PreparationToolFixture(private val constructorContext: PluginContext) : PreparationTool {
+    private var activeMode: String = ""
+
+    override fun execute(context: PreparationContext, request: Any): PreparationResult {
+        check(context.plugin === constructorContext)
+        val actual = request as PreparationRequestFixture
+        activeMode = actual.mode
+        RuntimeEvents.preparationExecuteCount.incrementAndGet()
+        RuntimeEvents.events += "preparation-execute"
+        context.plugin.services.service(ServiceKey(PreparationScopedService::class.java)).identity()
+        if (actual.mode == "throw") error("preparation execute failure")
+        if (actual.mode == "throw-empty") throw IllegalStateException("")
+        if (actual.mode == "throw-control") throw IllegalStateException("bad\nmessage")
+        if (actual.mode == "throw-message-getter") throw ThrowingMessageException()
+        if (actual.mode.startsWith("block-")) RuntimeEvents.blockPreparationUntilReleased()
+        actual.configurationInputs.forEach { ref -> context.inputConfiguration(ref, ProfileType(context.plugin)) }
+        actual.artifactInputs.forEach { ref ->
+            val reader = context.inputArtifact(ref)
+            val buffer = ByteArray(reader.size.toInt())
+            if (buffer.isNotEmpty()) reader.read(buffer, 0, buffer.size)
+            if (actual.mode != "leak-context") reader.close()
+        }
+        if (actual.mode == "failed") {
+            return PreparationResult(PreparationCompletion.FAILED, emptyList(), emptyList(), PreparationReport("failed"))
+        }
+        val selection = actual.expectedSelectionRevision?.let {
+            ConfigurationSelectionKey(
+                backend = com.ghostlock.plugin.api.v2.StableExtensionRef(
+                    constructorContext.plugin.id,
+                    constructorContext.module.id,
+                    "ghostlock.backend",
+                    "backend",
+                ),
+                slotId = "profile",
+            )
+        }
+        val preparedConfiguration = context.configuration(
+            ProfileType(context.plugin),
+            Profile(actual.outputCpu),
+            selection,
+            actual.expectedSelectionRevision,
+        )
+        val writer = context.artifact("prepared.kernel", "application/octet-stream")
+        val bytes = "prepared-${actual.outputCpu}".encodeToByteArray()
+        writer.write(bytes, 0, bytes.size)
+        val preparedArtifact = when (actual.mode) {
+            "unsealed-artifact" -> null
+            "closed-unsealed-artifact" -> {
+                writer.close()
+                null
+            }
+            else -> writer.seal()
+        }
+        val returnedConfigurations = when (actual.mode) {
+            "forged-configuration" -> listOf(preparedConfiguration.copy())
+            "duplicate-selection" -> listOf(
+                preparedConfiguration,
+                context.configuration(
+                    ProfileType(context.plugin),
+                    Profile(actual.outputCpu + 1),
+                    selection,
+                    actual.expectedSelectionRevision,
+                ),
+            )
+            else -> listOf(preparedConfiguration)
+        }
+        val returnedArtifacts = if (actual.mode in setOf(
+                "missing-artifact", "unsealed-artifact", "closed-unsealed-artifact",
+            )
+        ) {
+            emptyList()
+        } else {
+            listOf(requireNotNull(preparedArtifact))
+        }
+        val report: Any = if (actual.mode == "wrong-report") {
+            "wrong"
+        } else {
+            PreparationReport("prepared-${actual.outputCpu}")
+        }
+        return PreparationResult(
+            PreparationCompletion.SUCCESS,
+            returnedConfigurations,
+            returnedArtifacts,
+            report,
+        )
+    }
+
+    override fun requestStop() {
+        RuntimeEvents.preparationStopCount.incrementAndGet()
+        RuntimeEvents.events += "preparation-stop"
+        RuntimeEvents.releasePreparation()
+        when (activeMode) {
+            "block-stop-tool-fail" -> error("preparation stop failure")
+            "block-shared-fail" -> throw RuntimeEvents.sharedPreparationFailure
+        }
+    }
+
+    override fun close() {
+        RuntimeEvents.events += "preparation-tool-close"
+        if (activeMode == "block-shared-fail") throw RuntimeEvents.sharedPreparationFailure
+        if (RuntimeEvents.failPreparationToolClose || activeMode == "block-stop-tool-fail") {
+            error("preparation tool close failure")
+        }
+    }
+
+    private class ThrowingMessageException : RuntimeException() {
+        override val message: String
+            get() = error("message getter failure")
     }
 }
 
@@ -120,6 +265,12 @@ object RuntimeEvents {
     var blockUiSessionClose = false
     var blockUiDispose = false
     var blockServiceClose = false
+    val preparationExecuteCount = AtomicInteger()
+    val preparationStopCount = AtomicInteger()
+    var failPreparationToolClose = false
+    val sharedPreparationFailure = IllegalStateException("shared preparation failure")
+    private var preparationStarted = CountDownLatch(1)
+    private var releasePreparation = CountDownLatch(1)
     private var serviceConstructionStarted = CountDownLatch(1)
     private var releaseServiceConstruction = CountDownLatch(1)
     private var draftStarted = CountDownLatch(1)
@@ -170,6 +321,24 @@ object RuntimeEvents {
         serviceCloseStarted = CountDownLatch(1)
         releaseServiceClose = CountDownLatch(1)
     }
+
+    fun resetPreparation() {
+        events.clear()
+        preparationExecuteCount.set(0)
+        preparationStopCount.set(0)
+        failPreparationToolClose = false
+        preparationStarted = CountDownLatch(1)
+        releasePreparation = CountDownLatch(1)
+    }
+
+    fun blockPreparationUntilReleased() {
+        preparationStarted.countDown()
+        check(releasePreparation.await(5, TimeUnit.SECONDS)) { "preparation release timed out" }
+    }
+
+    fun awaitPreparation(): Boolean = preparationStarted.await(5, TimeUnit.SECONDS)
+
+    fun releasePreparation() = releasePreparation.countDown()
 
     fun resetDraftBarrier() {
         draftStarted = CountDownLatch(1)
@@ -281,6 +450,7 @@ class BackendUiFactory(
         RuntimeEvents.events += "backend-create:${context.plugin.module.id}"
         RuntimeEvents.events += "backend-context:${System.identityHashCode(context.configurations)}:" +
             "${System.identityHashCode(context.artifacts)}:${System.identityHashCode(context.navigation)}"
+        RuntimeEvents.events += "backend-preparations:${context.preparations.entries().joinToString { it.extension.extensionId }}"
         return BackendSession(context)
     }
 

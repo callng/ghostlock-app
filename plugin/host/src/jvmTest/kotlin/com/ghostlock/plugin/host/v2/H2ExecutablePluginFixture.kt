@@ -29,9 +29,15 @@ import dev.ghostlock.h2fixture.PreparationScopedService
 import dev.ghostlock.h2fixture.PreparationScopedServiceImpl
 import dev.ghostlock.h2fixture.ProviderBean
 import dev.ghostlock.h2fixture.Profile
+import dev.ghostlock.h2fixture.OptionalProfile
+import dev.ghostlock.h2fixture.OptionalProfileImporter
+import dev.ghostlock.h2fixture.OptionalProfileType
 import dev.ghostlock.h2fixture.ProfileExporter
 import dev.ghostlock.h2fixture.ProfileImporter
 import dev.ghostlock.h2fixture.ProfileType
+import dev.ghostlock.h2fixture.PreparationReport
+import dev.ghostlock.h2fixture.PreparationRequestFixture
+import dev.ghostlock.h2fixture.PreparationToolFixture
 import dev.ghostlock.h2fixture.WrongProfileType
 import dev.ghostlock.h2fixture.ProviderUi
 import dev.ghostlock.h2fixture.ProviderUiImpl
@@ -80,6 +86,8 @@ internal fun h2FixtureArchive(
     requiredMisownedUiFactory: Boolean = false,
     optionalMisownedUiFactory: Boolean = false,
     wrongConfigurationTypeId: Boolean = false,
+    requiredBrokenPreparationTool: Boolean = false,
+    optionalBrokenPreparationTool: Boolean = false,
 ): H2FixtureArchive {
     val descriptorPath = "META-INF/ghostlock/operation-descriptors/${H2_PLUGIN_ID}_main_attack.json"
     val descriptor = """
@@ -98,6 +106,9 @@ internal fun h2FixtureArchive(
         ProfileExporter::class.java,
         ProfileType::class.java,
         WrongProfileType::class.java,
+        PreparationRequestFixture::class.java,
+        PreparationReport::class.java,
+        PreparationToolFixture::class.java,
         ProviderUi::class.java,
         BackendInput::class.java,
         BackendUiFactory::class.java,
@@ -140,6 +151,9 @@ internal fun h2FixtureArchive(
             CustomUiFactory::class.java,
             CustomUiFactoryWrongConstructor::class.java,
             CustomRuntime::class.java,
+            OptionalProfile::class.java,
+            OptionalProfileType::class.java,
+            OptionalProfileImporter::class.java,
         ),
         if (optionalBrokenOperation) mapOf(optionalDescriptorPath to optionalDescriptor) else emptyMap(),
     )
@@ -151,6 +165,7 @@ internal fun h2FixtureArchive(
         "runtime/isolated.jar" to isolatedJar,
         "data/profile.json" to "{\"cpu\":4}".encodeToByteArray(),
         "data/kernel.ko" to byteArrayOf(0x7f, 0x45, 0x4c, 0x46),
+        "data/optional-profile.json" to "{\"cpu\":9}".encodeToByteArray(),
     )
     val declarations = files.entries.joinToString(",") { (path, bytes) ->
         """{"path":"$path","sha256":"${bytes.sha256()}"}"""
@@ -165,6 +180,9 @@ internal fun h2FixtureArchive(
     } else ""
     val optionalOperationService = if (optionalBrokenOperation) {
         """{"interfaceClass":"dev.ghostlock.h2fixture.AttackOperations","implementationClass":"dev.ghostlock.h2fixture.OptionalAttackService","scope":"RUN_SESSION"}"""
+    } else ""
+    val optionalPreparationExtensions = if (optionalBrokenPreparationTool) {
+        """,{"point":"ghostlock.configurationType","id":"optionalProfile","implementationClass":"dev.ghostlock.h2fixture.OptionalProfileType","properties":{}},{"point": "ghostlock.configurationResource","id":"optionalProfileResource","properties":{"configurationTypeId":{"ownerPluginId":"$H2_PLUGIN_ID","localId":"optionalProfile"},"resourceId":"optionalProfile","displayNameKey":"profile.optional"}},{"point":"ghostlock.configurationImporter","id":"optionalProfileImport","implementationClass":"dev.ghostlock.h2fixture.OptionalProfileImporter","properties":{"configurationTypeId":{"ownerPluginId":"$H2_PLUGIN_ID","localId":"optionalProfile"}}},{"point":"ghostlock.preparationTool","id":"optionalPrepare","properties":{"entryClass":"dev.ghostlock.h2fixture.Missing","requestClass":"dev.ghostlock.h2fixture.PreparationRequestFixture","reportClass":"dev.ghostlock.h2fixture.PreparationReport"}}"""
     } else ""
     val backendUiFactory = when {
         requiredBrokenUiFactory -> "dev.ghostlock.h2fixture.ScopedServiceImpl"
@@ -183,13 +201,18 @@ internal fun h2FixtureArchive(
     } else {
         "dev.ghostlock.h2fixture.ProfileType"
     }
+    val preparationEntry = if (requiredBrokenPreparationTool) {
+        "dev.ghostlock.h2fixture.ProfileType"
+    } else {
+        "dev.ghostlock.h2fixture.PreparationToolFixture"
+    }
     val manifest = """
-        {"format":{"major":2,"minor":0},"plugin":{"id":"$H2_PLUGIN_ID","versionCode":1,"versionName":"1"},"target":{"platform":"DESKTOP_LINUX","architecture":"X86_64"},"hostApi":{"major":2,"minMinor":0},"files":[$declarations],"main":{"id":"main","loading":"REQUIRED","dependencies":[],"codeRoots":["runtime/owner.jar"],"extensionPoints":[{"id":"$H2_PLUGIN_ID.point","interfaceClass":"dev.ghostlock.h2fixture.OwnerPoint","cardinality":"MANY"},{"id":"$H2_PLUGIN_ID.bean","beanClass":"dev.ghostlock.h2fixture.ProviderBean","cardinality":"MANY"}],"extensions":[{"point":"ghostlock.configurationType","id":"profile","implementationClass":"dev.ghostlock.h2fixture.ProfileType","properties":{}},{"point":"ghostlock.configurationResource","id":"defaultProfile","properties":{"configurationTypeId":{"ownerPluginId":"$H2_PLUGIN_ID","localId":"profile"},"resourceId":"profile","displayNameKey":"profile.default"}},{"point":"ghostlock.artifactResource","id":"kernel","properties":{"kind":"kernel.ko","resourceId":"kernel","mediaType":"application/octet-stream","displayNameKey":"kernel.default"}},{"point":"ghostlock.operationSurface","id":"attack","properties":{"surfaceId":{"pluginId":"$H2_PLUGIN_ID","localId":"attack"},"serviceInterface":"dev.ghostlock.h2fixture.AttackOperations","dispatcherClass":"dev.ghostlock.h2fixture.AttackDispatcher","descriptorResource":"$descriptorPath"}}],"services":[{"interfaceClass":"dev.ghostlock.h2fixture.HostScopedService","implementationClass":"dev.ghostlock.h2fixture.HostScopedServiceImpl","scope":"HOST"},{"interfaceClass":"dev.ghostlock.h2fixture.PluginScopedService","implementationClass":"dev.ghostlock.h2fixture.PluginScopedServiceImpl","scope":"PLUGIN"},{"interfaceClass":"dev.ghostlock.h2fixture.ScopedService","implementationClass":"dev.ghostlock.h2fixture.ScopedServiceImpl","scope":"UI_SESSION"},{"interfaceClass":"dev.ghostlock.h2fixture.PreparationScopedService","implementationClass":"dev.ghostlock.h2fixture.PreparationScopedServiceImpl","scope":"PREPARATION_SESSION"},{"interfaceClass":"dev.ghostlock.h2fixture.RunScopedService","implementationClass":"dev.ghostlock.h2fixture.RunScopedServiceImpl","scope":"RUN_SESSION"},{"interfaceClass":"dev.ghostlock.h2fixture.AttackOperations","implementationClass":"dev.ghostlock.h2fixture.AttackService","scope":"RUN_SESSION"}],"stateComponents":[{"id":"settings","implementationClass":"dev.ghostlock.h2fixture.SettingsComponent","stateClass":"dev.ghostlock.h2fixture.Settings","storage":"settings"},{"id":"invalidDefault","implementationClass":"dev.ghostlock.h2fixture.InvalidDefaultComponent","stateClass":"dev.ghostlock.h2fixture.Settings","storage":"invalidDefault"},{"id":"missingSerializer","implementationClass":"dev.ghostlock.h2fixture.MissingSerializerComponent","stateClass":"dev.ghostlock.h2fixture.PlainState","storage":"missingSerializer"},{"id":"throwingLoad","implementationClass":"dev.ghostlock.h2fixture.ThrowingLoadComponent","stateClass":"dev.ghostlock.h2fixture.Settings","storage":"throwingLoad"}],"nativeLibraries":[],"resources":[{"id":"profile","path":"data/profile.json","mediaType":"application/json"},{"id":"kernel","path":"data/kernel.ko","mediaType":"application/octet-stream"}],"i18n":[]},"content":[{"id":"consumerA","loading":"OPTIONAL","dependencies":[$dependency],"codeRoots":["runtime/consumer-a.jar"],"extensionPoints":[],"extensions":[{"point":"$H2_PLUGIN_ID.point","id":"a","implementationClass":"dev.ghostlock.h2fixture.ConsumerA","properties":{},"order":20},{"point":"$H2_PLUGIN_ID.bean","id":"physical","properties":{"label":"cpu"},"order":5}],"services":[$consumerServices],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[]},{"id":"consumerB","loading":"OPTIONAL","dependencies":[$dependency],"codeRoots":["runtime/consumer-b.jar"],"extensionPoints":[],"extensions":[{"point":"$H2_PLUGIN_ID.point","id":"b","implementationClass":"dev.ghostlock.h2fixture.ConsumerB","properties":{},"order":10},{"point":"$H2_PLUGIN_ID.point","id":"throws","implementationClass":"dev.ghostlock.h2fixture.ThrowingExtension","properties":{},"order":30}$optionalOperationExtension],"services":[$optionalOperationService],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[]},{"id":"isolated","loading":"OPTIONAL","dependencies":[],"codeRoots":["runtime/isolated.jar"],"extensionPoints":[],"extensions":[],"services":[],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[]},{"id":"broken","loading":"OPTIONAL","dependencies":[$dependency],"codeRoots":[],"extensionPoints":[],"extensions":[{"point":"$H2_PLUGIN_ID.point","id":"broken","implementationClass":"dev.ghostlock.h2fixture.Missing","properties":{}}],"services":[],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[]}]}
+        {"format":{"major":2,"minor":0},"plugin":{"id":"$H2_PLUGIN_ID","versionCode":1,"versionName":"1"},"target":{"platform":"DESKTOP_LINUX","architecture":"X86_64"},"hostApi":{"major":2,"minMinor":0},"files":[$declarations],"main":{"id":"main","loading":"REQUIRED","dependencies":[],"codeRoots":["runtime/owner.jar"],"extensionPoints":[{"id":"$H2_PLUGIN_ID.point","interfaceClass":"dev.ghostlock.h2fixture.OwnerPoint","cardinality":"MANY"},{"id":"$H2_PLUGIN_ID.bean","beanClass":"dev.ghostlock.h2fixture.ProviderBean","cardinality":"MANY"}],"extensions":[{"point":"ghostlock.configurationType","id":"profile","implementationClass":"dev.ghostlock.h2fixture.ProfileType","properties":{}},{"point":"ghostlock.configurationResource","id":"defaultProfile","properties":{"configurationTypeId":{"ownerPluginId":"$H2_PLUGIN_ID","localId":"profile"},"resourceId":"profile","displayNameKey":"profile.default"}},{"point":"ghostlock.artifactResource","id":"kernel","properties":{"kind":"kernel.ko","resourceId":"kernel","mediaType":"application/octet-stream","displayNameKey":"kernel.default"}},{"point":"ghostlock.operationSurface","id":"attack","properties":{"surfaceId":{"pluginId":"$H2_PLUGIN_ID","localId":"attack"},"serviceInterface":"dev.ghostlock.h2fixture.AttackOperations","dispatcherClass":"dev.ghostlock.h2fixture.AttackDispatcher","descriptorResource":"$descriptorPath"}}],"services":[{"interfaceClass":"dev.ghostlock.h2fixture.HostScopedService","implementationClass":"dev.ghostlock.h2fixture.HostScopedServiceImpl","scope":"HOST"},{"interfaceClass":"dev.ghostlock.h2fixture.PluginScopedService","implementationClass":"dev.ghostlock.h2fixture.PluginScopedServiceImpl","scope":"PLUGIN"},{"interfaceClass":"dev.ghostlock.h2fixture.ScopedService","implementationClass":"dev.ghostlock.h2fixture.ScopedServiceImpl","scope":"UI_SESSION"},{"interfaceClass":"dev.ghostlock.h2fixture.PreparationScopedService","implementationClass":"dev.ghostlock.h2fixture.PreparationScopedServiceImpl","scope":"PREPARATION_SESSION"},{"interfaceClass":"dev.ghostlock.h2fixture.RunScopedService","implementationClass":"dev.ghostlock.h2fixture.RunScopedServiceImpl","scope":"RUN_SESSION"},{"interfaceClass":"dev.ghostlock.h2fixture.AttackOperations","implementationClass":"dev.ghostlock.h2fixture.AttackService","scope":"RUN_SESSION"}],"stateComponents":[{"id":"settings","implementationClass":"dev.ghostlock.h2fixture.SettingsComponent","stateClass":"dev.ghostlock.h2fixture.Settings","storage":"settings"},{"id":"invalidDefault","implementationClass":"dev.ghostlock.h2fixture.InvalidDefaultComponent","stateClass":"dev.ghostlock.h2fixture.Settings","storage":"invalidDefault"},{"id":"missingSerializer","implementationClass":"dev.ghostlock.h2fixture.MissingSerializerComponent","stateClass":"dev.ghostlock.h2fixture.PlainState","storage":"missingSerializer"},{"id":"throwingLoad","implementationClass":"dev.ghostlock.h2fixture.ThrowingLoadComponent","stateClass":"dev.ghostlock.h2fixture.Settings","storage":"throwingLoad"}],"nativeLibraries":[],"resources":[{"id":"profile","path":"data/profile.json","mediaType":"application/json"},{"id":"kernel","path":"data/kernel.ko","mediaType":"application/octet-stream"}],"i18n":[]},"content":[{"id":"consumerA","loading":"OPTIONAL","dependencies":[$dependency],"codeRoots":["runtime/consumer-a.jar"],"extensionPoints":[],"extensions":[{"point":"$H2_PLUGIN_ID.point","id":"a","implementationClass":"dev.ghostlock.h2fixture.ConsumerA","properties":{},"order":20},{"point":"$H2_PLUGIN_ID.bean","id":"physical","properties":{"label":"cpu"},"order":5}],"services":[$consumerServices],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[]},{"id":"consumerB","loading":"OPTIONAL","dependencies":[$dependency],"codeRoots":["runtime/consumer-b.jar"],"extensionPoints":[],"extensions":[{"point":"$H2_PLUGIN_ID.point","id":"b","implementationClass":"dev.ghostlock.h2fixture.ConsumerB","properties":{},"order":10},{"point":"$H2_PLUGIN_ID.point","id":"throws","implementationClass":"dev.ghostlock.h2fixture.ThrowingExtension","properties":{},"order":30}$optionalOperationExtension$optionalPreparationExtensions],"services":[$optionalOperationService],"stateComponents":[],"nativeLibraries":[],"resources":[{"id":"optionalProfile","path":"data/optional-profile.json","mediaType":"application/json"}],"i18n":[]},{"id":"isolated","loading":"OPTIONAL","dependencies":[],"codeRoots":["runtime/isolated.jar"],"extensionPoints":[],"extensions":[],"services":[],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[]},{"id":"broken","loading":"OPTIONAL","dependencies":[$dependency],"codeRoots":[],"extensionPoints":[],"extensions":[{"point":"$H2_PLUGIN_ID.point","id":"broken","implementationClass":"dev.ghostlock.h2fixture.Missing","properties":{}}],"services":[],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[]}]}
     """.trimIndent()
         .replace("dev.ghostlock.h2fixture.ProfileType", profileType)
         .replace(
             """{"point":"ghostlock.configurationResource"""",
-            """{"point":"ghostlock.configurationImporter","id":"profileImport","implementationClass":"dev.ghostlock.h2fixture.ProfileImporter","properties":{"configurationTypeId":{"ownerPluginId":"$H2_PLUGIN_ID","localId":"profile"}}},{"point":"ghostlock.configurationExporter","id":"profileExport","implementationClass":"dev.ghostlock.h2fixture.ProfileExporter","properties":{"configurationTypeId":{"ownerPluginId":"$H2_PLUGIN_ID","localId":"profile"}}},{"point":"ghostlock.configurationResource"""",
+            """{"point":"ghostlock.configurationImporter","id":"profileImport","implementationClass":"dev.ghostlock.h2fixture.ProfileImporter","properties":{"configurationTypeId":{"ownerPluginId":"$H2_PLUGIN_ID","localId":"profile"}}},{"point":"ghostlock.configurationExporter","id":"profileExport","implementationClass":"dev.ghostlock.h2fixture.ProfileExporter","properties":{"configurationTypeId":{"ownerPluginId":"$H2_PLUGIN_ID","localId":"profile"}}},{"point":"ghostlock.preparationTool","id":"prepare","properties":{"entryClass":"$preparationEntry","requestClass":"dev.ghostlock.h2fixture.PreparationRequestFixture","reportClass":"dev.ghostlock.h2fixture.PreparationReport"}},{"point":"ghostlock.configurationResource"""",
         )
         .replace(
             """{"id":"$H2_PLUGIN_ID.bean","beanClass":"dev.ghostlock.h2fixture.ProviderBean","cardinality":"MANY"}""",

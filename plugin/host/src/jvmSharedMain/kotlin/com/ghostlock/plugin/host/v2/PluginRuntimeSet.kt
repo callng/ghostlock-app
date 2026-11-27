@@ -26,7 +26,13 @@ class PluginRuntimeSet private constructor(
 
     fun openServiceScope(scope: ServiceScope): ScopedServiceContainer = services.openScope(scope)
 
-    fun openDataRuntime(io: PluginDataIo): PluginDataRuntime {
+    fun openDataRuntime(io: PluginDataIo): PluginDataRuntime =
+        openDataRuntime(io, PreparationRuntimeHooks.None)
+
+    internal fun openDataRuntime(
+        io: PluginDataIo,
+        preparationHooks: PreparationRuntimeHooks,
+    ): PluginDataRuntime {
         synchronized(this) {
             requireOpen("open a data runtime")
             check(dataRuntime == null && activeDataRuntimeOpenCalls == 0) {
@@ -41,8 +47,10 @@ class PluginRuntimeSet private constructor(
                 root = dataRoot,
                 extensions = extensions,
                 modules = modules,
+                services = services,
                 contexts = contexts,
                 io = io,
+                preparationHooks = preparationHooks,
             )
             synchronized(this) {
                 check(state == RuntimeSetState.OPEN) { "plugin runtime closed while opening a data runtime" }

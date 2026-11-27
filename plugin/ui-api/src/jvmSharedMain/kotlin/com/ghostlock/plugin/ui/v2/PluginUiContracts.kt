@@ -9,6 +9,7 @@ import com.ghostlock.plugin.api.v2.ExactExtensionRef
 import com.ghostlock.plugin.api.v2.ExecutionDomain
 import com.ghostlock.plugin.api.v2.OperationSurfaceId
 import com.ghostlock.plugin.api.v2.PluginContext
+import com.ghostlock.plugin.api.v2.PreparationManager
 
 interface PluginNavigation {
     fun open(route: String)
@@ -21,6 +22,7 @@ interface PluginUiContext {
     val extension: ExactExtensionRef
     val configurations: ConfigurationManager
     val artifacts: ArtifactManager
+    val preparations: PreparationManager
     val navigation: PluginNavigation
 }
 

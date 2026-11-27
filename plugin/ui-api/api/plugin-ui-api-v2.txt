@@ -111,11 +111,13 @@ TYPE com.ghostlock.plugin.ui.v2.PluginUiContext interface public abstract
   METHOD public abstract com.ghostlock.plugin.api.v2.ExactExtensionRef getExtension()
   METHOD public abstract com.ghostlock.plugin.ui.v2.PluginNavigation getNavigation()
   METHOD public abstract com.ghostlock.plugin.api.v2.PluginContext getPlugin()
+  METHOD public abstract com.ghostlock.plugin.api.v2.PreparationManager getPreparations()
   KOTLIN_PROPERTY artifacts:com.ghostlock.plugin.api.v2.ArtifactManager
   KOTLIN_PROPERTY configurations:com.ghostlock.plugin.api.v2.ConfigurationManager
   KOTLIN_PROPERTY extension:com.ghostlock.plugin.api.v2.ExactExtensionRef
   KOTLIN_PROPERTY navigation:com.ghostlock.plugin.ui.v2.PluginNavigation
   KOTLIN_PROPERTY plugin:com.ghostlock.plugin.api.v2.PluginContext
+  KOTLIN_PROPERTY preparations:com.ghostlock.plugin.api.v2.PreparationManager
 
 TYPE com.ghostlock.plugin.ui.v2.SurfaceSelection interface public abstract
 
