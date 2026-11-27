@@ -1,6 +1,6 @@
 package com.ghostlock.plugin.api.v2;
 
-import java.io.IOException;
+import java.io.File;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -19,21 +19,33 @@ import java.util.stream.Stream;
 public final class ApiDumpGenerator {
     private static final String PACKAGE_PATH = "com/ghostlock/plugin/api/v2";
     private static final String PACKAGE_NAME = "com.ghostlock.plugin.api.v2";
+    private static final java.util.regex.Pattern TOP_LEVEL_CLASS_NAME =
+            java.util.regex.Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]*");
 
     private ApiDumpGenerator() {}
 
     public static void main(String[] args) throws Exception {
         if (args.length != 2) throw new IllegalArgumentException("expected classes directory and output path");
-        Path packageDirectory = Path.of(args[0]).resolve(PACKAGE_PATH);
+        List<Path> packageDirectories = Arrays.stream(args[0].split(java.util.regex.Pattern.quote(File.pathSeparator)))
+                .map(Path::of)
+                .map(path -> path.resolve(PACKAGE_PATH))
+                .filter(Files::isDirectory)
+                .toList();
         List<Class<?>> types = new ArrayList<>();
-        try (Stream<Path> files = Files.list(packageDirectory)) {
-            for (Path file : files.filter(path -> path.getFileName().toString().endsWith(".class"))
-                    .filter(path -> !path.getFileName().toString().contains("$"))
-                    .sorted().toList()) {
-                String simpleName = file.getFileName().toString().replaceFirst("\\.class$", "");
-                Class<?> type = Class.forName(PACKAGE_NAME + "." + simpleName);
-                if (Modifier.isPublic(type.getModifiers())) types.add(type);
+        List<String> simpleNames = new ArrayList<>();
+        for (Path packageDirectory : packageDirectories) {
+            try (Stream<Path> files = Files.list(packageDirectory)) {
+                simpleNames.addAll(files.filter(path -> path.getFileName().toString().endsWith(".class"))
+                        .filter(path -> !path.getFileName().toString().contains("$"))
+                        .map(path -> path.getFileName().toString().replaceFirst("\\.class$", ""))
+                        .filter(name -> TOP_LEVEL_CLASS_NAME.matcher(name).matches())
+                        .filter(name -> !name.endsWith("Kt"))
+                        .toList());
             }
+        }
+        for (String simpleName : simpleNames.stream().distinct().sorted().toList()) {
+            Class<?> type = Class.forName(PACKAGE_NAME + "." + simpleName);
+            if (Modifier.isPublic(type.getModifiers())) types.add(type);
         }
         StringBuilder dump = new StringBuilder("# GhostLock plugin API v2 public ABI\n");
         for (Class<?> type : types) dumpType(dump, type);
@@ -93,8 +105,10 @@ public final class ApiDumpGenerator {
                     .append('(').append(parameters(method.getGenericParameterTypes())).append(')')
                     .append(exceptions(method.getGenericExceptionTypes())).append('\n');
         }
+        KotlinApiSurfaceDump.append(dump, type);
         for (Class<?> nested : Arrays.stream(type.getDeclaredClasses())
                 .filter(member -> Modifier.isPublic(member.getModifiers()))
+                .filter(member -> !member.isSynthetic())
                 .sorted(Comparator.comparing(Class::getName)).toList()) {
             dumpType(dump, nested);
         }

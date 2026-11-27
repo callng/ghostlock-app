@@ -5,6 +5,7 @@ import org.gradle.api.tasks.TaskAction
 
 plugins {
     `java-library`
+    id("org.jetbrains.kotlin.jvm")
 }
 
 abstract class VerifyApiDumpTask : DefaultTask() {
@@ -32,12 +33,22 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
+kotlin {
+    jvmToolchain(21)
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+        javaParameters = true
+    }
+}
+
 tasks.withType<JavaCompile>().configureEach {
     options.release = 17
 }
 
 dependencies {
+    api(kotlin("stdlib"))
     testImplementation("junit:junit:4.13.2")
+    testImplementation(kotlin("reflect"))
 }
 
 val generatedV2ApiDump = layout.buildDirectory.file("reports/api/plugin-api-v2.txt")
@@ -48,7 +59,7 @@ val generatePluginApiV2Dump = tasks.register<JavaExec>("generatePluginApiV2Dump"
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass = "com.ghostlock.plugin.api.v2.ApiDumpGenerator"
     args(
-        sourceSets.main.get().output.classesDirs.singleFile.absolutePath,
+        sourceSets.main.get().output.classesDirs.files.joinToString(File.pathSeparator) { it.absolutePath },
         generatedV2ApiDump.get().asFile.absolutePath,
     )
     inputs.files(sourceSets.main.get().output.classesDirs)
@@ -60,7 +71,7 @@ val updatePluginApiV2Dump = tasks.register<JavaExec>("updatePluginApiV2Dump") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass = "com.ghostlock.plugin.api.v2.ApiDumpGenerator"
     args(
-        sourceSets.main.get().output.classesDirs.singleFile.absolutePath,
+        sourceSets.main.get().output.classesDirs.files.joinToString(File.pathSeparator) { it.absolutePath },
         committedV2ApiDump.asFile.absolutePath,
     )
     inputs.files(sourceSets.main.get().output.classesDirs)
