@@ -141,3 +141,111 @@ Custom复用同一transport/lifecycle：draft选择script、execution domain、A
 | uncertain operation | throw/death/cancel after native entry | UNKNOWN effect, independent cleanup facts, exactly one invocation | H5/Custom |
 
 OpenSpec/schema/ABI/KMP/TestKit证明静态和host fixtures；AVD验证DexClassLoader/PFD/process path；攻击成功、设备依赖行为与external effect仍由后继真机门证明。
+
+<a id="host-h3-exact-slice"></a>
+
+## 9. H3 exact slice：Host UI runtime与最小KMP插件壳（待本差异批准）
+
+### 9.1 模式、事实与边界
+
+本节使用CDA **EVOLUTION**：保留已经运行的Android `:app`、H1/H2/H2.5 PluginRuntimeSet与远期`P-UI-CORE-001`，只加入H3真实调用所需的最小Host UI owner。
+
+- **VERIFIED**：`:plugin:host`已经是Android/JVM KMP library，拥有固定PluginSet、module loader、ExtensionArea、`UI_SESSION` ServiceContainer和scope-bound `PluginContext`；`:plugin:ui-api`已经发布Backend/Custom factory-session-draft与`PluginUiContext`。
+- **VERIFIED**：当前Android `:app`仍是单一application leaf；`ui-followups`明确把完整`:app:shared/:app:android/:app:desktop`重组、全App UI/i18n迁移和Desktop产品入口留作尚未批准的`P-UI-CORE-001` exact批。
+- **DERIVED**：若H3现在创建`:app:shared`或移动现有页面，就会把另一个未批准L级批次混入Host H3；若只提供无调用者的第二套UI schema，又会违背Decision06的插件自有Compose。
+- **UNKNOWN且本批不阻断**：最终App shared root的theme、全局navigation和统一App文案迁移形状；H3只接受调用者注入的`PluginNavigation`并复用`PluginContext.messages`，不冻结这些远期App合同。
+
+因此H3的“最小KMP shell”定义为`:plugin:host`内Android/JVM共用的`PluginUiHost`：它列举已准入Backend/Custom UI contribution、打开唯一真实UI session、托管Compose `Content`与关闭顺序。它不是新的App页面体系，也不是Desktop application。
+
+### 9.2 Owner与公共形状
+
+```text
+PluginRuntimeSet
+  └─ openUiHost(ConfigurationManager, ArtifactManager, PluginNavigation)
+       └─ PluginUiHost
+            ├─ entries(): List<PluginUiEntry>
+            ├─ failures(): List<PluginFailure>
+            ├─ open(exactRef): PluginUiSession
+            └─ @Composable Content(session)
+
+PluginUiSession
+  ├─ entry/exactRef
+  ├─ BackendPluginUiSession.buildRunDraft(): BackendRunDraft
+  ├─ CustomPluginUiSession.buildRunDraft(): CustomRunDraft
+  ├─ caller-owned Compose attachment tracked by Host
+  └─ close()
+```
+
+`PluginUiEntry`只携带Host需要的role（BACKEND或CUSTOM）和`ExactExtensionRef`；显示文案继续由插件`PluginContext.messages`及后继App shell读取，不在Host复制catalog。`PluginUiSession`是sealed Host view，Backend/Custom子接口各只暴露自己的typed `buildRunDraft`，不存在错误role的draft方法。Host不发布Provider/Tool条目、schema form、Preparation页面或WebUI特例。`Content`运行在调用者提供的Compose theme/locals内，因此Android与未来Desktop共享同一插件树而不建立Host第二套theme authority。
+
+`PluginRuntimeSet`拥有其创建的`PluginUiHost`，但不拥有调用者的Composition。调用者App shell拥有Composition/content attachment；Host在`Content(session)`入口为每个已提交attachment登记一个lease，并在对应`DisposableEffect.onDispose`中释放。唯一合法终结顺序固定为：调用者先从Composition移除`Content`并完成`onDispose` → Host关闭插件session → Host关闭该session的`UI_SESSION` services → `PluginUiHost`关闭 → runtime再关闭state、extensions、services、loaders和PluginSet。这样插件`onDispose`仍可访问活着的UI scoped service，Host也不尝试反向dispose不属于自己的Composition。
+
+生命周期采用**拒绝活跃owner、由调用者重试有序关闭**，不在同步`close()`里等待或取消UI coroutine：
+
+- `PluginUiSession.close()`若仍有attachment、正在重组/执行`Content`或正在执行`buildRunDraft()`，立即抛出`PluginUiBusyException`，不改变OPEN状态、不关闭任何下层owner；调用者dispose/cancel并等待自己的工作结束后再close。不得持锁等待，因此不会与UI dispatcher或插件coroutine互等。
+- `PluginUiHost.close()`若仍有OPEN或CLOSING session，立即拒绝且保持OPEN；`PluginRuntimeSet.close()`若仍有OPEN或CLOSING Host，立即拒绝且保持OPEN，绝不越过它们关闭services/loaders。正常App shell shutdown必须按上述顺序显式收口；runtime不会“强制”越过Composition owner。
+- `open`、`Content`/attachment登记、`buildRunDraft`和各层`close`在各自owner锁上取得一个线性化点。close先取得线性化点则新调用被拒绝；调用先取得则对应close只会busy-refuse。锁只保护状态/计数，调用插件代码、Compose、suspend或下层close时均不持锁。
+- `Content`初始组合或重组抛错时原异常原样传播，登记中的render lease在`finally`释放；已提交attachment仍由调用者Composition dispose，session保持OPEN。`buildRunDraft`成功才在仍为OPEN的同一线性化检查后发布draft；失败或取消原样传播，in-flight lease在`finally`释放，session保持OPEN。不存在close与draft同时成功：close若先赢则draft不进入插件，draft若先赢则close busy-refuse。
+- 调用者按序close后，Host先将session线性化为CLOSING，再在锁外依次关闭插件session和scope services；两者都尝试，首个失败为主异常、后续cleanup failure为suppressed。两次cleanup都返回后才在线性化点转为CLOSED并从Host active children移除；即便close最终抛错，该Host session也保持CLOSED且不可重新使用。并发第二次session close在CLOSING时只busy-refuse，不等待、不重复cleanup；Host/runtime在CLOSING期间同样busy-refuse。Host/runtime依同一规则聚合逆序cleanup failure，每个owner最多执行一次。
+
+每个`PluginUiSession`独占一个`UI_SESSION` service scope。打开任一步失败时尚不存在Composition attachment，Host按插件session（若已取得）→ scope services关闭已取得owner，并保留原异常、附加cleanup failure。runtime关闭后禁止再列举、打开或调用Content/build draft。
+
+### 9.3 Admission与调用链
+
+Host创建`PluginUiHost`时读取当前loaded core contributions：
+
+1. 只读取`ghostlock.backend`和`ghostlock.customExecutor`；target不兼容的module早已被PluginSet排除。
+2. 从contribution生成Host-owned `ExactExtensionRef`，不接受插件自报身份。
+3. 用声明module loader取得`uiFactoryClass`，要求该class由声明module定义、分别实现精确parent-loader `BackendUiFactory`或`CustomUiFactory`，并且恰好有一个public `(PluginContext)` constructor。
+4. required module的UI admission失败使Host创建失败；optional module只隔离该contribution并记录既有`PluginFailure`，不会显示不可打开条目。
+5. entry保持PluginSet/module/declaration稳定顺序；同一exact ref只能有一个entry。
+
+以Backend为例，调用者选择entry后：
+
+1. `PluginUiHost.open(ref)`用`requireCoreContribution(ref)`逐值回查当前admitted contribution；stable ref不参与打开。
+2. Host打开`UI_SESSION` scope，并取得该module绑定此scope的`PluginContext`。
+3. Host以唯一public `(PluginContext)` constructor创建`BackendUiFactory`。
+4. Host创建`BackendUiContext`，其中`plugin`就是同一scope-bound context，`extension`就是同一exact ref，manager/navigation均为`openUiHost`调用者注入的实例。
+5. factory创建`BackendUiSession`；Compose只通过Host `Content(session)`调用插件`Content()`，Host据此跟踪调用者拥有的attachment/render lease；draft只通过role正确的typed方法取得。
+6. Backend内部继续用`PluginContext.extensions`查询自己的Provider point并嵌入其Compose；Host不解释Provider关系。
+
+Custom走完全相同的owner链，只把factory/context/session类型换为Custom；Host不实例化`runtimeEntryClass`，不创建operation transport。H3 draft只是返回H2.5 DTO；冻结、serializer/type核对和RunHost调用仍属于H5。
+
+### 9.4 最小实现范围
+
+| 动作 | 文件 | 内容 |
+|---|---|---|
+| MODIFY | `plugin/host/build.gradle.kts` | `jvmSharedMain`依赖`:plugin:ui-api`与Compose runtime；不引入Material、Android UI或Desktop application plugin。 |
+| ADD | `plugin/host/src/jvmSharedMain/kotlin/com/ghostlock/plugin/host/v2/PluginUiHost.kt` | entry/admission、exact open、Backend/Custom context、session owner、Compose shell与失败清理。 |
+| MODIFY | `plugin/host/src/jvmSharedMain/kotlin/com/ghostlock/plugin/host/v2/PluginRuntimeSet.kt` | 创建/登记/逆序关闭UI Host，并向它提供scope-bound context；不接App production。 |
+| MODIFY | `plugin/host/src/jvmSharedMain/kotlin/com/ghostlock/plugin/host/v2/ExtensionAreaImpl.kt` | 只增加UI admission所需的窄core contribution读取/失败记录，不开放任意反射registry。 |
+| MODIFY | `plugin/host/src/jvmTest/kotlin/com/ghostlock/plugin/host/v2/H2ExecutablePluginFixture.kt`及fixture plugin source | Backend/Custom factory、session、draft、Provider嵌入和UI scoped service的真实可加载fixture。 |
+| ADD | `plugin/host/src/jvmTest/kotlin/com/ghostlock/plugin/host/v2/PluginUiHostTest.kt` | Android/JVM共同source的Host行为测试；Compose重组使用现有testkit host。 |
+| MODIFY | `docs/development/full-process-uml.md` | 实现批完成时只把已存在H3 owner写入当前图。 |
+
+本批不改`settings.gradle.kts`，不创建`:app:shared/:app:desktop`，不移动Android页面/资源，不实现Configuration/Artifact manager、picker、Preparation、RunHost或Diagnose cutover。`P-UI-CORE-001`以后把App页面壳接到本Host owner，不再实现第二套插件session runtime。
+
+### 9.5 备选与裁决
+
+- **选择：`:plugin:host`内的Android/JVM共用UI owner。** 复用现有PluginSet、loader、scope和context，只有一个session生命周期权威；以后Android/Desktop App shell都消费它。
+- **拒绝现在新增`:app:shared`。** 这会提前决定仍待设计的App模块重组、theme、全局navigation、i18n和Desktop产品范围；H3真实session runtime并不需要这些决定。
+- **拒绝在`:plugin:ui-api`实现Host runtime。** SDK只能声明插件合同，不能依赖Host loader/service实现。
+- **拒绝Android `:app`直接反射factory。** 会复制Host的exact identity、class ownership、scope与cleanup规则，并让Desktop再实现一次。
+- **拒绝临时manager。** H3通过依赖注入消费批准的manager接口；测试用fake不进入production。H4提供真实owner后无需替换UI合同。
+
+失效条件：若后继证明非JVM平台也必须直接执行同一插件Kotlin/Compose二进制，Java 17 parent API与ClassLoader边界需另行重设计；当前Android与Desktop均为JVM，这一未知不改变H3。
+
+### 9.6 验收与证据边界
+
+- valid Backend/Custom entry按PluginSet顺序列出，exact ref四段与loaded contribution一致；Provider/Tool不会成为Host entry。
+- wrong point/id/module/plugin/version/target/content-root ref在factory构造前拒绝。
+- factory interface、class owner或constructor错误：required Host创建失败，optional contribution隔离且不显示。
+- factory/session只接收同一module、同一`UI_SESSION` scope的PluginContext；UI scoped service同session单例、跨session不同。
+- Backend与Custom `Content`能在Compose fixture内执行和dispose；draft走正确typed出口，错误role出口不可调用。
+- Content异常不自动关闭session；draft成功/失败/取消后session均保持OPEN，且只有成功并通过OPEN复核才发布draft。调用者dispose Composition、结束draft后才能依次关闭session/Host/runtime。
+- attachment或draft活跃时session/Host/runtime close立即busy-refuse且不改变owner状态；释放活跃lease后重试，严格得到`dispose attachment → plugin session → UI_SESSION services → Host → runtime owners`。
+- Compose fixture覆盖`DisposableEffect.onDispose`读取UI scoped service后才关闭该service；阻塞draft与session/runtime close竞争时close拒绝且不死锁、不发布closed-scope draft。
+- Content/draft原异常与调用者随后执行close得到的异常是两个独立调用结果；只有同一次session close中的plugin-session/scope cleanup failures建立primary/suppressed关系。
+- plugin session close可控阻塞时，并发Host/runtime close均busy-refuse且下层owner仍存活；释放后scope cleanup完成、session转为CLOSED，上层close才可成功。多个session/Host按逆序关闭，并发close使每个attachment、plugin session、scope service和Host owner最多清理一次。
+- JVM tests、Android target compile、`:plugin:host:check`、相关OpenSpec strict、architecture verify与`git diff --check`通过。
+- 本批没有App可见production页面、Desktop window、真实manager、设备行为或攻击路径；UI目视、AVD、真机与端到端均保持`NOT_RUN`，不得以Compose fixture冒充。
