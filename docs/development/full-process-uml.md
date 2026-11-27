@@ -33,7 +33,7 @@ flowchart TB
     OPKSP[":plugin:operation-ksp\ncompile-time signature/type/serializer/owner validation\nconverter + two-phase ref guard + dispatcher\nextension fragment + descriptor resource"]
     CONVENTION["build-logic plugin-package convention\nselects one production KSP task/output\nmerges generated fragments into one module\nrejects author/orphan/identity/service drift"]
     UIAPIV2[":plugin:ui-api jvmSharedMain\nAndroid + Desktop Compose ABI\nrole sessions / observable status / preparation + exchange / WebUI bridge"]
-    TESTKIT[":plugin:testkit jvmSharedMain\nmetadata/archive / lifecycle / publication+rebind / classloader / Compose fixtures\nSDK conformance only; no production Host"]
+    TESTKIT[":plugin:testkit jvmSharedMain\nmetadata/archive / lifecycle / fake RUN_SESSION registry / publication+rebind / classloader / Compose fixtures\nSDK conformance only; no production Host"]
     DIAG[":plugin:packages:diagnose\nKotlin + JNA + private native source"]
     ZIP["verified builtin\n.glplugin.zip\nARM64 / one BACKEND component"]
     DIAG --> ZIP
@@ -115,6 +115,8 @@ flowchart TB
 - `:plugin:core` 的canonical v2 source现已切换为Decision06的Plugin/Content Module descriptor，可在Android/Desktop JVM strict parse并校验module、dependency、point、extension、service、state、native、resource与i18n声明，计算exact semantic root；Operation admission通过module resource resolver解析KSP descriptor，交叉核对surface/service/module/operation/type/domain以及Backend primary ref。该resolver只是core输入合同，testkit从受控code-root JAR取资源；production Host loader、ClassLoader class identity、generated serializer和implementation-interface验证尚不存在。`:plugin:api`已定义独立的v2 Java 17 runtime ABI、公开唯一`PluginValueWire`/scoped handle resolver、完整`VerifiedWebBundleRef`、handle/lifecycle/report contracts与raw-memory typed adapter，以及Operation identity、封闭type/value代数、effect受约束的outcome/fact、dispatcher/registry与只读`RunResources`合同。`:plugin:operation-ksp`现可在编译期验证surface签名、compiler-generated serializer、精确DTO owner与封闭type tree，生成converter、递归guard、lazy-service dispatcher、extension fragment和descriptor resource。`com.ghostlock.plugin-package` convention为每个thin target选择一个production KSP task，只消费该task的精确output并在打包前拒绝作者手写surface、冲突、孤儿或身份漂移，selected KSP前先使旧merged manifest/archive失效。Host registry/resources实现和真实backend消费者仍不存在。既有`FREE_UNKNOWN`语义不变；`:plugin:ui-api`继续提供Android/Desktop共享Compose ABI。`:plugin:testkit`现在以main+optional content modules、code-root内Operation descriptor及正反package fixtures证明schema/parser/static admission一致；其它lifecycle/publication/rebind/Compose fixtures仍只属于SDK conformance，不是第二套Host implementation，也不证明production loader、可执行class或设备行为。上述SDK模块均尚未接入catalog/verifier/loader或production Host services。
 
 - 当前format-2静态准入还会从每个引用声明module的dependency closure校验operation surface、preparation tool、configuration type与自定point的可见性；本包Backend primary request必须是non-null PluginDto。Operation identity/display key在API、KSP、core与canonical schema遵守同一identifier grammar；native声明首批与schema一致，只接受Android与Desktop Linux。这些都是已实现的descriptor-level检查，不代表后继Host/ClassLoader准入已存在。
+
+- `:plugin:testkit`现有fake `RUN_SESSION` registry只用于合同验证：它按完整`OperationRef`路由现成dispatcher，为dynamic调用分配run-local单调identity，将合法terminal/effect投影成不含request/result的Host-owned fact，并在并发乱序完成后保留call-order identity；fixture还证明typed/dynamic进入同一service method、取消不重试及owner逆序close。它不解析真实PluginSet、不加载class、不实现`RunResources`物化或APP/Shizuku/Desktop transport，因此不是production Host。
 
 ### 0.2 catalog 与一次运行状态
 
