@@ -47,7 +47,8 @@ flowchart TB
     CAT[append-only commit catalog<br/>rebuildable in-memory indexes]
     RUN[BackendRunHostAdapter]
     SNAP[FrozenRunSnapshot<br/>typed input + exact closure + immutable payloads]
-    MAT[RunMaterializer<br/>APP pinned / shell handle-copy / Desktop]
+    MAT[LocalRunMaterializer<br/>HOST fixture]
+    AIDL[existing IRunHost<br/>HOST→App UID<br/>SHIZUKU_SHELL→Shizuku]
     SESSION[PluginRunSession<br/>RunResources + RUN_SESSION scope]
     CUSTOM[Custom Executor<br/>OperationRegistry]
     OPS[Public operation surfaces<br/>generated typed/dynamic dispatch]
@@ -80,6 +81,7 @@ flowchart TB
   DATA --> UI
   SET --> RUN
   RUN --> SNAP --> MAT --> SESSION
+  SNAP --> AIDL --> SESSION
   EP --> B
   EP --> P
   EP --> T
@@ -114,6 +116,7 @@ flowchart TB
 - 文件系统展开目录是installed payload权威；registry选择版本，disabled状态决定启用；启动/reload构造固定PluginSet。
 - Android以安装器封存的只读code roots建立DexClassLoader；内置ZIP首次启动也走同一安装路径。
 - 活动BackendRun持有从PluginSet冻结的精确plugin/module dependency closure与物化输入；更新下次reload生效，不需要全系统generation lease。
+- KMP源码目标只有Android与Desktop JVM；manifest module platform仍区分Android、三个Desktop OS与Universal。`HOST`兼容全部manifest platform，`SHIZUKU_SHELL`只兼容Android。Android production把二者映射到现有App UID/Shizuku `IRunHost`，Desktop Host自行选择本地或child JVM承载。不新增通用`RunTransport`，不把平台或进程拓扑写入执行身份。
 - Plugin Kotlin/JNA拥有native，Host只提供本run workspace中对应module声明的native路径。
 - 每个Backend至少贡献一个公开operation surface；普通插件typed调用与Custom动态调用经生成dispatcher抵达同一实现，NativeBinding/JNA公开方法也走该surface而非脚本后门。
 - Custom默认冻结所选执行域全部兼容surface，也可显式缩小物化闭包；这只是run closure选择，不是permission。operation使用精确64-bit值、typed outcome/effect且Host不自动重试native调用。
@@ -145,7 +148,7 @@ sequenceDiagram
   Host->>Config: atomically commit records + selection
   Backend-->>Host: typed run input + selected refs
   Host->>Host: serialize input + snapshot config/artifact + freeze dependency closure
-  Host->>RunHost: APP pinned roots / SHIZUKU PFD workspace / Desktop roots
+  Host->>RunHost: HOST或SHIZUKU_SHELL；平台Host选择carrier
   RunHost->>Backend: invoke primaryRunOperation
   Backend->>Native: plugin-owned JNA load/call/close
   RunHost-->>Host: factual report/cleanup
@@ -161,8 +164,8 @@ flowchart LR
   H2[ClassLoader / ExtensionArea / Services / State]
   H3[Compose UI + minimal KMP shell]
   H4[Configuration / Artifact / Preparation]
-  H5[Backend RunHost fixture]
-  H6[Diagnose cutover / delete v1]
+  H5[Backend in-process runtime<br/>HOST fixture]
+  H6[HOST/SHIZUKU_SHELL→existing IRunHost<br/>Diagnose cutover / delete v1]
   REAL[43499 / providers / extractor<br/>43284 / 98260 / Custom]
   D6 --> SDK --> H1 --> H2 --> H3 --> H4 --> H5 --> H6 --> REAL
 ```

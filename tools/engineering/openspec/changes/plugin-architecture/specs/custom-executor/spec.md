@@ -9,12 +9,12 @@ The `ghostlock.customExecutor` point SHALL resolve at most one active extension 
 - **WHEN** zero or multiple executors remain active
 - **THEN** Custom is not ready and Host does not choose by install order.
 
-Custom UI SHALL build one run draft containing script, execution domain, surface selection and configuration/artifact refs. `AllCompatible` SHALL freeze every compatible active surface; `Explicit` SHALL only reduce the frozen closure and SHALL NOT represent a permission grant. Host SHALL execute the draft through the same APP/SHIZUKU/Desktop transport and terminal lifecycle as Backend.
+Custom UI SHALL build one run draft containing script, execution identity, surface selection and configuration/artifact refs. `AllCompatible` SHALL freeze every compatible active surface; `Explicit` SHALL only reduce the frozen closure and SHALL NOT represent a permission grant. Host SHALL execute the draft through the same `PluginRunSession` and terminal lifecycle as Backend. The plugin-visible identities SHALL be platform-neutral `HOST` and Android-only `SHIZUKU_SHELL`; Android/Desktop target compatibility and Desktop local/child-JVM topology SHALL NOT create additional execution identities.
 
 #### Scenario: Custom runs under Shizuku
 
 - **WHEN** the selected script requests a shell-domain NativeMemory operation
-- **THEN** Host materializes the Custom and selected surface-provider closure in the shell workspace before invoking the single Custom runtime entry.
+- **THEN** the Android Shizuku RunHost materializes the Custom and selected surface-provider closure before the admitted Custom executor invokes selected public operations through `OperationRegistry`.
 
 ### Requirement: Custom calls the same public operations as plugins
 

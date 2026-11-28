@@ -408,9 +408,8 @@ Host从当前PluginSet冻结`BackendRunSnapshot`：
 
 snapshot不是全局generation；只服务一个run。它持有closure目录直到transport完成和run关闭。
 
-- `APP`：RunHost使用被snapshot持有且可证明同UID只读的installed roots，仍逐file重验digest。
+- `HOST`：表示当前平台默认Host身份。Android production映射到现有App UID RunHost；Desktop Host自行选择本地或child-JVM承载，进程拓扑不进入插件API。
 - `SHIZUKU_SHELL`：Android Host为closure files及configuration/artifact snapshots打开只读PFD；wire只传metadata+PFD。RunHost复制到private disposable workspace、逐file重验digest后建立DexClassLoader/JNA路径；shell不直接读取app-private path。
-- `DESKTOP_CHILD`：使用被snapshot持有的本地只读roots，或在权限不同时按同一workspace materialization接口复制。
 
 传输方在复制确认后关闭PFD；RunHost独占workspace、RUN_SESSION services、loaders和native handles。任一缺file/digest mismatch/materialization/load/open失败都在进入backend execute前失败并逆序清理。
 
@@ -626,7 +625,7 @@ Extractor的`ExtractionCatalog`公开稳定content/algorithm表；每个algorith
 
 ### 10.7 Custom discovery and invocation
 
-Custom是可信调用者，不做per-call permission/grant。`SurfaceSelection.AllCompatible`把当前PluginSet中至少含一个所选domain operation的全部surface及依赖冻结进本run，满足脚本可以调用任意已加载插件；`Explicit`只是减少Shizuku/Desktop物化体积的优化，不改变信任级别，若所选surface在该domain没有operation则draft在物化前拒绝。Registry保留canonical descriptor及每个operation domains，调用不兼容operation在service前REFUSED/NONE；typed service同样必须从RunResources复验domain，plugin conformance fixture锁定这一行为。PluginSet之后的安装/更新不会进入活动run；请求未冻结surface返回REFUSED/NONE，不做运行中增量ClassLoader或workspace注入。
+Custom是可信调用者，不做per-call permission/grant。`SurfaceSelection.AllCompatible`把当前PluginSet中至少含一个所选domain operation的全部surface及依赖冻结进本run，满足脚本可以调用任意已加载插件；`Explicit`只是减少所选执行身份下物化体积的优化，不改变信任级别，若所选surface在该domain没有operation则draft在物化前拒绝。Registry保留canonical descriptor及每个operation domains，调用不兼容operation在service前REFUSED/NONE；typed service同样必须从RunResources复验domain，plugin conformance fixture锁定这一行为。PluginSet之后的安装/更新不会进入活动run；请求未冻结surface返回REFUSED/NONE，不做运行中增量ClassLoader或workspace注入。
 
 Custom draft同时列出允许脚本读取的configuration/artifact refs；Host物化其immutable snapshots。CustomRuntimeContext提供冻结的Extractor catalogs、OperationRegistry和RunResources。Lua/JS根据descriptor生成namespace proxy；WebUI只能经Custom Executor自己的消息桥提交同一种OperationCall，不直接取得Host/JVM对象。一个operation输出可作为下一个operation输入，类型转换在下一dispatcher进入service前验证；Host不建立通用DAG或自动编排。
 
@@ -680,7 +679,7 @@ plugin/packages/diagnose/
 3. build convention merge/duplicate/stale generated fragment checks。
 4. `:plugin:core` schema/semantic admission与testkit package fixtures。
 5. fake RUN_SESSION registry验证typed/dynamic同实现、effect、取消、并发和reverse close。
-6. 后继Host H2/H5实现真实OperationRegistry/RunResources/APP-Shizuku-Desktop transport。
+6. 后继Host H2/H5实现真实OperationRegistry/RunResources与`HOST`/`SHIZUKU_SHELL`执行身份；Android跨进程接线留Host H6。
 7. Diagnose builtin proof surface；其后才进入43499/Extractor/Custom vertical。
 
 每项通过本项适用门后再进下一项；source replacement不以兼容未发布旧v2为目标，也不在SDK批提前删除production `diagnostic-v1`。
@@ -713,8 +712,8 @@ plugin/packages/diagnose/
 | builtin seed | crash after directory commit before selection | next boot reconciles installed-unselected builtin deterministically in minimal Host | H1 |
 | registry/disabled corruption | startup | bounded plugin isolation or minimal safe mode with explicit user-visible recovery | H1 |
 | update with active run | select v2/uninstall v1 | active snapshot still loads v1 closure; v1 directory deleted only after close | H1/H5 |
-| Android APP and SHIZUKU | same closure | APP uses pinned roots; shell receives PFDs/materializes/digest-checks identical closure | H5 |
-| Desktop child | same descriptor | isolated JVM loader receives compatible closure; unsupported adapter absent | H3/H5 |
+| Android HOST and SHIZUKU_SHELL | same closure | existing App UID/Shizuku RunHost adapters materialize and digest-check the identical closure | H6 |
+| Desktop HOST | same descriptor | Desktop Host chooses local or child-JVM topology without changing the operation domain | H3/H5 |
 | execute/stop/close failures | throw, death, malformed report, close error | legal terminal/unknown effect and reverse cleanup facts; never false success | H4/H5 |
 | preparation staged artifact | seal then FAILED/revision race | no ArtifactRef/record becomes queryable; selection unchanged; staging cleared | H4 |
 
@@ -737,7 +736,7 @@ H2 后的 format-2 manifest、`PluginSet`、module loader、`PluginContext`与op
 - extension身份必须包含point与id；exact引用另含完整plugin和声明module，stable引用仅去掉会随安装版本变化的plugin version/target/content root；
 - H3前的UI API必须等于已批准§5/§11 seam，不能保留无法被新Host调用的临时旧接口；
 - H4所需manager、record、origin、ref只在本批发布合同，不实现存储、picker或preparation worker；
-- 本修正不实现H3 UI runtime/KMP shell、H4 manager、H5 transport或Diagnose cutover。
+- 本修正不实现H3 UI runtime/KMP shell、H4 manager、H5进程内run runtime或H6 Diagnose cutover。
 
 ### 13.2 选择
 
@@ -763,7 +762,7 @@ StableExtensionRef
 
 H4 public contract同批补齐来源identity，但不实现manager：`ConfigurationOrigin.UserImport`携带nullable `ExactExtensionRef`，`Preparation`携带tool的`ExactExtensionRef`，package origin携带精确`PluginResourceRef(plugin,moduleId,resourceId)`，user fork携带source record id，普通UI保存由caller-bound manager产生`UserCreated(owner)`。Artifact record同样有`ArtifactOrigin`（package/plugin resource、user import nullable importer ref、preparation tool ref、user-created/custom script或derived source ref）；`ArtifactRef`自身仍只是Host record id/kind/digest，run membership由冻结snapshot证明，不把provenance重复塞进每个调用值。
 
-旧`PluginValueWire`、Document/Object Store handle、legacy capability/export/session/job/preparation/context及raw-memory adapter没有production consumer，且已被`OperationValue`、`ConfigurationRef`、`ArtifactRef`、formal operation和五scope runtime取代；本批删除该闭包，不迁移它的wire。`OperationValue`继续按现有generated converter/descriptor路径工作；H5为其真实transport定义canonical bytes，H2.5不预造第二套wire。
+旧`PluginValueWire`、Document/Object Store handle、legacy capability/export/session/job/preparation/context及raw-memory adapter没有production consumer，且已被`OperationValue`、`ConfigurationRef`、`ArtifactRef`、formal operation和五scope runtime取代；本批删除该闭包，不迁移它的wire。`OperationValue`继续按现有generated converter/descriptor路径工作；H5只在进程内snapshot/runtime中逐值复验typed value，H6再为现有Android `IRunHost`边界定义必要的AIDL/PFD映射，H2.5不预造第二套wire。
 
 不选择以下方案：
 
@@ -908,6 +907,6 @@ bean `requestClass`必须实现`PreparationRequest`并可由generated serializer
 
 H2.5暂存的`ArtifactSnapshot` data class在H4.1原子替换为上列closeable owner：创建snapshot即取得artifact payload lease，`source.open()`只能在snapshot未关闭时创建同一payload reader；reader和snapshot各自exact-once close。ConfigurationSnapshot已经携带完整immutable JSON bytes，不持有文件lease。artifact delete可先发布tombstone阻止新open，但物理object必须等所有reader/snapshot lease释放后回收；因此不存在无法释放的“永久active snapshot”。
 
-H4的API/manifest收口是H4.1，必须先于manager/storage实现；仓库尚未发布，不保留旧重载、adapter或双合同。Preparation entry由H4 Host在受控worker thread执行；H5只消费本节snapshot并为tool后续调用的Extractor/Operation提供APP/SHIZUKU/Desktop transport，不再改写数据合同或再包一层Preparation worker。
+H4的API/manifest收口是H4.1，必须先于manager/storage实现；仓库尚未发布，不保留旧重载、adapter或双合同。Preparation entry由H4 Host在受控worker thread执行；H5只消费本节snapshot并为tool后续调用的Extractor/Operation提供`HOST`/`SHIZUKU_SHELL`执行身份，不再改写数据合同或再包一层Preparation worker；Android跨进程承载属于H6。
 
 `:plugin:ui-api`的`PluginUiContext`同批增加`preparations: PreparationManager`。H3 `PluginRuntimeSet.openUiHost(ConfigurationManager,ArtifactManager,Navigation)`被原子替换为`openUiHost(PluginDataRuntime,Navigation)`的Host形状；打开session时DataRuntime按该Backend/Custom exact ref生成caller-bound ConfigurationManager facade，并提供同catalog Artifact/Preparation manager。测试fake只实现H4 public contracts，不保留旧生产重载。这样Backend及其嵌入Provider UI能直接import/export、选择artifact、启动tool并用StateFlow/await显示准备状态，Host仍不解释Backend/Provider业务关系。

@@ -128,20 +128,20 @@ Semantic validation SHALL require every algorithm operation to belong to its Ext
 
 ### Requirement: Custom uses the normal run lifecycle
 
-Custom UI SHALL select script, execution domain, AllCompatible or Explicit surfaces, and configuration/artifact refs. Host SHALL freeze Custom plus the selected surface-provider dependency modules and immutable inputs, then use the normal run transport. Custom runtime SHALL use finite execute, at-most-once stop and reverse close.
+Custom UI SHALL select script, execution identity, AllCompatible or Explicit surfaces, and configuration/artifact refs. Host SHALL freeze Custom plus the selected surface-provider dependency modules and immutable inputs, then execute through the same PluginRunSession and OperationRegistry lifecycle as Backend. Custom execution SHALL use finite execute, at-most-once stop and reverse close. Custom implementation is a post-H6 consumer and SHALL NOT be implemented by H5.
 
 #### Scenario: Custom runs in shell domain
 
 - **WHEN** a selected operation surface requires SHIZUKU_SHELL execution
-- **THEN** RunHost materializes the exact Custom/surface-provider closure before calling the single Custom runtime entry.
+- **THEN** the Android Shizuku RunHost materializes the exact Custom/surface-provider closure before the admitted Custom executor invokes selected public operations through OperationRegistry.
 
 ### Requirement: Operation domains constrain both call paths
 
 AllCompatible SHALL include surfaces with at least one operation compatible with the selected domain. Dynamic dispatch SHALL refuse incompatible operations before service entry, and the typed service contract SHALL recheck the same RunResources domain.
 
-#### Scenario: APP caller selects a shell-only operation
+#### Scenario: HOST caller selects a shell-only operation
 
-- **WHEN** Custom or a typed caller invokes it in an APP run
+- **WHEN** Custom or a typed caller invokes it under the `HOST` identity
 - **THEN** it returns REFUSED/NONE without entering JNA.
 
 ### Requirement: Generated request guard validates frozen references first

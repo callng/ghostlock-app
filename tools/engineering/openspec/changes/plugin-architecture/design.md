@@ -173,7 +173,7 @@ context.pluginPaths.nativeLibrary("backend43499")
 
 ## 10. Backend、Preparation与Custom增量
 
-Backend extension的UI session管理配置并产出typed run input；Host以bean的`primaryRunOperation`作为唯一完整攻击入口。Host冻结backend id、operation request、configuration/artifact snapshots以及当前PluginSet已经解析的精确plugin/module dependency closure、file digests和loader order。APP可使用被持有的同UID只读目录；Shizuku shell通过只读PFD把同一closure与输入物化到私有workspace；Desktop使用本地只读目录或相同物化接口。这只是一个BackendRun snapshot，不是全插件系统cutoff框架。RunHost通过同一OperationRegistry/dispatcher调用primary operation；Backend Kotlin service拥有攻击Flow/编排和native，Host拥有transport/process/IPC/terminal facts。
+Backend extension的UI session管理配置并产出typed run input；Host以bean的`primaryRunOperation`作为唯一完整攻击入口。Host冻结backend id、operation request、configuration/artifact snapshots以及当前PluginSet已经解析的精确plugin/module dependency closure、file digests和loader order。插件可选执行身份只有平台中立`HOST`与Android专用`SHIZUKU_SHELL`：Android production分别映射到现有App UID/Shizuku `IRunHost`，Desktop只请求`HOST`并由平台Host私下选择本地或child JVM承载。这只是一个BackendRun snapshot，不是全插件系统cutoff框架。RunHost通过同一OperationRegistry/dispatcher调用primary operation；Backend Kotlin service拥有攻击Flow/编排和native。H5只建立进程内runtime，不新增通用transport；H6才由Android平台适配器复用现有process/IPC生命周期并汇总terminal facts。
 
 PreparationTool提供有限阻塞`execute(request): result`，在app-user worker运行；无caller polling。Configuration/Artifact output成功后原子发布，失败/进程死亡不发布selection。
 

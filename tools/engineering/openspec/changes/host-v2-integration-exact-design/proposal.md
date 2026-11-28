@@ -12,7 +12,7 @@
 - App只抽最小KMP plugin shell；Diagnose最后单线cutover。
 - H3已把最小KMP plugin shell实现为现有`:plugin:host`内Android/JVM共用的`PluginUiHost`，复用PluginSet、exact contribution、UI_SESSION scope和PluginContext；未提前创建尚待另批设计的`:app:shared/:app:desktop`或迁移现有App页面。
 - H4以一个PluginRuntimeSet-bound `PluginDataRuntime`统一投影package configuration/artifact resources、用户导入与Preparation输出；文件系统immutable objects保存payload，单一append-only commit catalog原子发布metadata/selection，不引入数据库或Storage插件。
-- H5以最终wire-neutral snapshot/materializer建立独立PluginRunRuntime、RunResources与OperationRegistry，并用APP pinned、shell handle-copy和Desktop local/copy fixture验证同一closure；不并行激活第二套Android production wire，旧AIDL的原子替换和v1删除留在H6同批。
+- H5先把未发布SDK的`APP`与`DESKTOP_CHILD`执行域合并为平台无关的`HOST`，保留`SHIZUKU_SHELL`，再以进程内snapshot/materializer建立独立PluginRunRuntime、RunResources与OperationRegistry并验证一个HOST fixture；不新建通用RunTransport，也不激活第二套Android production wire。H6把Android `HOST`/`SHIZUKU_SHELL`分别接到现有App UID/Shizuku `IRunHost`生命周期，以AIDL/PFD替换`prepare`携带的v1内容并原子删除v1。
 
 ## Impact
 

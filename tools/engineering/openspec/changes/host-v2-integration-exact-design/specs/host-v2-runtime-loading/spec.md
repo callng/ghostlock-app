@@ -11,7 +11,7 @@ Host SHALL freeze Backend primary OperationRef/types, opaque typed input, materi
 
 ### Requirement: Execution domains receive readable immutable inputs
 
-APP SHALL use pinned same-UID read-only roots; SHIZUKU_SHELL SHALL receive closure and input files as read-only PFDs and materialize a private digest-checked workspace; Desktop SHALL use pinned local roots or the same materialization interface.
+`HOST` SHALL mean the current platform's default Host identity. Android SHALL map it to the existing App UID RunHost; Desktop SHALL choose local or child-JVM topology internally. `SHIZUKU_SHELL` SHALL be Android-only and SHALL receive closure/input files as read-only PFDs to materialize a private digest-checked workspace. Platform compatibility SHALL remain a module target concern, not an execution domain.
 
 #### Scenario: Shizuku cannot read app-private plugin paths
 
@@ -63,7 +63,7 @@ OperationRegistry SHALL assign run-local invocation ids and retain operation ref
 - **WHEN** the operation completes
 - **THEN** the fact identifies the operation and outcome but does not contain the address or written bytes.
 
-### Requirement: H5 freezes one exact wire-neutral run snapshot
+### Requirement: H5 freezes one exact in-process run snapshot
 
 Before constructing any RUN_SESSION service, Host SHALL use the surface module's generated and declared OperationRequestEncoder to produce an EncodedOperationRequest. Its refs SHALL equal the draft-declared sets. Host SHALL freeze those payloads and a dependency-first module closure into canonical values and immutable files, never plugin objects, live managers or source paths.
 
@@ -85,21 +85,21 @@ Before constructing any RUN_SESSION service, Host SHALL use the surface module's
 #### Scenario: Backend declares unrelated public surfaces
 
 - **WHEN** a normal Backend run targets its primary operation
-- **THEN** only the primary surface provider and its dependency closure become worker roots; unrelated surface and caller-only UI/tool modules are not materialized unless required by that closure.
+- **THEN** only the primary surface provider and its dependency closure become runtime roots; unrelated surface and caller-only UI/tool modules are not materialized unless required by that closure.
 
 #### Scenario: UI session closes during freeze
 
 - **WHEN** App requests a Backend run
 - **THEN** PluginRunCoordinator holds one UI session operation lease across buildRunDraft, generated encoding and input snapshot acquisition, so the typed DTO's defining loader cannot close before encoding finishes.
 
-### Requirement: H5 materializers share one verified workspace contract
+### Requirement: H5 materializes one verified HOST workspace
 
-APP, SHIZUKU_SHELL and DESKTOP_CHILD SHALL implement one RunMaterializer contract and revalidate every file before runtime construction. APP MAY use retained read-only roots; shell SHALL copy opaque read-only handles into private staging; Desktop MAY use retained roots or the copy path. Every route SHALL publish the same module/file identities, independent of transport paths or descriptor numbers.
+The H5 HOST fixture SHALL use LocalRunMaterializer to revalidate every file before runtime construction and publish one immutable module/file table. Production Android App UID and SHIZUKU_SHELL materialization belong to H6's existing `IRunHost` AIDL/PFD adapters. Desktop product topology belongs to its platform Host and SHALL NOT create another execution domain.
 
-#### Scenario: Shell cannot read the app store
+#### Scenario: HOST fixture materializes a closure
 
-- **WHEN** the shell fixture receives a complete snapshot through file handles
-- **THEN** it materializes and verifies the run without reading any app-private source path, closes transferred handles and owns the resulting workspace independently.
+- **WHEN** the HOST fixture receives a frozen closure
+- **THEN** it verifies every module/file identity and constructs PluginRunRuntime without assuming Android Binder or Desktop child-process topology.
 
 #### Scenario: One copied file changes
 
@@ -153,10 +153,10 @@ OperationRegistry SHALL reject unknown/domain-incompatible operations or recursi
 - **WHEN** an ArtifactRef has a mismatched digest in RunResources
 - **THEN** Registry returns Refused with NONE effect without constructing the target service or entering plugin/native code.
 
-#### Scenario: Worker dies after dispatcher entry
+#### Scenario: Runtime fails after dispatcher entry
 
 - **WHEN** no valid outcome returns after an invocation entered the dispatcher
-- **THEN** Host retains already acknowledged facts, marks the uncertain invocation/session UNKNOWN and does not replay it.
+- **THEN** Host retains facts already recorded by the session, marks the uncertain invocation/session UNKNOWN and does not replay it.
 
 ### Requirement: Run stop is cooperative and exact-once
 
@@ -167,34 +167,85 @@ PluginRunSession SHALL expose observable state, one terminal result, idempotent 
 - **WHEN** stop wins before a RUN_SESSION service is published
 - **THEN** that service is not constructed; any service already published receives at most one stop request and is later closed exactly once.
 
-### Requirement: Result transport preserves values, facts and uncertainty
+### Requirement: Terminal publication follows physical cleanup
 
-Worker SHALL encode a completed success value with the canonical OperationValue codec and its size/digest. Operation facts SHALL use a monotonic event sequence; Host SHALL retain only its acknowledged continuous prefix until a terminal validates the full sequence. Malformed result/type/digest, worker death or a missing terminal after entry SHALL produce UNKNOWN without replay, while cleanup still runs.
+PluginRunSession state SHALL progress from STARTING to RUNNING, optionally STOP_REQUESTED, then CLOSING and CLOSED. Terminal SHALL be a value, not an intermediate state. After every cleanup owner has been attempted, one linearization action SHALL publish the terminal with all cleanup facts and set CLOSED; `await()` and `close()` SHALL return only after that action.
 
-#### Scenario: Worker dies after one acknowledged fact
+#### Scenario: Cleanup fails after a completed primary operation
 
-- **WHEN** Host acknowledged fact 1 but the worker dies during invocation 2 before terminal publication
+- **WHEN** the primary operation completes but a service or workspace close fails
+- **THEN** the session remains CLOSING until remaining cleanup is attempted, then publishes one terminal containing the primary outcome and ordered cleanup failure facts as it becomes CLOSED.
+
+### Requirement: H6 cross-process result reporting preserves values, facts and uncertainty
+
+H6 SHALL map a completed success value and the typed PluginRunTerminal to the existing RunHost snapshot/callback boundary. The main Host SHALL retain only facts it actually received. Malformed result/type, shell process death or a missing terminal after entry SHALL produce UNKNOWN without replay; H5 SHALL NOT add acknowledgement sequencing to local execution.
+
+#### Scenario: Shell dies after one delivered fact
+
+- **WHEN** Host received fact 1 but the shell process dies during invocation 2 before terminal publication
 - **THEN** Host retains fact 1, marks the in-flight result uncertain and does not infer or retry invocation 2 from the missing event.
 
-### Requirement: H5 defines one final source-worker transport protocol
+### Requirement: H6 reuses the existing Android RunHost lifecycle
 
-RunTransport SHALL atomically accept or reject snapshot/handle ownership, publish ready, require an entered acknowledgement before each dispatcher call, sequence/ack minimal facts, accept idempotent non-blocking stop, publish at most one post-cleanup terminal and distinguish source close from worker/channel death. Accepted runs SHALL never restart automatically. Every H5 domain fixture SHALL implement this port; H6 SHALL only map it to Android IPC/PFD.
+H6 SHALL map `HOST` and `SHIZUKU_SHELL` to the existing App UID and Shizuku `IRunHost` lifecycle (`setCallback`, `prepare`, `start`, callback/snapshot, `cancel`, `requestClose`, `destroy`). It SHALL replace the `prepare` payload with typed v2 metadata plus required read-only PFDs and preserve no-retry and UNKNOWN-after-entry semantics.
 
-#### Scenario: Stop handler blocks
+#### Scenario: Shizuku receives a v2 run
 
-- **WHEN** source sends stop after service publication and the plugin stop handler blocks or throws
-- **THEN** the source call returns after enqueue, worker invokes that handler at most once off the caller thread, and terminal waits for handler completion or worker death reports uncertainty without retry.
+- **WHEN** H6 prepares a shell run
+- **THEN** the existing Binder endpoint receives exact metadata and PFDs, copies and verifies them into a private workspace, then invokes the same PluginRunRuntime used by H5 local fixtures.
 
-#### Scenario: Start is rejected before ownership transfer
+### Requirement: Carrier topology remains platform-private
 
-- **WHEN** transport rejects snapshot metadata before accepting the run
-- **THEN** source still owns and closes every snapshot/file handle and no ready, service entry or automatic restart occurs.
+H5 SHALL NOT define a universal RunTransport. Desktop SHALL request only `HOST`; its platform Host MAY execute locally or use a child JVM without changing plugin API values. Android carrier details SHALL remain inside the H6 `IRunHost` adapters.
+
+#### Scenario: Desktop changes its carrier
+
+- **WHEN** Desktop Host changes from local execution to a child JVM
+- **THEN** plugin annotations, manifests, operation descriptors and requests remain `HOST` and require no compatibility branch.
+
+#### Scenario: Local H5 HOST fixture starts
+
+- **WHEN** the H5 HOST fixture executes in the test process
+- **THEN** Host transfers the FrozenRunSnapshot directly to PluginRunSession without claiming that Android App UID/Shizuku IPC or Desktop product wiring has passed.
+
+### Requirement: H5 local execution accepts only HOST
+
+H5 local start and Preparation child execution SHALL accept only `HOST`. A `SHIZUKU_SHELL` request SHALL report route unavailable before materialization, service construction or operation entry and SHALL NOT fall back to Host-process execution.
+
+#### Scenario: H5 receives a shell-only child request
+
+- **WHEN** a Preparation tool requests a `SHIZUKU_SHELL` child operation before H6 is installed
+- **THEN** the H5 local route returns a pre-entry route-unavailable result, constructs no child service or native binding and does not execute the operation under `HOST`.
 
 ### Requirement: H5 remains a fixture before the H6 atomic cutover
 
-H5 SHALL deliver the final wire-neutral snapshot/materializer/runtime components and executable APP, SHIZUKU_SHELL and DESKTOP_CHILD fixtures. It SHALL NOT activate a second Android production route or extend the v1 Diagnose request with transitional v2 fields. H6 SHALL replace the Android transport adapter and delete v1 in one cutover batch.
+H5 SHALL deliver the final in-process snapshot/local-materializer/runtime components and one executable HOST fixture. It SHALL NOT activate a second Android production route or extend the v1 Diagnose request with transitional v2 fields. H6 SHALL adapt the existing `IRunHost` AIDL/PFD path and delete v1 in one cutover batch.
 
 #### Scenario: H5 gates pass
 
-- **WHEN** all three H5 domain fixtures execute the same frozen Backend operation successfully
-- **THEN** that proves the v2 runtime fixture only; production, AVD, Binder/PFD and device claims remain NOT_RUN until H6.
+- **WHEN** the H5 HOST fixture executes a frozen Backend operation successfully
+- **THEN** that proves the v2 in-process runtime only; Android production, App UID/Shizuku IPC, AVD, Binder/PFD and device claims remain NOT_RUN until H6, and Desktop product wiring remains NOT_RUN.
+
+### Requirement: H5 separates platform target from execution identity
+
+H5 SHALL first replace the unpublished `APP` and `DESKTOP_CHILD` API/manifest/KSP/admission/test values with `HOST`, retain `SHIZUKU_SHELL`, and SHALL NOT retain aliases or compatibility branches. Gradle source targets SHALL remain Android and Desktop JVM. Manifest platforms SHALL remain ANDROID, DESKTOP_LINUX, DESKTOP_MACOS, DESKTOP_WINDOWS and UNIVERSAL: `HOST` is compatible with all five, while `SHIZUKU_SHELL` is compatible only with ANDROID.
+
+#### Scenario: One operation supports the default Host identity
+
+- **WHEN** a plugin operation declares `HOST`
+- **THEN** its source annotation, generated manifest, admitted descriptor and runtime value remain identical on compatible Android and Desktop targets, while each platform Host chooses its own carrier topology.
+
+#### Scenario: Desktop module requests the Android-only shell identity
+
+- **WHEN** a Desktop-targeted module declares `SHIZUKU_SHELL`
+- **THEN** module admission rejects the incompatible target/domain pair before any service, materializer or operation is constructed.
+
+#### Scenario: Universal module uses the default Host identity
+
+- **WHEN** a UNIVERSAL-targeted module declares `HOST`
+- **THEN** module admission accepts that target/domain pair and each compatible platform Host keeps its carrier topology private.
+
+#### Scenario: Universal module requests the Android-only shell identity
+
+- **WHEN** a UNIVERSAL-targeted module declares `SHIZUKU_SHELL`
+- **THEN** module admission rejects the pair before any service, materializer or operation is constructed.
