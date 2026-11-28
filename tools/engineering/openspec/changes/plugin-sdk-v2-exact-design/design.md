@@ -2,7 +2,7 @@
 
 ## 0. Authority
 
-本设计展开[决策06](../plugin-architecture/design.md#p-backend-x-002-decision-06)。决策06原版和H1–H5已经过的批准只证明历史基线；2026-11-28跨批修订尚未获得新的整体批准，不开放replacement production source。
+本设计展开[决策06](../plugin-architecture/design.md#p-backend-x-002-decision-06)。决策06原版和H1–H5已经过的批准只证明历史基线；2026-11-28跨批修订已完成作者自检、非作者critic并获用户明确认可，现开放本文件所列replacement exact design问题，不开放replacement production source。
 
 旧版§4–§14曾精确定义`Backend`、`PreparationTool`、Host-owned typed JSON、Backend primary Operation和无`RunTransport`运行模型。用户纠正已实质取代这些合同，旧正文从现行authority移除，由Git历史和[取代矩阵](../plugin-architecture/design.md#cross-plan-supersession-audit)保留沿革。当前源码/API dump仍是实现事实，不代表长期兼容承诺。
 
@@ -98,4 +98,4 @@ Host在危险entry前持久化`RunAttempt STARTED`。合法terminal必须在必�
 6. H3–H5现有caller的原子迁移清单，禁止双API和临时adapter；
 7. ABI/API dump、KSP、testkit、Host unit/fixture、Android carrier、AVD和真机的分阶段门禁。
 
-在这些问题经过作者自检、独立critic与用户认可前，H6 source、AIDL cutover、Diagnose v2、AVD和真机保持`NOT_RUN`。
+本次架构认可不等于上述exact接口已经完成或批准。在这些问题完成exact design、作者自检、独立critic与对应用户认可前，H6 source、AIDL cutover、Diagnose v2、AVD和真机保持`NOT_RUN`。

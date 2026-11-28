@@ -4,7 +4,7 @@
 
 > **时间视点**：当前有效活跃计划按依赖顺序完成后的合并目标。当前事实见[当前状态全局 UML](full-process-uml.md#global-current-view)。
 >
-> **状态边界（2026-11-28）**：本图投影[P-BACKEND-X-002/决策06](../../tools/engineering/openspec/changes/plugin-architecture/design.md#p-backend-x-002-decision-06)及同日用户纠正后的合并目标。H1、H2、H2.5、H3、H4与H5进程内runtime已实现，但H3–H5部分目标已成为迁移基线；旧H6 exact design撤回，新的SDK/configuration/Consumer/RunTransport/Payload-Finish合同仍待exact design、critic与用户认可。`diagnostic-v1`仍是唯一production runtime；本图不代表Android `IRunHost`/PFD、App UID/Shizuku进程、AVD或真机通过。
+> **状态边界（2026-11-28）**：本图投影[P-BACKEND-X-002/决策06](../../tools/engineering/openspec/changes/plugin-architecture/design.md#p-backend-x-002-decision-06)及同日已获用户认可的跨批修订。H1、H2、H2.5、H3、H4与H5进程内runtime已实现，但H3–H5部分目标已成为迁移基线；旧H6 exact design撤回，新的SDK/configuration/Consumer/RunTransport/Payload-Finish精确合同仍待另行设计、自检、critic与用户认可。`diagnostic-v1`仍是唯一production runtime；本图不代表replacement source、Android `IRunHost`/PFD、App UID/Shizuku进程、AVD或真机通过。
 
 ## 1. 最终目标
 

@@ -9,7 +9,7 @@
 
 本文以**CDA EVOLUTION**重做插件架构。决策06于2026-11-26获用户明确认可（原话：`认可 P-BACKEND-X-002/决策06`），取代未获用户批准的决策05；决策05对旧四角色、设置Document双写和单Object Store的批评仍有效，但其logical contribution facets、exact catalog generation、execution grant、capability lease和严格native resolver不再采用。决策03–05、已完成旧v2 source/test/convention与Compose proof仅作沿革和迁移输入。
 
-2026-11-28用户在H6批准前连续纠正配置、UI、日志和运行控制。以下修订保留决策06的IntelliJ式Plugin/Module/Dependency/Extension/Service基础，但取代本文原`Backend + PreparationTool + Extractor + Custom`业务分类、Host直接保存typed JSON configuration、Tool UI、primary Operation即产品终态以及“不需要RunTransport”的目标。H1–H5已经落地的源码仍是当前状态事实，不因目标修订被改写成未实现；其处置见§12的跨批影响。当前修订尚未获得新的整体批准，除用户已明确裁定的需求外，接口命名和精确签名仍待后继exact design。
+2026-11-28用户在H6批准前连续纠正配置、UI、日志和运行控制。以下修订保留决策06的IntelliJ式Plugin/Module/Dependency/Extension/Service基础，但取代本文原`Backend + PreparationTool + Extractor + Custom`业务分类、Host直接保存typed JSON configuration、Tool UI、primary Operation即产品终态以及“不需要RunTransport”的目标。H1–H5已经落地的源码仍是当前状态事实，不因目标修订被改写成未实现；其处置见§12的跨批影响。同日，本修订经作者自检、非作者design-critic关闭全部finding后获用户明确回复“认可”；该认可开放后继replacement exact design，不批准production source、AIDL cutover、AVD或真机。接口命名和精确签名仍待后继exact design。
 
 <a id="current-requirements-ledger"></a>
 
@@ -44,7 +44,7 @@
 | USER-STATED | 攻击结果不能理想化反推配置有效性 | 仅当持久化的合法terminal在崩溃/重启后仍存在，才可为同一精确target记录last-known-success/preferred；panic或无terminal只能记`ABRUPT_END_UNKNOWN`，不得判坏或判永久有效。 |
 | OPEN | AUTO同target候选排序/平局规则、交互超时值、具体logging库、repository精确接口 | 已确定的AUTO/PINNED生命周期不是OPEN；这里只保留尚需exact design的参数与签名。 |
 
-决策06原版及H1–H5各自已经过的批准只证明其历史基线；它们不自动批准2026-11-28修订、本文新§12.2或任何replacement source。当前修订在独立critic关闭且用户重新认可前只有需求/设计authority，没有production source授权，更不代表AVD或真机证据。
+决策06原版及H1–H5各自已经过的批准只证明其历史基线，不能代替本次认可。2026-11-28跨批修订现已完成独立critic关闭并获用户认可，成为后继exact design的需求/架构authority；它仍不授权任何replacement production source，也不代表AIDL、AVD或真机证据。
 
 ## 1. 约束与最简基线
 

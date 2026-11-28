@@ -24,6 +24,6 @@
 ## Impact
 
 - 重写`plugin-sdk-v2-exact-design`、`host-v2-integration-exact-design`、目标schema与活跃计划UML；当前canonical v2 schema/source在各自source replacement批落地前继续保持可构建。
-- 决策05任务不再进入批准；决策06原版已于2026-11-26获认可，H1–H5是已批准/已实现的历史基线。2026-11-28跨批修订及新§12.2尚未获新的整体认可，不开放任何replacement production source，须先完成本次critic并由用户重新批准。
+- 决策05任务不再进入批准；决策06原版已于2026-11-26获认可，H1–H5是已批准/已实现的历史基线。2026-11-28跨批修订及新§12.2已完成作者自检、非作者critic并获用户明确认可，只开放后继replacement exact design；不开放任何replacement production source、AIDL cutover、AVD或真机。
 - 当前`diagnostic-v1`、RunHost状态机、native owner与真机门禁不变。
 - H1/H2/H2.5的安装、依赖、module、extension/service、operation与可信插件基础继续有效；H3的KMP UI宿主基础需要把顶层Backend/Custom概念迁移为Consumer；H4的Host-owned typed JSON CRUD/Preparation直接发布Document目标被取代；H5的closure/materializer/OperationRegistry/lifecycle保留，但primary Operation即产品终态、无Transport及JSON ConfigurationSnapshot前提被取代；原H6 exact design整体撤回到Design。
