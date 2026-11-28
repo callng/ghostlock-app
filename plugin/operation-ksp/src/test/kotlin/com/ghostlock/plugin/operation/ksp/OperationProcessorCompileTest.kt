@@ -38,13 +38,17 @@ class OperationProcessorCompileTest {
         assertEquals("\"ghostlock.operationSurface\"", fragmentObject.getValue("point").toString())
         assertEquals("\"native\"", fragmentObject.getValue("id").toString())
         assertEquals(
-            setOf("surfaceId", "serviceInterface", "dispatcherClass", "descriptorResource"),
+            setOf("surfaceId", "serviceInterface", "dispatcherClass", "requestEncoderClass", "descriptorResource"),
             fragmentObject.getValue("properties").jsonObject.keys,
         )
         val properties = fragmentObject.getValue("properties").jsonObject
         assertEquals(
             "\"META-INF/ghostlock/operation-descriptors/dev.fixture_main_native.json\"",
             properties.getValue("descriptorResource").toString(),
+        )
+        assertEquals(
+            "\"fixture.NativeOperationsGhostLockOperationRequestEncoder\"",
+            properties.getValue("requestEncoderClass").toString(),
         )
         assertTrue("pluginId" !in fragmentObject)
         assertTrue("moduleId" !in fragmentObject)
@@ -83,10 +87,9 @@ class OperationProcessorCompileTest {
         val boundaryId = "A" + "x".repeat(127)
         val source = validSurface()
             .replace("@GhostLockOperation(\"attack\"", "@GhostLockOperation(\"$boundaryId\"")
-            .replace("[ExecutionDomain.APP])", "[ExecutionDomain.DESKTOP_CHILD])")
             .replace(
-                "[ExecutionDomain.APP, ExecutionDomain.DESKTOP_CHILD]",
-                "[ExecutionDomain.DESKTOP_CHILD]",
+                "[ExecutionDomain.HOST, ExecutionDomain.SHIZUKU_SHELL]",
+                "[ExecutionDomain.HOST]",
             )
         val project = conventionFixture(
             "convention-core-admission",
@@ -271,7 +274,7 @@ class OperationProcessorCompileTest {
 
                     @GhostLockOperationSurface("native", "surface.second")
                     interface SecondNativeOperations {
-                        @GhostLockOperation("call", "operation.call", [ExecutionDomain.APP])
+                        @GhostLockOperation("call", "operation.call", [ExecutionDomain.HOST])
                         suspend fun call(request: RunRequest): OperationOutcome<RunResult>
                     }
                 """.trimIndent(),
@@ -550,7 +553,7 @@ class OperationProcessorCompileTest {
                 import dependency.ExternalRequest
                 @GhostLockOperationSurface("external", "surface.external")
                 interface ExternalOperations {
-                    @GhostLockOperation("call", "operation.call", [ExecutionDomain.APP])
+                    @GhostLockOperation("call", "operation.call", [ExecutionDomain.HOST])
                     suspend fun call(request: ExternalRequest): OperationOutcome<ExternalRequest>
                 }
             """.trimIndent(),
@@ -627,10 +630,10 @@ class OperationProcessorCompileTest {
 
             @GhostLockOperationSurface("native", "surface.native")
             interface NativeOperations {
-                @GhostLockOperation("attack", "operation.attack", [ExecutionDomain.APP])
+                @GhostLockOperation("attack", "operation.attack", [ExecutionDomain.HOST])
                 suspend fun attack(request: RunRequest): OperationOutcome<RunResult>
 
-                @GhostLockOperation("round-trip", "operation.round-trip", [ExecutionDomain.APP, ExecutionDomain.DESKTOP_CHILD])
+                @GhostLockOperation("round-trip", "operation.round-trip", [ExecutionDomain.HOST, ExecutionDomain.SHIZUKU_SHELL])
                 suspend fun roundTrip(request: List<Map<String, ULong>>): OperationOutcome<ByteArray>
             }
         """.trimIndent()
@@ -655,6 +658,25 @@ class OperationProcessorCompileTest {
                     digest,
                 )
                 private val artifact = ArtifactRef("payload", "ko", "22".repeat(32))
+
+                @Test fun generatedRequestEncoderUsesExactDtoAndEnumeratesEveryReferenceOccurrence() {
+                    val encoder = NativeOperationsGhostLockOperationRequestEncoder()
+                    val typed = RunRequest(
+                        profiles = listOf(mapOf("first" to record, "second" to record)),
+                        artifacts = listOf(artifact, artifact),
+                        address = 9007199254740993uL,
+                        metric = 1.5f,
+                        bytes = byteArrayOf(1, 2, 3),
+                    )
+                    val encoded = encoder.encode(ref("attack"), typed)
+                    assertEquals(ref("attack"), encoded.operation)
+                    assertEquals(request(record, record, artifact, artifact), encoded.value)
+                    assertEquals(listOf(record, record), encoded.configurationRefs)
+                    assertEquals(listOf(artifact, artifact), encoded.artifactRefs)
+                    assertThrows(IllegalArgumentException::class.java) {
+                        encoder.encode(ref("attack"), RunResult(1uL, 1.0f))
+                    }
+                }
 
                 @Test fun exactReferencesAreCheckedOnceAndResultKeepsUnsignedPrecision() = runTest {
                     val resources = Resources()
@@ -755,7 +777,7 @@ class OperationProcessorCompileTest {
                 }
 
                 @Test fun domainAndMalformedRequestsNeverConstructService() = runTest {
-                    val domainResources = Resources(executionDomain = ExecutionDomain.DESKTOP_CHILD)
+                    val domainResources = Resources(executionDomain = ExecutionDomain.SHIZUKU_SHELL)
                     val domainProviders = AtomicInteger()
                     val domain = dispatcher(domainResources, domainProviders).invoke(
                         OperationCall(ref("attack"), request(record, record, artifact, artifact)),
@@ -937,7 +959,7 @@ class OperationProcessorCompileTest {
                 private class Resources(
                     private val configurationStatus: FrozenRefStatus = FrozenRefStatus.MATCH,
                     private val artifactStatus: FrozenRefStatus = FrozenRefStatus.MATCH,
-                    override val executionDomain: ExecutionDomain = ExecutionDomain.APP,
+                    override val executionDomain: ExecutionDomain = ExecutionDomain.HOST,
                 ) : RunResources {
                     var configurationChecks = 0
                     var artifactChecks = 0

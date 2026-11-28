@@ -32,6 +32,9 @@ class PluginSet internal constructor(
     )
     val installedDirectories: List<Path> get() = retainedDirectories.directories
 
+    internal fun retainInstalledDirectories(directories: Collection<Path>): RetainedInstalledDirectories =
+        retainedDirectories.retainAgain(directories)
+
     override fun close() = retainedDirectories.close()
 }
 

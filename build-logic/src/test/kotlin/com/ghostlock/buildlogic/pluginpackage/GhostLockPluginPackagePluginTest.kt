@@ -145,6 +145,7 @@ class GhostLockPluginPackagePluginTest {
         }
         assertTrue(manifest.contains("\"point\":\"ghostlock.operationSurface\""))
         assertTrue(manifest.contains("\"dispatcherClass\":\"fixture.NativeOperationsGhostLockOperationDispatcher\""))
+        assertTrue(manifest.contains("\"requestEncoderClass\":\"fixture.NativeOperationsGhostLockOperationRequestEncoder\""))
         assertFalse(Files.readString(project.resolve("package/manifest.json")).contains("ghostlock.operationSurface"))
     }
 
@@ -362,7 +363,7 @@ class GhostLockPluginPackagePluginTest {
 
     private fun operationFragmentText(): String =
         """
-            {"point":"ghostlock.operationSurface","id":"native","properties":{"surfaceId":{"pluginId":"dev.fixture","localId":"native"},"serviceInterface":"fixture.NativeOperations","dispatcherClass":"fixture.NativeOperationsGhostLockOperationDispatcher","descriptorResource":"META-INF/ghostlock/operation-descriptors/dev.fixture_main_native.json"}}
+            {"point":"ghostlock.operationSurface","id":"native","properties":{"surfaceId":{"pluginId":"dev.fixture","localId":"native"},"serviceInterface":"fixture.NativeOperations","dispatcherClass":"fixture.NativeOperationsGhostLockOperationDispatcher","requestEncoderClass":"fixture.NativeOperationsGhostLockOperationRequestEncoder","descriptorResource":"META-INF/ghostlock/operation-descriptors/dev.fixture_main_native.json"}}
         """.trimIndent()
 
     private fun operationDescriptorText(): String =

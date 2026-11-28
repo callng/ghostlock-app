@@ -382,7 +382,7 @@ H4 `PreparationRunner`直接拥有一个有限worker executor；tool Kotlin编�
 
 <a id="host-h5-exact-slice"></a>
 
-## 11. H5 exact slice：Backend Run runtime、OperationRegistry与本地fixture（待批准）
+## 11. H5 exact slice：Backend Run runtime、OperationRegistry与本地fixture（已批准并实现；尚未接入production）
 
 ### 11.1 CDA EVOLUTION事实、约束与批次边界
 

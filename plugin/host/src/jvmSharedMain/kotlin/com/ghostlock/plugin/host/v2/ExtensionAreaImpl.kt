@@ -374,7 +374,7 @@ private fun coreOwnedClassNames(
     ConfigurationTypeBeanModel, is ConfigurationExchangeBeanModel -> listOf(requireNotNull(model.implementationClass))
     is ConfigurationResourceBeanModel, is ArtifactResourceBeanModel -> emptyList()
     is CustomExecutorBeanModel -> listOf(properties.runtimeEntryClass)
-    is OperationSurfaceBeanModel -> listOf(properties.dispatcherClass)
+    is OperationSurfaceBeanModel -> listOf(properties.dispatcherClass, properties.requestEncoderClass)
 }
 
 private val CORE_CONTRIBUTION_ORDER = compareBy<CoreRuntimeContribution>(

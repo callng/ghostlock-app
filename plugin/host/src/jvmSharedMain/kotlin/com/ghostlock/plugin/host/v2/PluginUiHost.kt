@@ -143,6 +143,15 @@ class PluginUiHost private constructor(
         }
     }
 
+    internal suspend fun <T> withBackendDraft(
+        session: BackendPluginUiSession,
+        block: suspend (PluginUiEntry, BackendRunDraft) -> T,
+    ): T {
+        val owned = requireOwned(session)
+        require(owned is OwnedBackendSession) { "UI session is not a backend session" }
+        return owned.withDraft(block)
+    }
+
     @Composable
     fun Content(session: PluginUiSession) {
         val owned = requireOwned(session)
@@ -380,6 +389,9 @@ private class OwnedBackendSession(
     override fun pluginContent() = delegate.Content()
 
     override suspend fun buildRunDraft(): BackendRunDraft = buildDraft(delegate::buildRunDraft)
+
+    suspend fun <T> withDraft(block: suspend (PluginUiEntry, BackendRunDraft) -> T): T =
+        buildDraft { block(entry, delegate.buildRunDraft()) }
 }
 
 private class OwnedCustomSession(

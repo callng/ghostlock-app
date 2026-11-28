@@ -212,6 +212,34 @@ class OperationContractsTest {
     }
 
     @Test
+    fun encodedRequestDefensivelyFreezesEnumeratedReferences() {
+        val operation = operationDescriptor().ref
+        val configuration = ConfigurationRef<String>(
+            ConfigurationRecordId("profile"),
+            ConfigurationTypeId("dev.example", "profile"),
+            "11".repeat(32),
+        )
+        val artifact = ArtifactRef("payload", "ko", "22".repeat(32))
+        val configurations = arrayListOf<ConfigurationRef<*>>(configuration)
+        val artifacts = arrayListOf(artifact)
+        val encoded = EncodedOperationRequest(
+            operation,
+            OperationValue.ObjectValue(emptyMap()),
+            configurations,
+            artifacts,
+        )
+
+        configurations.clear()
+        artifacts.clear()
+        assertEquals(listOf(configuration), encoded.configurationRefs)
+        assertEquals(listOf(artifact), encoded.artifactRefs)
+        assertThrows(UnsupportedOperationException::class.java) {
+            @Suppress("UNCHECKED_CAST")
+            (encoded.configurationRefs as MutableList<ConfigurationRef<*>>).clear()
+        }
+    }
+
+    @Test
     fun descriptorRejectsCrossSurfaceAndDuplicateOperations() {
         val operation = operationDescriptor()
         val surface = operation.ref.surfaceId
@@ -256,7 +284,7 @@ class OperationContractsTest {
             "operation.execute",
             request,
             result,
-            setOf(ExecutionDomain.APP),
+            setOf(ExecutionDomain.HOST),
         )
     }
 

@@ -566,6 +566,11 @@ interface PreparationArtifactWriter : AutoCloseable {
 interface PreparationContext {
     val plugin: PluginContext
 
+    fun invokeOperation(
+        executionDomain: ExecutionDomain,
+        call: OperationCall,
+    ): OperationCallResult
+
     fun <T : Any> inputConfiguration(
         ref: ConfigurationRef<T>,
         type: ConfigurationType<T>,

@@ -14,6 +14,10 @@ class PluginRuntimeSet private constructor(
     val operations: OperationRuntimeAdmission,
     private val contexts: PluginRuntimeContextFactory,
     private val dataRoot: Path,
+    private val classLoaders: ModuleClassLoaderFactory,
+    private val environment: PluginRuntimeEnvironment,
+    private val hostApiMajor: Int,
+    private val hostApiMinor: Int,
 ) : AutoCloseable {
     private val uiHosts = ArrayList<PluginUiHost>()
     private var activeUiHostOpenCalls = 0
@@ -25,6 +29,24 @@ class PluginRuntimeSet private constructor(
         contexts.context(RuntimeModuleId(pluginId, moduleId), null)
 
     fun openServiceScope(scope: ServiceScope): ScopedServiceContainer = services.openScope(scope)
+
+    fun runCoordinator(dataRuntime: PluginDataRuntime, workspaceRoot: Path): PluginRunCoordinator {
+        synchronized(this) {
+            requireOpen("open a run coordinator")
+            require(this.dataRuntime === dataRuntime && dataRuntime.owner === this) {
+                "run coordinator data runtime is not owned by this plugin runtime"
+            }
+        }
+        return PluginRunCoordinator(
+            source = this,
+            dataRuntime = dataRuntime,
+            workspaceRoot = workspaceRoot,
+            classLoaders = classLoaders,
+            environment = environment,
+            hostApiMajor = hostApiMajor,
+            hostApiMinor = hostApiMinor,
+        ).also(dataRuntime::bindRunCoordinator)
+    }
 
     fun openDataRuntime(io: PluginDataIo): PluginDataRuntime =
         openDataRuntime(io, PreparationRuntimeHooks.None)
@@ -158,6 +180,7 @@ class PluginRuntimeSet private constructor(
             stateRoot: Path,
             classLoaders: ModuleClassLoaderFactory,
             environment: PluginRuntimeEnvironment,
+            compatibility: HostCompatibility,
         ): PluginRuntimeSet {
             val opened = ArrayList<AutoCloseable>()
             try {
@@ -181,6 +204,10 @@ class PluginRuntimeSet private constructor(
                     operations,
                     contexts,
                     stateRoot.toAbsolutePath().normalize().resolve("plugin-data-v2"),
+                    classLoaders,
+                    environment,
+                    compatibility.hostApiMajor,
+                    compatibility.hostApiMinor,
                 )
             } catch (error: Throwable) {
                 val failures = arrayListOf(error)

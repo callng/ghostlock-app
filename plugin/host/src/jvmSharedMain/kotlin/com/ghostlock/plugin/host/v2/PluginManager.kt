@@ -119,6 +119,7 @@ class PluginManager(
             stateRoot = root.resolve("plugin-state"),
             classLoaders = classLoaders,
             environment = environment,
+            compatibility = compatibility,
         )
         return PluginRuntimeBuildResult(
             runtime = runtime,

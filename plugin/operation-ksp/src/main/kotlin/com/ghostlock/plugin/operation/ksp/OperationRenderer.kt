@@ -45,6 +45,17 @@ internal class OperationRenderer(
             appendLine("    fun decode$index(value: OperationValue): ${operation.request.sourceType} =")
             appendLine("        ${decode(operation.request, "value")}")
             appendLine()
+            appendLine("    fun encodeRequest$index(value: ${operation.request.sourceType}): OperationValue =")
+            appendLine("        ${encode(operation.request, "value")}")
+            appendLine()
+            appendLine("    fun collectRequestRefs$index(")
+            appendLine("        value: ${operation.request.sourceType},")
+            appendLine("        configurations: MutableList<ConfigurationRef<*>>,")
+            appendLine("        artifacts: MutableList<ArtifactRef>,")
+            appendLine("    ) {")
+            append(renderRequestRefs(operation.request, "value", "        "))
+            appendLine("    }")
+            appendLine()
             appendLine("    fun encode$index(value: ${operation.result.sourceType}): OperationValue =")
             appendLine("        ${encode(operation.result, "value")}")
             appendLine()
@@ -171,6 +182,42 @@ internal class OperationRenderer(
         }
         appendLine("        ),")
         appendLine("    )")
+        appendLine("}")
+        appendLine()
+        appendLine("public class ${model.generatedStem}RequestEncoder : OperationRequestEncoder {")
+        appendLine("    override val descriptor: OperationSurfaceDescriptor = ${model.generatedStem}Descriptor.value")
+        appendLine()
+        appendLine("    override fun encode(operation: OperationRef, request: Any): EncodedOperationRequest {")
+        appendLine("        require(operation.surfaceId == descriptor.id) { \"operation surface mismatch\" }")
+        appendLine("        return when (operation.operationId.localId) {")
+        model.operations.forEachIndexed { index, operation ->
+            appendLine("            ${quote(operation.localId)} -> encode$index(operation, request)")
+        }
+        appendLine("            else -> throw IllegalArgumentException(\"operation is not declared\")")
+        appendLine("        }")
+        appendLine("    }")
+        model.operations.forEachIndexed { index, operation ->
+            appendLine()
+            appendLine("    private fun encode$index(operation: OperationRef, request: Any): EncodedOperationRequest {")
+            val exactRequestClass = (operation.request as? TypeNode.Dto)?.owner?.className
+            if (exactRequestClass != null) {
+                appendLine("        require(request.javaClass == $exactRequestClass::class.java) { \"operation request class mismatch\" }")
+                appendLine("        val typed = request as $exactRequestClass")
+            } else {
+                appendLine("        val typed = request as? ${operation.request.sourceType}")
+                appendLine("            ?: throw IllegalArgumentException(\"operation request class mismatch\")")
+            }
+            appendLine("        val configurations = mutableListOf<ConfigurationRef<*>>();")
+            appendLine("        val artifacts = mutableListOf<ArtifactRef>();")
+            appendLine("        ${model.generatedStem}Codec.collectRequestRefs$index(typed, configurations, artifacts)")
+            appendLine("        return EncodedOperationRequest(")
+            appendLine("            operation,")
+            appendLine("            ${model.generatedStem}Codec.encodeRequest$index(typed),")
+            appendLine("            configurations,")
+            appendLine("            artifacts,")
+            appendLine("        )")
+            appendLine("    }")
+        }
         appendLine("}")
         appendLine()
         appendLine("public class ${model.generatedStem}Dispatcher(")
@@ -307,6 +354,56 @@ internal class OperationRenderer(
         renderGuardInto(type, expression, indent, this, intArrayOf(0))
     }
 
+    private fun renderRequestRefs(type: TypeNode, expression: String, indent: String): String = buildString {
+        renderRequestRefsInto(type, expression, indent, this, intArrayOf(0))
+    }
+
+    private fun renderRequestRefsInto(
+        type: TypeNode,
+        expression: String,
+        indent: String,
+        output: StringBuilder,
+        counter: IntArray,
+    ) {
+        if (type.nullable) {
+            val local = "requestRefValue${counter[0]++}"
+            output.appendLine("$indent$expression?.let { $local ->")
+            renderRequestRefsNonNull(type, local, indent + "    ", output, counter)
+            output.appendLine("$indent}")
+        } else {
+            renderRequestRefsNonNull(type, expression, indent, output, counter)
+        }
+    }
+
+    private fun renderRequestRefsNonNull(
+        type: TypeNode,
+        expression: String,
+        indent: String,
+        output: StringBuilder,
+        counter: IntArray,
+    ) {
+        when (type) {
+            is TypeNode.Builtin -> Unit
+            is TypeNode.ConfigurationRefNode -> output.appendLine("${indent}configurations += $expression")
+            is TypeNode.ArtifactRefNode -> output.appendLine("${indent}artifacts += $expression")
+            is TypeNode.Dto -> type.fields.forEach { field ->
+                renderRequestRefsInto(field.type, "$expression.`${field.name}`", indent, output, counter)
+            }
+            is TypeNode.ListNode -> {
+                val local = "requestRefItem${counter[0]++}"
+                output.appendLine("$indent$expression.forEach { $local ->")
+                renderRequestRefsInto(type.element, local, indent + "    ", output, counter)
+                output.appendLine("$indent}")
+            }
+            is TypeNode.StringMap -> {
+                val local = "requestRefItem${counter[0]++}"
+                output.appendLine("$indent$expression.values.forEach { $local ->")
+                renderRequestRefsInto(type.value, local, indent + "    ", output, counter)
+                output.appendLine("$indent}")
+            }
+        }
+    }
+
     private fun renderGuardInto(
         type: TypeNode,
         expression: String,
@@ -377,6 +474,7 @@ internal class OperationRenderer(
         append("\"surfaceId\":{\"pluginId\":${json(model.pluginId)},\"localId\":${json(model.localId)}},")
         append("\"serviceInterface\":${json(model.qualifiedInterfaceName)},")
         append("\"dispatcherClass\":${json(model.packageName + "." + model.generatedStem + "Dispatcher")},")
+        append("\"requestEncoderClass\":${json(model.packageName + "." + model.generatedStem + "RequestEncoder")},")
         append("\"descriptorResource\":${json("META-INF/ghostlock/operation-descriptors/$resourceName.json")}")
         append("}}\n")
     }

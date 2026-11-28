@@ -16,4 +16,4 @@
 
 ## Impact
 
-本change随Decision06于2026-11-26获用户明确认可；H1、H2、H2.5、H3与H4已实施。H5 exact差异仍须作者自检、独立design-critic及用户明确批准后才可写source。当前`diagnostic-v1` production truth与设备状态不因设计更新改变，批准记录不冒充cutover。
+本change随Decision06于2026-11-26获用户明确认可；H1、H2、H2.5、H3、H4与H5进程内runtime已实施。H5只证明JVM `HOST` fixture；H6的Android `IRunHost`/PFD、App UID/Shizuku进程、Diagnose原子cutover、AVD与真机仍未实施或运行。当前`diagnostic-v1` production truth与设备状态不因H5改变，批准与fixture证据不冒充production cutover。

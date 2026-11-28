@@ -8,9 +8,10 @@ internal object OperationDescriptorAdmission {
     fun validate(
         manifest: PluginPackageManifestV2,
         resource: (moduleId: String, resourcePath: String) -> ByteArray?,
+        includedModuleIds: Set<String> = manifest.modules.mapTo(linkedSetOf(), ModuleModel::id),
     ): List<OperationSurfaceDeclarationModel> {
         val admitted = linkedMapOf<OperationSurfaceIdModel, OperationSurfaceDeclarationModel>()
-        manifest.modules.forEach { module ->
+        manifest.modules.filter { it.id in includedModuleIds }.forEach { module ->
             module.extensions.forEach { extension ->
                 val bean = extension.coreProperties as? OperationSurfaceBeanModel ?: return@forEach
                 val expectedName = resourceName(manifest.plugin.id, module.id, bean.surfaceId.localId)
@@ -33,7 +34,7 @@ internal object OperationDescriptorAdmission {
             }
         }
 
-        manifest.modules.flatMap(ModuleModel::extensions).forEach { extension ->
+        manifest.modules.filter { it.id in includedModuleIds }.flatMap(ModuleModel::extensions).forEach { extension ->
             val backend = extension.coreProperties as? BackendExtensionBeanModel ?: return@forEach
             val primary = backend.primaryRunOperation
             if (primary.surfaceId.pluginId == manifest.plugin.id) {
@@ -209,13 +210,13 @@ internal object OperationDescriptorAdmission {
 
     private fun domainCompatible(platform: PlatformModel, domain: OperationDomainModel): Boolean =
         when (platform) {
-            PlatformModel.ANDROID -> domain == OperationDomainModel.APP ||
+            PlatformModel.ANDROID -> domain == OperationDomainModel.HOST ||
                 domain == OperationDomainModel.SHIZUKU_SHELL
             PlatformModel.DESKTOP_LINUX,
             PlatformModel.DESKTOP_MACOS,
             PlatformModel.DESKTOP_WINDOWS,
-            -> domain == OperationDomainModel.DESKTOP_CHILD
-            PlatformModel.UNIVERSAL -> false
+            PlatformModel.UNIVERSAL,
+            -> domain == OperationDomainModel.HOST
         }
 
     private fun resourceName(pluginId: String, moduleId: String, localId: String): String =

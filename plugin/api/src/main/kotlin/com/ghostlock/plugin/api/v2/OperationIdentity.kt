@@ -36,7 +36,6 @@ data class PluginTypeId(
 }
 
 enum class ExecutionDomain {
-    APP,
+    HOST,
     SHIZUKU_SHELL,
-    DESKTOP_CHILD,
 }

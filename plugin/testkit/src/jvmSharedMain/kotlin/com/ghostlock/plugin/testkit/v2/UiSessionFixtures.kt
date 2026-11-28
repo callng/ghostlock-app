@@ -25,7 +25,7 @@ class BackendUiFactoryFixture(
             typedInput = FixtureBackendInput("fixture"),
             configurations = emptyList(),
             artifacts = emptyList(),
-            executionDomain = ExecutionDomain.APP,
+            executionDomain = ExecutionDomain.HOST,
         )
 
         override fun close() = Unit
@@ -44,7 +44,7 @@ class CustomUiFactoryFixture(
             surfaces = SurfaceSelection.AllCompatible,
             configurations = emptyList(),
             artifacts = emptyList(),
-            executionDomain = ExecutionDomain.APP,
+            executionDomain = ExecutionDomain.HOST,
         )
 
         override fun close() = Unit

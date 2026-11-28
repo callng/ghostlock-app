@@ -160,7 +160,7 @@ data class PluginTypeIdModel(
     val className: String,
 )
 
-enum class OperationDomainModel { APP, SHIZUKU_SHELL, DESKTOP_CHILD }
+enum class OperationDomainModel { HOST, SHIZUKU_SHELL }
 
 enum class BuiltinOperationTypeModel {
     UNIT,
@@ -281,5 +281,6 @@ data class OperationSurfaceBeanModel(
     val surfaceId: OperationSurfaceIdModel,
     val serviceInterface: String,
     val dispatcherClass: String,
+    val requestEncoderClass: String,
     val descriptorResource: String,
 ) : CoreExtensionPropertiesModel

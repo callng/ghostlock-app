@@ -18,13 +18,13 @@ class UiContractTest {
         val artifact = artifact()
         val configurations = listOf<ConfigurationRef<*>>(configuration)
         val artifacts = listOf(artifact)
-        val backend = BackendRunDraft(Any(), configurations, artifacts, ExecutionDomain.APP)
+        val backend = BackendRunDraft(Any(), configurations, artifacts, ExecutionDomain.HOST)
         val custom = CustomRunDraft(
             artifact,
             SurfaceSelection.AllCompatible,
             configurations,
             artifacts,
-            ExecutionDomain.DESKTOP_CHILD,
+            ExecutionDomain.HOST,
         )
 
         assertEquals(backend, backend.copy())

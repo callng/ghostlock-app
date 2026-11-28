@@ -59,6 +59,7 @@ class PluginDataRuntime private constructor(
     private var activeOperations = 0
     private var activePayloadLeases = 0
     private var runtimeMapsReady = false
+    private var runCoordinator: PluginRunCoordinator? = null
     private val publicationLock = Any()
     private val refreshLock = Any()
 
@@ -104,6 +105,7 @@ class PluginDataRuntime private constructor(
             acquireSessionLease = ::acquirePayloadLease,
             releaseSessionLease = ::releasePayloadLease,
             hooks = preparationHooks,
+            invokeChild = ::invokePreparationChild,
         )
         preparations = preparationRunner
     }
@@ -119,6 +121,42 @@ class PluginDataRuntime private constructor(
     internal fun acquireUiLease() = acquirePayloadLease()
 
     internal fun releaseUiLease() = releasePayloadLease()
+
+    internal suspend fun freezeRunConfiguration(ref: ConfigurationRef<*>): FrozenRunConfigurationSource {
+        val admitted = synchronized(this) {
+            requireOpen("freeze a run configuration")
+            requireNotNull(types[ref.typeId]) { "configuration type is not admitted: ${ref.typeId}" }
+        }
+        val snapshot = configurations.snapshot(ref)
+        return FrozenRunConfigurationSource(
+            snapshot = snapshot,
+            valueType = PluginTypeId(
+                admitted.contribution.owner.plugin.identity.pluginId,
+                admitted.contribution.owner.module.id,
+                admitted.type.valueClass.java.name,
+            ),
+        )
+    }
+
+    internal suspend fun freezeRunArtifact(ref: ArtifactRef): ArtifactSnapshot = artifacts.snapshot(ref)
+
+    internal fun bindRunCoordinator(coordinator: PluginRunCoordinator) = synchronized(this) {
+        requireOpen("bind a run coordinator")
+        val current = runCoordinator
+        require(current == null || current === coordinator) { "data runtime already has a different run coordinator" }
+        runCoordinator = coordinator
+    }
+
+    private fun invokePreparationChild(
+        tool: ExactExtensionRef,
+        executionDomain: ExecutionDomain,
+        call: OperationCall,
+        configurations: List<FrozenPreparationConfiguration>,
+        artifacts: List<ArtifactSnapshot>,
+    ): PluginRunSession = synchronized(this) {
+        requireOpen("invoke a preparation child operation")
+        requireNotNull(runCoordinator) { "preparation child operation runtime is unavailable" }
+    }.startPreparationChild(tool, executionDomain, call, configurations, artifacts)
 
     override fun close() {
         synchronized(this) {

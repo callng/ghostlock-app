@@ -146,6 +146,16 @@ class RetainedInstalledDirectories internal constructor(
     private var closed = false
 
     @Synchronized
+    internal fun retainAgain(directories: Collection<Path> = this.directories): RetainedInstalledDirectories {
+        check(!closed) { "installed directory retention is closed" }
+        val requested = directories.map { it.toAbsolutePath().normalize() }
+        require(requested.all(this.directories::contains)) {
+            "cannot retain an installed directory outside the retained set"
+        }
+        return owner.retain(requested)
+    }
+
+    @Synchronized
     override fun close() {
         if (closed) return
         closed = true

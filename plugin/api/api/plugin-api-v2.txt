@@ -747,6 +747,18 @@ TYPE com.ghostlock.plugin.api.v2.DeleteResult$Missing class public static final
   KOTLIN_FUNCTION hashCode():kotlin.Int:suspend=false:typeParameters=[]
   KOTLIN_FUNCTION toString():kotlin.String:suspend=false:typeParameters=[]
 
+TYPE com.ghostlock.plugin.api.v2.EncodedOperationRequest class public final
+  CTOR public EncodedOperationRequest(com.ghostlock.plugin.api.v2.OperationRef,com.ghostlock.plugin.api.v2.OperationValue,java.util.List<? extends com.ghostlock.plugin.api.v2.ConfigurationRef<?>>,java.util.List<com.ghostlock.plugin.api.v2.ArtifactRef>)
+  METHOD public final java.util.List<com.ghostlock.plugin.api.v2.ArtifactRef> getArtifactRefs()
+  METHOD public final java.util.List<com.ghostlock.plugin.api.v2.ConfigurationRef<?>> getConfigurationRefs()
+  METHOD public final com.ghostlock.plugin.api.v2.OperationRef getOperation()
+  METHOD public final com.ghostlock.plugin.api.v2.OperationValue getValue()
+  KOTLIN_CTOR(VALUE:operation:com.ghostlock.plugin.api.v2.OperationRef:optional=false:vararg=false,VALUE:value:com.ghostlock.plugin.api.v2.OperationValue:optional=false:vararg=false,VALUE:configurationRefs:kotlin.collections.List<com.ghostlock.plugin.api.v2.ConfigurationRef<*>>:optional=false:vararg=false,VALUE:artifactRefs:kotlin.collections.List<com.ghostlock.plugin.api.v2.ArtifactRef>:optional=false:vararg=false):typeParameters=[]
+  KOTLIN_PROPERTY artifactRefs:kotlin.collections.List<com.ghostlock.plugin.api.v2.ArtifactRef>
+  KOTLIN_PROPERTY configurationRefs:kotlin.collections.List<com.ghostlock.plugin.api.v2.ConfigurationRef<*>>
+  KOTLIN_PROPERTY operation:com.ghostlock.plugin.api.v2.OperationRef
+  KOTLIN_PROPERTY value:com.ghostlock.plugin.api.v2.OperationValue
+
 TYPE com.ghostlock.plugin.api.v2.ExactExtensionRef class public final
   CTOR public ExactExtensionRef(com.ghostlock.plugin.api.v2.PluginIdentity,java.lang.String,java.lang.String,java.lang.String)
   METHOD public final com.ghostlock.plugin.api.v2.PluginIdentity component1()
@@ -778,9 +790,8 @@ TYPE com.ghostlock.plugin.api.v2.ExactExtensionRef class public final
   KOTLIN_FUNCTION toString():kotlin.String:suspend=false:typeParameters=[]
 
 TYPE com.ghostlock.plugin.api.v2.ExecutionDomain enum public final
-  ENUM_CONSTANTS APP,SHIZUKU_SHELL,DESKTOP_CHILD
-  FIELD public static final com.ghostlock.plugin.api.v2.ExecutionDomain APP
-  FIELD public static final com.ghostlock.plugin.api.v2.ExecutionDomain DESKTOP_CHILD
+  ENUM_CONSTANTS HOST,SHIZUKU_SHELL
+  FIELD public static final com.ghostlock.plugin.api.v2.ExecutionDomain HOST
   FIELD public static final com.ghostlock.plugin.api.v2.ExecutionDomain SHIZUKU_SHELL
   METHOD public static kotlin.enums.EnumEntries<com.ghostlock.plugin.api.v2.ExecutionDomain> getEntries()
   METHOD public static com.ghostlock.plugin.api.v2.ExecutionDomain valueOf(java.lang.String)
@@ -1249,6 +1260,12 @@ TYPE com.ghostlock.plugin.api.v2.OperationRegistry interface public abstract
   KOTLIN_FUNCTION facts():kotlin.collections.List<com.ghostlock.plugin.api.v2.OperationFact>:suspend=false:typeParameters=[]
   KOTLIN_FUNCTION invoke(VALUE:call:com.ghostlock.plugin.api.v2.OperationCall:optional=false:vararg=false):com.ghostlock.plugin.api.v2.OperationCallResult /* = com.ghostlock.plugin.api.v2.OperationOutcome<com.ghostlock.plugin.api.v2.OperationValue> */:suspend=true:typeParameters=[]
   KOTLIN_FUNCTION surfaces():kotlin.collections.List<com.ghostlock.plugin.api.v2.OperationSurfaceDescriptor>:suspend=false:typeParameters=[]
+
+TYPE com.ghostlock.plugin.api.v2.OperationRequestEncoder interface public abstract
+  METHOD public abstract com.ghostlock.plugin.api.v2.EncodedOperationRequest encode(com.ghostlock.plugin.api.v2.OperationRef,java.lang.Object)
+  METHOD public abstract com.ghostlock.plugin.api.v2.OperationSurfaceDescriptor getDescriptor()
+  KOTLIN_PROPERTY descriptor:com.ghostlock.plugin.api.v2.OperationSurfaceDescriptor
+  KOTLIN_FUNCTION encode(VALUE:operation:com.ghostlock.plugin.api.v2.OperationRef:optional=false:vararg=false,VALUE:request:kotlin.Any:optional=false:vararg=false):com.ghostlock.plugin.api.v2.EncodedOperationRequest:suspend=false:typeParameters=[]
 
 TYPE com.ghostlock.plugin.api.v2.OperationSurfaceDescriptor class public final
   CTOR public OperationSurfaceDescriptor(com.ghostlock.plugin.api.v2.OperationSurfaceId,java.lang.String,java.lang.String,java.util.List<com.ghostlock.plugin.api.v2.OperationDescriptor>)
@@ -1875,11 +1892,13 @@ TYPE com.ghostlock.plugin.api.v2.PreparationContext interface public abstract
   METHOD public abstract com.ghostlock.plugin.api.v2.PluginContext getPlugin()
   METHOD public abstract com.ghostlock.plugin.api.v2.ArtifactReader inputArtifact(com.ghostlock.plugin.api.v2.ArtifactRef)
   METHOD public abstract T inputConfiguration(com.ghostlock.plugin.api.v2.ConfigurationRef<T>,com.ghostlock.plugin.api.v2.ConfigurationType<T>)
+  METHOD public abstract com.ghostlock.plugin.api.v2.OperationOutcome<com.ghostlock.plugin.api.v2.OperationValue> invokeOperation(com.ghostlock.plugin.api.v2.ExecutionDomain,com.ghostlock.plugin.api.v2.OperationCall)
   KOTLIN_PROPERTY plugin:com.ghostlock.plugin.api.v2.PluginContext
   KOTLIN_FUNCTION artifact(VALUE:kind:kotlin.String:optional=false:vararg=false,VALUE:mediaType:kotlin.String:optional=false:vararg=false):com.ghostlock.plugin.api.v2.PreparationArtifactWriter:suspend=false:typeParameters=[]
   KOTLIN_FUNCTION configuration(VALUE:type:com.ghostlock.plugin.api.v2.ConfigurationType<T>:optional=false:vararg=false,VALUE:value:T:optional=false:vararg=false,VALUE:selectKey:com.ghostlock.plugin.api.v2.ConfigurationSelectionKey?:optional=true:vararg=false,VALUE:expectedSelectionRevision:kotlin.Long?:optional=true:vararg=false):com.ghostlock.plugin.api.v2.PreparedConfiguration:suspend=false:typeParameters=[0:T:INVARIANT:reified=false:bounds=kotlin.Any]
   KOTLIN_FUNCTION inputArtifact(VALUE:ref:com.ghostlock.plugin.api.v2.ArtifactRef:optional=false:vararg=false):com.ghostlock.plugin.api.v2.ArtifactReader:suspend=false:typeParameters=[]
   KOTLIN_FUNCTION inputConfiguration(VALUE:ref:com.ghostlock.plugin.api.v2.ConfigurationRef<T>:optional=false:vararg=false,VALUE:type:com.ghostlock.plugin.api.v2.ConfigurationType<T>:optional=false:vararg=false):T:suspend=false:typeParameters=[0:T:INVARIANT:reified=false:bounds=kotlin.Any]
+  KOTLIN_FUNCTION invokeOperation(VALUE:executionDomain:com.ghostlock.plugin.api.v2.ExecutionDomain:optional=false:vararg=false,VALUE:call:com.ghostlock.plugin.api.v2.OperationCall:optional=false:vararg=false):com.ghostlock.plugin.api.v2.OperationCallResult /* = com.ghostlock.plugin.api.v2.OperationOutcome<com.ghostlock.plugin.api.v2.OperationValue> */:suspend=false:typeParameters=[]
 
 TYPE com.ghostlock.plugin.api.v2.PreparationContext$DefaultImpls class public static final
 

@@ -42,6 +42,26 @@ object PluginMetadataCodecV2 {
         )
     }
 
+    fun admitManifestClosure(
+        source: String,
+        includedModuleIds: Set<String>,
+        operationDescriptorResource: (moduleId: String, resourcePath: String) -> ByteArray?,
+    ): AdmittedPluginPackageV2 {
+        val manifest = decodeManifest(source)
+        require(includedModuleIds.isNotEmpty()) { "admitted module closure must not be empty" }
+        require(includedModuleIds.all { id -> manifest.modules.any { it.id == id } }) {
+            "admitted module closure references an unknown module"
+        }
+        return AdmittedPluginPackageV2(
+            manifest = manifest,
+            operationSurfaces = OperationDescriptorAdmission.validate(
+                manifest,
+                operationDescriptorResource,
+                includedModuleIds,
+            ),
+        )
+    }
+
     fun canonicalManifest(manifest: PluginPackageManifestV2): String =
         JcsCanonicalizer.canonicalize(manifest.source)
 
@@ -322,12 +342,13 @@ private object ManifestParser {
         }
         "ghostlock.operationSurface" -> value.reader(
             point,
-            setOf("surfaceId", "serviceInterface", "dispatcherClass", "descriptorResource"),
+            setOf("surfaceId", "serviceInterface", "dispatcherClass", "requestEncoderClass", "descriptorResource"),
         ).let { reader ->
             OperationSurfaceBeanModel(
                 surfaceId = operationSurfaceId(reader.obj("surfaceId")),
                 serviceInterface = requireClassName(reader.string("serviceInterface")),
                 dispatcherClass = requireClassName(reader.string("dispatcherClass")),
+                requestEncoderClass = requireClassName(reader.string("requestEncoderClass")),
                 descriptorResource = reader.path("descriptorResource"),
             )
         }

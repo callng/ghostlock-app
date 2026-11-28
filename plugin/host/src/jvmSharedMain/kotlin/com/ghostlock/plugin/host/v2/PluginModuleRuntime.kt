@@ -52,6 +52,15 @@ class PluginModuleRuntime private constructor(
         }
     }
 
+    internal fun ownerOf(type: Class<*>): RuntimeModuleId {
+        val matches = runtimeLoaders.filter { (_, runtime) ->
+            type.name in runtime.ownedClassNames &&
+                runCatching { runtime.classLoader.loadClass(type.name) }.getOrNull() === type
+        }.keys
+        require(matches.size == 1) { "class ${type.name} does not have one exact runtime owner" }
+        return matches.single()
+    }
+
     @Synchronized
     override fun close() {
         if (closed) return

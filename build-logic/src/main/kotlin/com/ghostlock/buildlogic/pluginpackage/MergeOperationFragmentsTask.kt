@@ -118,7 +118,7 @@ abstract class MergeOperationFragmentsTask : DefaultTask() {
                 ?: fail("generated operation fragment properties must be an object: $pluginId/$localId")
             requireBuild(
                 properties.fieldNames().asSequence().toSet() ==
-                    setOf("surfaceId", "serviceInterface", "dispatcherClass", "descriptorResource"),
+                    setOf("surfaceId", "serviceInterface", "dispatcherClass", "requestEncoderClass", "descriptorResource"),
             ) { "generated operation fragment has unexpected properties: $pluginId/$localId" }
             val surfaceId = properties.get("surfaceId") as? ObjectNode
                 ?: fail("generated operation fragment surfaceId must be an object: $pluginId/$localId")
@@ -131,6 +131,11 @@ abstract class MergeOperationFragmentsTask : DefaultTask() {
                 ?: fail("generated operation dispatcherClass must be a string: $pluginId/$localId")
             requireBuild(dispatcherClass.isNotBlank()) {
                 "generated operation dispatcherClass must not be blank: $pluginId/$localId"
+            }
+            val requestEncoderClass = properties.path("requestEncoderClass").textValue()
+                ?: fail("generated operation requestEncoderClass must be a string: $pluginId/$localId")
+            requireBuild(requestEncoderClass.isNotBlank()) {
+                "generated operation requestEncoderClass must not be blank: $pluginId/$localId"
             }
             val matchingServices = services.filter {
                 it.path("interfaceClass").textValue() == serviceInterface && it.path("scope").textValue() == "RUN_SESSION"

@@ -22,12 +22,15 @@ import com.ghostlock.plugin.api.v2.OperationCall
 import com.ghostlock.plugin.api.v2.OperationCallResult
 import com.ghostlock.plugin.api.v2.OperationDescriptor
 import com.ghostlock.plugin.api.v2.OperationDispatcher
+import com.ghostlock.plugin.api.v2.EncodedOperationRequest
 import com.ghostlock.plugin.api.v2.OperationId
 import com.ghostlock.plugin.api.v2.OperationOutcome
 import com.ghostlock.plugin.api.v2.OperationRef
+import com.ghostlock.plugin.api.v2.OperationRequestEncoder
 import com.ghostlock.plugin.api.v2.OperationSurfaceDescriptor
 import com.ghostlock.plugin.api.v2.OperationSurfaceId
 import com.ghostlock.plugin.api.v2.OperationType
+import com.ghostlock.plugin.api.v2.OperationValue
 import com.ghostlock.plugin.api.v2.PluginTypeId
 import com.ghostlock.plugin.api.v2.PreparationCompletion
 import com.ghostlock.plugin.api.v2.PreparationContext
@@ -35,6 +38,7 @@ import com.ghostlock.plugin.api.v2.PreparationRequest
 import com.ghostlock.plugin.api.v2.PreparationResult
 import com.ghostlock.plugin.api.v2.PreparationTool
 import com.ghostlock.plugin.api.v2.RunResources
+import com.ghostlock.plugin.api.v2.RunSessionStopHandler
 import com.ghostlock.plugin.api.v2.ServiceKey
 import com.ghostlock.plugin.api.v2.StateIssue
 import com.ghostlock.plugin.ui.v2.BackendRunDraft
@@ -51,6 +55,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.Serializable
 
 interface OwnerContract {
@@ -151,6 +157,23 @@ class PreparationToolFixture(private val constructorContext: PluginContext) : Pr
             val buffer = ByteArray(reader.size.toInt())
             if (buffer.isNotEmpty()) reader.read(buffer, 0, buffer.size)
             if (actual.mode != "leak-context") reader.close()
+        }
+        if (actual.mode in setOf("child", "child-cleanup-fail", "block-child")) {
+            val surface = OperationSurfaceId("dev.ghostlock.h2fixture", "attack")
+            val outcome = context.invokeOperation(
+                ExecutionDomain.HOST,
+                OperationCall(
+                    OperationRef(surface, OperationId("run")),
+                    OperationValue.ObjectValue(
+                        mapOf(
+                            "cpu" to OperationValue.SignedIntegerValue(actual.outputCpu.toString()),
+                            "attempts" to OperationValue.SignedIntegerValue("20"),
+                            "inputs" to OperationValue.Null,
+                        ),
+                    ),
+                ),
+            )
+            RuntimeEvents.events += "preparation-child:${outcome::class.java.simpleName}"
         }
         if (actual.mode == "failed") {
             return PreparationResult(PreparationCompletion.FAILED, emptyList(), emptyList(), PreparationReport("failed"))
@@ -482,10 +505,10 @@ class BackendUiFactory(
             if (RuntimeEvents.failDraft) error("draft failure")
             RuntimeEvents.events += "backend-draft"
             return BackendRunDraft(
-                typedInput = BackendInput(7),
+                typedInput = AttackRequest(7, 3, null),
                 configurations = emptyList(),
                 artifacts = emptyList(),
-                executionDomain = ExecutionDomain.DESKTOP_CHILD,
+                executionDomain = ExecutionDomain.HOST,
             )
         }
 
@@ -528,7 +551,7 @@ class CustomUiFactory(
             surfaces = SurfaceSelection.AllCompatible,
             configurations = emptyList(),
             artifacts = emptyList(),
-            executionDomain = ExecutionDomain.DESKTOP_CHILD,
+            executionDomain = ExecutionDomain.HOST,
         )
 
         override fun close() {
@@ -600,7 +623,17 @@ class RunScopedServiceImpl(context: PluginContext) : RunScopedService, AutoClose
 }
 
 @Serializable
-data class AttackRequest(val address: ULong)
+data class AttackInputs(
+    val profile: ConfigurationRef<Profile>,
+    val kernel: ArtifactRef,
+)
+
+@Serializable
+data class AttackRequest(
+    val cpu: Int,
+    val attempts: Int,
+    val inputs: AttackInputs?,
+)
 
 @Serializable
 data class AttackResult(val changed: Boolean)
@@ -609,9 +642,44 @@ interface AttackOperations {
     suspend fun attack(request: AttackRequest): OperationOutcome<AttackResult>
 }
 
-class AttackService(@Suppress("UNUSED_PARAMETER") context: PluginContext) : AttackOperations {
-    override suspend fun attack(request: AttackRequest): OperationOutcome<AttackResult> =
-        OperationOutcome.Completed(AttackResult(request.address > 0u), com.ghostlock.plugin.api.v2.ExternalEffectState.APPLIED)
+class AttackService(context: PluginContext) :
+    AttackOperations,
+    RunSessionStopHandler,
+    AutoCloseable {
+    @Volatile
+    private var continuation: CancellableContinuation<OperationOutcome<AttackResult>>? = null
+    @Volatile
+    private var activeCpu: Int? = null
+    private val nativePath = context.paths.nativeLibrary("fixture").also { path ->
+        require(java.nio.file.Files.isRegularFile(path))
+    }
+
+    override suspend fun attack(request: AttackRequest): OperationOutcome<AttackResult> {
+        activeCpu = request.cpu
+        if (request.cpu == 97 || request.cpu == 99) {
+            return suspendCancellableCoroutine { active -> continuation = active }
+        }
+        return OperationOutcome.Completed(
+            AttackResult(request.cpu > 0),
+            com.ghostlock.plugin.api.v2.ExternalEffectState.APPLIED,
+        )
+    }
+
+    override fun requestStop() {
+        if (activeCpu == 97) throw ThrowingMessageException()
+        continuation?.cancel()
+    }
+
+    override fun close() {
+        continuation = null
+        check(java.nio.file.Files.exists(nativePath))
+        if (activeCpu == 96) throw ThrowingMessageException()
+    }
+
+    private class ThrowingMessageException : RuntimeException() {
+        override val message: String
+            get() = error("message getter failure")
+    }
 }
 
 class OptionalAttackService(@Suppress("UNUSED_PARAMETER") context: PluginContext) : AttackOperations {
@@ -627,18 +695,115 @@ class BadDispatcher : OperationDispatcher {
         error("bad dispatcher must not be invoked")
 }
 
+class BadRequestEncoder : OperationRequestEncoder {
+    override val descriptor: OperationSurfaceDescriptor
+        get() = error("bad request encoder must not be used")
+
+    override fun encode(operation: OperationRef, request: Any): EncodedOperationRequest =
+        error("bad request encoder must not be used")
+}
+
+class AttackRequestEncoder : OperationRequestEncoder {
+    override val descriptor: OperationSurfaceDescriptor = AttackDispatcher.DESCRIPTOR
+
+    override fun encode(operation: OperationRef, request: Any): EncodedOperationRequest {
+        require(operation == descriptor.operations.single().ref)
+        require(request.javaClass == AttackRequest::class.java)
+        val typed = request as AttackRequest
+        val configurations = typed.inputs?.let { listOf(it.profile) } ?: emptyList()
+        val artifacts = typed.inputs?.let { listOf(it.kernel) } ?: emptyList()
+        return EncodedOperationRequest(
+            operation,
+            OperationValue.ObjectValue(
+                mapOf(
+                    "cpu" to OperationValue.SignedIntegerValue(typed.cpu.toString()),
+                    "attempts" to OperationValue.SignedIntegerValue(typed.attempts.toString()),
+                    "inputs" to (typed.inputs?.let { inputs ->
+                        OperationValue.ObjectValue(
+                            mapOf(
+                                "profile" to configurationValue(inputs.profile),
+                                "kernel" to artifactValue(inputs.kernel),
+                            ),
+                        )
+                    } ?: OperationValue.Null),
+                ),
+            ),
+            configurations,
+            artifacts,
+        )
+    }
+
+    private fun configurationValue(ref: ConfigurationRef<*>) = OperationValue.ObjectValue(
+        mapOf(
+            "recordId" to OperationValue.StringValue(ref.recordId.value),
+            "ownerPluginId" to OperationValue.StringValue(ref.typeId.ownerPluginId),
+            "typeLocalId" to OperationValue.StringValue(ref.typeId.localId),
+            "payloadDigest" to OperationValue.StringValue(ref.payloadDigest),
+        ),
+    )
+
+    private fun artifactValue(ref: ArtifactRef) = OperationValue.ObjectValue(
+        mapOf(
+            "id" to OperationValue.StringValue(ref.id),
+            "kind" to OperationValue.StringValue(ref.kind),
+            "digest" to OperationValue.StringValue(ref.digest),
+        ),
+    )
+}
+
 class AttackDispatcher(
-    @Suppress("UNUSED_PARAMETER") resources: RunResources,
-    @Suppress("UNUSED_PARAMETER") serviceProvider: () -> AttackOperations,
+    private val resources: RunResources,
+    private val serviceProvider: () -> AttackOperations,
 ) : OperationDispatcher {
     override val descriptor = DESCRIPTOR
 
-    override suspend fun invoke(call: OperationCall): OperationCallResult =
-        OperationOutcome.Refused("fixture.not-invoked", "fixture dispatcher is admission-only")
+    override suspend fun invoke(call: OperationCall): OperationCallResult {
+        if (call.ref != descriptor.operations.single().ref) {
+            return OperationOutcome.Refused("operation.not-declared", "operation is not declared")
+        }
+        val fields = (call.request as? OperationValue.ObjectValue)?.value
+            ?: return OperationOutcome.Refused("operation.request.invalid", "operation request is invalid")
+        if (fields.keys != setOf("cpu", "attempts", "inputs")) {
+            return OperationOutcome.Refused("operation.request.invalid", "operation request is invalid")
+        }
+        val cpu = (fields["cpu"] as? OperationValue.SignedIntegerValue)?.canonicalDecimal?.toIntOrNull()
+            ?: return OperationOutcome.Refused("operation.request.invalid", "operation request is invalid")
+        val inputs = fields["inputs"]
+        if (inputs !== OperationValue.Null) {
+            val inputFields = (inputs as? OperationValue.ObjectValue)?.value
+                ?: return OperationOutcome.Refused("operation.request.invalid", "operation request is invalid")
+            val profile = inputFields["profile"]?.toConfigurationRef()
+                ?: return OperationOutcome.Refused("operation.request.invalid", "operation request is invalid")
+            val kernel = inputFields["kernel"]?.toArtifactRef()
+                ?: return OperationOutcome.Refused("operation.request.invalid", "operation request is invalid")
+            if (resources.checkConfiguration(
+                    profile,
+                    PluginTypeId("dev.ghostlock.h2fixture", "main", "dev.ghostlock.h2fixture.Profile"),
+                ) != com.ghostlock.plugin.api.v2.FrozenRefStatus.MATCH
+            ) {
+                return OperationOutcome.Refused("resource.configuration.mismatch", "configuration is not frozen")
+            }
+            if (resources.checkArtifact(kernel) != com.ghostlock.plugin.api.v2.FrozenRefStatus.MATCH) {
+                return OperationOutcome.Refused("resource.artifact.mismatch", "artifact is not frozen")
+            }
+        }
+        return when (val outcome = serviceProvider().attack(AttackRequest(cpu, 1, null))) {
+            is OperationOutcome.Completed -> OperationOutcome.Completed(
+                OperationValue.ObjectValue(
+                    mapOf("changed" to OperationValue.BooleanValue(outcome.value.changed)),
+                ),
+                outcome.effect,
+            )
+            is OperationOutcome.Refused -> outcome
+            is OperationOutcome.Failed -> outcome
+            is OperationOutcome.Cancelled -> outcome
+            is OperationOutcome.Unknown -> outcome
+        }
+    }
 
     companion object {
         private val SURFACE = OperationSurfaceId("dev.ghostlock.h2fixture", "attack")
-        private val DESCRIPTOR = OperationSurfaceDescriptor(
+        internal val DESCRIPTOR = OperationSurfaceDescriptor(
             id = SURFACE,
             displayNameKey = "surface.attack",
             serviceInterface = "dev.ghostlock.h2fixture.AttackOperations",
@@ -654,9 +819,32 @@ class AttackDispatcher(
                         PluginTypeId("dev.ghostlock.h2fixture", "main", "dev.ghostlock.h2fixture.AttackResult"),
                         nullable = false,
                     ),
-                    domains = setOf(ExecutionDomain.DESKTOP_CHILD),
+                    domains = setOf(ExecutionDomain.HOST),
                 ),
             ),
+        )
+    }
+
+    private fun OperationValue.toConfigurationRef(): ConfigurationRef<Profile>? {
+        val fields = (this as? OperationValue.ObjectValue)?.value ?: return null
+        return ConfigurationRef(
+            com.ghostlock.plugin.api.v2.ConfigurationRecordId(
+                (fields["recordId"] as? OperationValue.StringValue)?.value ?: return null,
+            ),
+            ConfigurationTypeId(
+                (fields["ownerPluginId"] as? OperationValue.StringValue)?.value ?: return null,
+                (fields["typeLocalId"] as? OperationValue.StringValue)?.value ?: return null,
+            ),
+            (fields["payloadDigest"] as? OperationValue.StringValue)?.value ?: return null,
+        )
+    }
+
+    private fun OperationValue.toArtifactRef(): ArtifactRef? {
+        val fields = (this as? OperationValue.ObjectValue)?.value ?: return null
+        return ArtifactRef(
+            (fields["id"] as? OperationValue.StringValue)?.value ?: return null,
+            (fields["kind"] as? OperationValue.StringValue)?.value ?: return null,
+            (fields["digest"] as? OperationValue.StringValue)?.value ?: return null,
         )
     }
 }

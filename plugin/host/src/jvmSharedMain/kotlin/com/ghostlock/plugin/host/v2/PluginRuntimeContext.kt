@@ -23,6 +23,7 @@ data class PluginRuntimeEnvironment(
 internal class PluginRuntimeContextFactory(
     private val modules: Map<RuntimeModuleId, LoadedPluginModule>,
     private val environment: PluginRuntimeEnvironment,
+    private val paths: Map<RuntimeModuleId, PluginPaths> = emptyMap(),
 ) {
     lateinit var extensions: (RuntimeModuleId) -> ExtensionArea
     lateinit var services: (RuntimeModuleId, RuntimeServiceScope?) -> ServiceContainer
@@ -35,7 +36,7 @@ internal class PluginRuntimeContextFactory(
             module = ModuleIdentity(plugin, loaded.module.id),
             extensions = extensions(moduleId),
             services = services(moduleId, scope),
-            paths = UnavailablePluginPaths,
+            paths = paths[moduleId] ?: UnavailablePluginPaths,
             messages = environment.messages,
             logs = environment.logs,
         )

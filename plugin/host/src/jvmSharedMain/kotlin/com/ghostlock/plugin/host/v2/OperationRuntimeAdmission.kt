@@ -10,6 +10,7 @@ import com.ghostlock.plugin.api.v2.OperationDescriptor
 import com.ghostlock.plugin.api.v2.OperationDispatcher
 import com.ghostlock.plugin.api.v2.OperationId
 import com.ghostlock.plugin.api.v2.OperationRef
+import com.ghostlock.plugin.api.v2.OperationRequestEncoder
 import com.ghostlock.plugin.api.v2.OperationSurfaceDescriptor
 import com.ghostlock.plugin.api.v2.OperationSurfaceId
 import com.ghostlock.plugin.api.v2.OperationType
@@ -36,10 +37,11 @@ class OperationRuntimeAdmission internal constructor(
     private val contexts: PluginRuntimeContextFactory,
 ) {
     val surfaces: List<OperationSurfaceDescriptor>
+    private val admittedById: Map<OperationSurfaceId, AdmittedOperationSurfaceRuntime>
     private val admissionFailures = ArrayList<PluginFailure>()
 
     init {
-        val admitted = ArrayList<OperationSurfaceDescriptor>()
+        val admitted = ArrayList<AdmittedOperationSurfaceRuntime>()
         extensions.coreContributions("ghostlock.operationSurface").forEach { contribution ->
             val moduleId = RuntimeModuleId(
                 contribution.owner.plugin.identity.pluginId,
@@ -74,7 +76,25 @@ class OperationRuntimeAdmission internal constructor(
                 require(probe.descriptor == expected) {
                     "generated dispatcher descriptor differs from the admitted descriptor"
                 }
-                admitted += expected
+                val encoderClass = modules.requireOwnedClass(moduleId, bean.requestEncoderClass)
+                require(OperationRequestEncoder::class.java.isAssignableFrom(encoderClass)) {
+                    "generated request encoder does not implement OperationRequestEncoder"
+                }
+                val encoderConstructors = encoderClass.constructors.filter { Modifier.isPublic(it.modifiers) }
+                require(encoderConstructors.size == 1 && encoderConstructors.single().parameterCount == 0) {
+                    "generated request encoder must have one public no-argument constructor"
+                }
+                val encoder = encoderConstructors.single().newInstance() as OperationRequestEncoder
+                require(encoder.descriptor == expected) {
+                    "generated request encoder descriptor differs from the admitted descriptor"
+                }
+                admitted += AdmittedOperationSurfaceRuntime(
+                    owner = moduleId,
+                    descriptor = expected,
+                    serviceInterface = serviceInterface,
+                    dispatcherConstructor = constructor,
+                    requestEncoderConstructor = encoderConstructors.single(),
+                )
             } catch (error: Throwable) {
                 val failure = contexts.failure(
                     moduleId,
@@ -90,13 +110,19 @@ class OperationRuntimeAdmission internal constructor(
                 }
             }
         }
-        require(admitted.map { it.id }.toSet().size == admitted.size) {
+        require(admitted.map { it.descriptor.id }.toSet().size == admitted.size) {
             "runtime operation surface ids must be unique"
         }
-        surfaces = Collections.unmodifiableList(admitted)
+        admittedById = Collections.unmodifiableMap(admitted.associateBy { it.descriptor.id })
+        surfaces = Collections.unmodifiableList(admitted.map { it.descriptor })
     }
 
     fun failures(): List<PluginFailure> = Collections.unmodifiableList(admissionFailures.toList())
+
+    internal fun runtime(id: OperationSurfaceId): AdmittedOperationSurfaceRuntime =
+        requireNotNull(admittedById[id]) { "operation surface is not admitted: $id" }
+
+    internal fun runtimeOrNull(id: OperationSurfaceId): AdmittedOperationSurfaceRuntime? = admittedById[id]
 
     private fun validateOperationTypes(surface: OperationSurfaceDeclarationModel) {
         surface.operations.forEach { operation ->
@@ -123,8 +149,16 @@ class OperationRuntimeAdmission internal constructor(
     }
 }
 
+internal data class AdmittedOperationSurfaceRuntime(
+    val owner: RuntimeModuleId,
+    val descriptor: OperationSurfaceDescriptor,
+    val serviceInterface: Class<*>,
+    val dispatcherConstructor: java.lang.reflect.Constructor<*>,
+    val requestEncoderConstructor: java.lang.reflect.Constructor<*>,
+)
+
 private object AdmissionRunResources : RunResources {
-    override val executionDomain: ExecutionDomain = ExecutionDomain.APP
+    override val executionDomain: ExecutionDomain = ExecutionDomain.HOST
 
     override fun checkConfiguration(ref: ConfigurationRef<*>, expectedValueType: PluginTypeId): FrozenRefStatus =
         error("admission resources cannot be queried")

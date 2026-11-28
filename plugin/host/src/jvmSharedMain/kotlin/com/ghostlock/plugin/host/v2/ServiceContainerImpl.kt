@@ -6,6 +6,7 @@ import com.ghostlock.plugin.api.v2.PluginFailurePhase
 import com.ghostlock.plugin.api.v2.ServiceContainer
 import com.ghostlock.plugin.api.v2.ServiceKey
 import com.ghostlock.plugin.api.v2.ServiceScope
+import com.ghostlock.plugin.api.v2.RunSessionStopHandler
 import com.ghostlock.plugin.core.v2.ServiceModel
 import com.ghostlock.plugin.core.v2.ModuleLoadingModel
 import com.ghostlock.plugin.core.v2.ServiceScopeModel
@@ -191,13 +192,31 @@ class ScopedServiceContainer internal constructor(
 ) : AutoCloseable {
     private val instances = LinkedHashMap<ServiceDeclaration, Any>()
     private var closed = false
+    private var stopping = false
 
     internal fun view(moduleId: RuntimeModuleId): ServiceContainer = owner.ServiceView(moduleId, runtimeScope)
 
     @Synchronized
     internal fun instance(declaration: ServiceDeclaration, factory: () -> Any): Any {
-        check(!closed) { "service scope is closed" }
+        check(!closed && !stopping) { "service scope is stopping or closed" }
         return instances.getOrPut(declaration, factory)
+    }
+
+    internal fun requestStopHandlers(): List<Throwable> {
+        val handlers = synchronized(this) {
+            if (closed) return emptyList()
+            stopping = true
+            instances.values.filterIsInstance<RunSessionStopHandler>().toList().asReversed()
+        }
+        val failures = ArrayList<Throwable>()
+        handlers.forEach { handler ->
+            try {
+                handler.requestStop()
+            } catch (error: Throwable) {
+                failures += error
+            }
+        }
+        return failures
     }
 
     override fun close() {

@@ -83,6 +83,13 @@ internal class PreparationRunner(
     private val acquireSessionLease: () -> Unit,
     private val releaseSessionLease: () -> Unit,
     private val hooks: PreparationRuntimeHooks = PreparationRuntimeHooks.None,
+    private val invokeChild: (
+        ExactExtensionRef,
+        ExecutionDomain,
+        OperationCall,
+        List<FrozenPreparationConfiguration>,
+        List<ArtifactSnapshot>,
+    ) -> PluginRunSession,
 ) : PreparationManager {
     private val admitted = tools.associateBy(AdmittedPreparationTool::exactRef)
     private val publicEntries = Collections.unmodifiableList(tools.map {
@@ -190,6 +197,7 @@ internal class PreparationRunner(
         private val nextFailureOrder = AtomicLong()
         private val recordedFailures = ConcurrentLinkedQueue<RecordedPreparationFailure>()
         private var pluginTool: PreparationTool? = null
+        private var preparationContext: PreparationContextImpl? = null
         private var stopRequested = false
         private var stopDelivered = false
         private var closeRequested = false
@@ -211,6 +219,7 @@ internal class PreparationRunner(
                     CompletableFuture<Void>() to target
                 }?.also { stopDelivery = it.first }
             }
+            synchronized(this) { preparationContext }?.requestStopChildren()
             if (delivery != null) {
                 try {
                     delivery.second.requestStop()
@@ -284,8 +293,19 @@ internal class PreparationRunner(
                             completionKind = PreparationCompletion.CANCELLED
                         } else {
                             context = PreparationContextImpl(
-                                pluginContext, configurationInputs, artifactInputs, jobRoot, requireType,
+                                pluginContext,
+                                declaration.exactRef,
+                                configurationInputs,
+                                artifactInputs,
+                                jobRoot,
+                                requireType,
+                                invokeChild,
                             )
+                            val stoppedBeforeRegistration = synchronized(this) {
+                                preparationContext = context
+                                stopRequested || closeRequested
+                            }
+                            if (stoppedBeforeRegistration) context.requestStopChildren()
                             val executed = tool.execute(context, request)
                             result = executed
                             completionKind = executed.completion
@@ -298,6 +318,7 @@ internal class PreparationRunner(
                 completionKind = PreparationCompletion.UNKNOWN
             } finally {
                 context?.closeResources(::rememberFailure)
+                synchronized(this) { preparationContext = null }
                 observeCleanup("context")
                 synchronized(this) {
                     pluginTool = null
@@ -415,18 +436,83 @@ internal class PreparationRunner(
 
 private class PreparationContextImpl(
     override val plugin: PluginContext,
+    private val tool: ExactExtensionRef,
     configurationInputs: List<FrozenPreparationConfiguration>,
     artifactInputs: List<ArtifactSnapshot>,
     private val jobRoot: Path,
     private val requireType: (ConfigurationType<*>) -> PreparationConfigurationType,
+    private val invokeChild: (
+        ExactExtensionRef,
+        ExecutionDomain,
+        OperationCall,
+        List<FrozenPreparationConfiguration>,
+        List<ArtifactSnapshot>,
+    ) -> PluginRunSession,
 ) : PreparationContext {
+    private val configurationInputs = java.util.List.copyOf(configurationInputs)
+    private val artifactInputs = java.util.List.copyOf(artifactInputs)
     private val configurations = configurationInputs.associateBy { it.ref }
     private val artifacts = artifactInputs.associateBy(ArtifactSnapshot::ref)
+    private val children = LinkedHashSet<PluginRunSession>()
+    private val childOutcomes = ArrayList<OperationCallResult>()
     private val readers = LinkedHashSet<ArtifactReader>()
     private val writers = LinkedHashSet<PreparationArtifactWriterImpl>()
     private val preparedConfigurations = IdentityHashMap<PreparedConfiguration, PreparedConfigurationOutput>()
     private var nextArtifactToken = 1
     private var closed = false
+    private var childrenStopped = false
+
+    override fun invokeOperation(
+        executionDomain: ExecutionDomain,
+        call: OperationCall,
+    ): OperationCallResult {
+        val child = try {
+            synchronized(this) {
+                check(!closed) { "preparation context is closed" }
+                if (childrenStopped) {
+                    return OperationOutcome.Refused(
+                        "operation.parent-stopped",
+                        "preparation parent already requested stop",
+                    ).also { childOutcomes += it }
+                }
+                invokeChild(tool, executionDomain, call, configurationInputs, artifactInputs).also(children::add)
+            }
+        } catch (unavailable: LocalRunRouteUnavailableException) {
+            return OperationOutcome.Refused(
+                "operation.route.unavailable",
+                "local run route is unavailable for ${unavailable.executionDomain}",
+            ).also { outcome -> synchronized(this) { childOutcomes += outcome } }
+        }
+        return try {
+            val terminal = kotlinx.coroutines.runBlocking { child.await() }
+            val primary = terminal.primaryOutcome
+            val outcome = if (terminal.verdict == PluginRunVerdict.COMPLETED &&
+                primary is OperationOutcome.Completed
+            ) {
+                primary
+            } else if (primary != null && primary !is OperationOutcome.Completed) {
+                primary
+            } else {
+                OperationOutcome.Unknown(
+                    "preparation.child-runtime-failure",
+                    terminal.runtimeFailure ?: "preparation child operation did not complete cleanly",
+                    ExternalEffectState.UNKNOWN,
+                )
+            }
+            outcome.also { value -> synchronized(this) { childOutcomes += value } }
+        } finally {
+            child.close()
+            synchronized(this) { children.remove(child) }
+        }
+    }
+
+    fun requestStopChildren() {
+        val active = synchronized(this) {
+            childrenStopped = true
+            children.toList()
+        }
+        active.forEach(PluginRunSession::requestStop)
+    }
 
     @Suppress("UNCHECKED_CAST")
     override fun <T : Any> inputConfiguration(ref: ConfigurationRef<T>, type: ConfigurationType<T>): T {
@@ -481,6 +567,9 @@ private class PreparationContextImpl(
     }
 
     fun requireResultConfigurations(values: List<PreparedConfiguration>): List<PreparedConfigurationOutput> {
+        require(childOutcomes.all { it is OperationOutcome.Completed<*> }) {
+            "preparation cannot publish after an unsuccessful child operation"
+        }
         require(identitySet(values).size == values.size) { "preparation result repeats a configuration token" }
         return values.map { requireNotNull(preparedConfigurations[it]) { "configuration was not created by this context" } }
     }
@@ -498,8 +587,15 @@ private class PreparationContextImpl(
     }
 
     fun closeResources(recordFailure: (Throwable) -> Unit) {
-        if (closed) return
-        closed = true
+        val activeChildren = synchronized(this) {
+            if (closed) return
+            closed = true
+            children.toList().asReversed()
+        }
+        activeChildren.forEach { child ->
+            runCatching { child.close() }.exceptionOrNull()?.let(recordFailure)
+        }
+        synchronized(this) { children.clear() }
         readers.toList().asReversed().forEach { closePreparation(it, recordFailure) }
         writers.toList().asReversed().forEach { closePreparation(it, recordFailure) }
         readers.clear()

@@ -236,9 +236,8 @@ class PluginMetadataCodecV2Test {
             ),
             validDescriptor().replaceFirst(
                 "\"operations\":[",
-                "\"operations\":[{\"id\":\"run\",\"displayNameKey\":\"attack.run\",\"domains\":[\"APP\"],\"requestType\":{\"kind\":\"BUILTIN\",\"builtin\":\"STRING\",\"nullable\":false},\"successValueType\":{\"kind\":\"BUILTIN\",\"builtin\":\"UNIT\",\"nullable\":false}},",
+                "\"operations\":[{\"id\":\"run\",\"displayNameKey\":\"attack.run\",\"domains\":[\"HOST\"],\"requestType\":{\"kind\":\"BUILTIN\",\"builtin\":\"STRING\",\"nullable\":false},\"successValueType\":{\"kind\":\"BUILTIN\",\"builtin\":\"UNIT\",\"nullable\":false}},",
             ),
-            validDescriptor().replaceFirst("\"domains\":[\"APP\"]", "\"domains\":[\"DESKTOP_CHILD\"]"),
             validDescriptor().replaceFirst("\"kind\":\"PLUGIN_DTO\"", "\"kind\":\"UNKNOWN\""),
             validDescriptor().replaceFirst("\"moduleId\":\"main\"", "\"moduleId\":\"missing\""),
             validDescriptor().replaceFirst("\"moduleId\":\"main\"", "\"moduleId\":\"provider\""),
@@ -261,6 +260,45 @@ class PluginMetadataCodecV2Test {
                     "\"operationId\":{\"localId\":\"missing\"}",
                 ),
             ) { _, _ -> validDescriptor().encodeToByteArray() }
+        }
+    }
+
+    @Test
+    fun `operation domains follow the complete manifest platform matrix`() {
+        val targets = listOf(
+            "ANDROID" to "ARM64",
+            "DESKTOP_LINUX" to "X86_64",
+            "DESKTOP_MACOS" to "ARM64",
+            "DESKTOP_WINDOWS" to "X86_64",
+            "UNIVERSAL" to "UNIVERSAL",
+        )
+        targets.forEach { (platform, architecture) ->
+            val admitted = PluginMetadataCodecV2.admitManifest(
+                manifestForTarget(platform, architecture),
+            ) { _, _ -> validDescriptor().encodeToByteArray() }
+            assertEquals(
+                setOf(OperationDomainModel.HOST),
+                admitted.operationSurfaces.single().operations.single().domains,
+            )
+        }
+
+        val shellDescriptor = validDescriptor().replaceFirst(
+            "\"domains\":[\"HOST\"]",
+            "\"domains\":[\"SHIZUKU_SHELL\"]",
+        )
+        val android = PluginMetadataCodecV2.admitManifest(
+            manifestForTarget("ANDROID", "ARM64"),
+        ) { _, _ -> shellDescriptor.encodeToByteArray() }
+        assertEquals(
+            setOf(OperationDomainModel.SHIZUKU_SHELL),
+            android.operationSurfaces.single().operations.single().domains,
+        )
+        targets.drop(1).forEach { (platform, architecture) ->
+            assertFailsWith<IllegalArgumentException> {
+                PluginMetadataCodecV2.admitManifest(
+                    manifestForTarget(platform, architecture),
+                ) { _, _ -> shellDescriptor.encodeToByteArray() }
+            }
         }
     }
 
@@ -303,8 +341,14 @@ class PluginMetadataCodecV2Test {
     }
 
     private fun validManifest(): String = """
-        {"format":{"major":2,"minor":0},"plugin":{"id":"dev.example","versionCode":1,"versionName":"Example"},"target":{"platform":"ANDROID","architecture":"ARM64","minimumPlatformVersion":31},"hostApi":{"major":2,"minMinor":0},"files":[{"path":"runtime/plugin.jar","sha256":"$ZERO_SHA"},{"path":"i18n/en.properties","sha256":"$ZERO_SHA"}],"main":{"id":"main","loading":"REQUIRED","dependencies":[],"codeRoots":["runtime/plugin.jar"],"extensionPoints":[],"extensions":[{"point":"ghostlock.backend","id":"backend","properties":{"uiFactoryClass":"dev.example.BackendUiFactory","operationSurfaceIds":[{"pluginId":"dev.example","localId":"attack"}],"primaryRunOperation":{"surfaceId":{"pluginId":"dev.example","localId":"attack"},"operationId":{"localId":"run"}}}},{"point":"ghostlock.operationSurface","id":"attack","properties":{"surfaceId":{"pluginId":"dev.example","localId":"attack"},"serviceInterface":"dev.example.AttackOperations","dispatcherClass":"dev.example.AttackDispatcher","descriptorResource":"$DESCRIPTOR_PATH"}}],"services":[{"interfaceClass":"dev.example.AttackOperations","implementationClass":"dev.example.AttackService","scope":"RUN_SESSION"}],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[{"namespace":"dev.example.messages","path":"i18n/en.properties"}]},"content":[{"id":"provider","loading":"OPTIONAL","dependencies":[{"pluginId":"dev.example","moduleId":"main","version":{"minVersionCode":1,"maxVersionCode":1}}],"codeRoots":[],"extensionPoints":[{"id":"dev.example.provider","interfaceClass":"dev.example.Provider","cardinality":"MANY"}],"extensions":[],"services":[],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[]}]}
+        {"format":{"major":2,"minor":0},"plugin":{"id":"dev.example","versionCode":1,"versionName":"Example"},"target":{"platform":"ANDROID","architecture":"ARM64","minimumPlatformVersion":31},"hostApi":{"major":2,"minMinor":0},"files":[{"path":"runtime/plugin.jar","sha256":"$ZERO_SHA"},{"path":"i18n/en.properties","sha256":"$ZERO_SHA"}],"main":{"id":"main","loading":"REQUIRED","dependencies":[],"codeRoots":["runtime/plugin.jar"],"extensionPoints":[],"extensions":[{"point":"ghostlock.backend","id":"backend","properties":{"uiFactoryClass":"dev.example.BackendUiFactory","operationSurfaceIds":[{"pluginId":"dev.example","localId":"attack"}],"primaryRunOperation":{"surfaceId":{"pluginId":"dev.example","localId":"attack"},"operationId":{"localId":"run"}}}},{"point":"ghostlock.operationSurface","id":"attack","properties":{"surfaceId":{"pluginId":"dev.example","localId":"attack"},"serviceInterface":"dev.example.AttackOperations","dispatcherClass":"dev.example.AttackDispatcher","requestEncoderClass":"dev.example.AttackRequestEncoder","descriptorResource":"$DESCRIPTOR_PATH"}}],"services":[{"interfaceClass":"dev.example.AttackOperations","implementationClass":"dev.example.AttackService","scope":"RUN_SESSION"}],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[{"namespace":"dev.example.messages","path":"i18n/en.properties"}]},"content":[{"id":"provider","loading":"OPTIONAL","dependencies":[{"pluginId":"dev.example","moduleId":"main","version":{"minVersionCode":1,"maxVersionCode":1}}],"codeRoots":[],"extensionPoints":[{"id":"dev.example.provider","interfaceClass":"dev.example.Provider","cardinality":"MANY"}],"extensions":[],"services":[],"stateComponents":[],"nativeLibraries":[],"resources":[],"i18n":[]}]}
     """.trimIndent()
+
+    private fun manifestForTarget(platform: String, architecture: String): String =
+        validManifest().replace(
+            "\"target\":{\"platform\":\"ANDROID\",\"architecture\":\"ARM64\",\"minimumPlatformVersion\":31}",
+            "\"target\":{\"platform\":\"$platform\",\"architecture\":\"$architecture\"}",
+        )
 
     private fun typedResourceManifest(): String = validManifest()
         .replaceFirst(
@@ -333,7 +377,7 @@ class PluginMetadataCodecV2Test {
         ",{\"point\":\"ghostlock.artifactResource\",\"id\":\"profileArtifact\",\"properties\":{\"kind\":\"profile.json\",\"resourceId\":\"profile\",\"mediaType\":\"application/json\",\"displayNameKey\":\"profile.default\"}}"
 
     private fun validDescriptor(): String = """
-        {"id":{"pluginId":"dev.example","localId":"attack"},"displayNameKey":"attack.surface","serviceInterface":"dev.example.AttackOperations","operations":[{"id":"run","displayNameKey":"attack.run","domains":["APP"],"requestType":{"kind":"PLUGIN_DTO","type":{"pluginId":"dev.example","moduleId":"main","className":"dev.example.RunRequest"},"nullable":false},"successValueType":{"kind":"PLUGIN_DTO","type":{"pluginId":"dev.example","moduleId":"main","className":"dev.example.AttackResult"},"nullable":false}}]}
+        {"id":{"pluginId":"dev.example","localId":"attack"},"displayNameKey":"attack.surface","serviceInterface":"dev.example.AttackOperations","operations":[{"id":"run","displayNameKey":"attack.run","domains":["HOST"],"requestType":{"kind":"PLUGIN_DTO","type":{"pluginId":"dev.example","moduleId":"main","className":"dev.example.RunRequest"},"nullable":false},"successValueType":{"kind":"PLUGIN_DTO","type":{"pluginId":"dev.example","moduleId":"main","className":"dev.example.AttackResult"},"nullable":false}}]}
     """.trimIndent()
 
     private fun backendExtensionJson(id: String): String =

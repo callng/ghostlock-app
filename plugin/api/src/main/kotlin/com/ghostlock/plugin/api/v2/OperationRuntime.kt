@@ -127,6 +127,22 @@ data class OperationCall(
 
 typealias OperationCallResult = OperationOutcome<OperationValue>
 
+class EncodedOperationRequest(
+    val operation: OperationRef,
+    val value: OperationValue,
+    configurationRefs: List<ConfigurationRef<*>>,
+    artifactRefs: List<ArtifactRef>,
+) {
+    val configurationRefs: List<ConfigurationRef<*>> = java.util.List.copyOf(configurationRefs)
+    val artifactRefs: List<ArtifactRef> = java.util.List.copyOf(artifactRefs)
+}
+
+interface OperationRequestEncoder {
+    val descriptor: OperationSurfaceDescriptor
+
+    fun encode(operation: OperationRef, request: Any): EncodedOperationRequest
+}
+
 interface OperationDispatcher {
     val descriptor: OperationSurfaceDescriptor
 
