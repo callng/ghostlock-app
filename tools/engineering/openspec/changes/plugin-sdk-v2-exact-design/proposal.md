@@ -7,11 +7,12 @@
 ## What Changes
 
 - 新增未接入构建的决策06目标schema；获批source批再原子替换canonical schema/model/fixtures。
-- Runtime API以完整module fragment、ExtensionArea、ServiceContainer、PluginContext以及精确Tool/Middleware/Consumer/ConfigurationRepository/Operation entry为中心，不发布通用facet/capability/grant API；Custom作为Consumer复用公开operation，不发布脚本后门。
+- Runtime API以完整module fragment、ExtensionArea、ServiceContainer、PluginContext以及精确Consumer/ConfigurationRepository/Operation entry为中心，不发布通用facet/capability/grant API；Tool由Operation/可选catalog表达，Middleware直接贡献到Consumer-owned typed extension point，Custom作为Consumer复用公开operation，不发布脚本后门。
 - UI API提供Compose extension、PluginState、统一i18n和Host services；普通settings不发布Document。
 - Configuration物理存储/统一catalog与Artifact仍由Host提供，但Configuration业务CRUD、bytes↔Document、导入导出和编辑由type owner的repository contribution注入；它们不成为新的插件装载模型。
 - 插件安装即可信；兼容、完整性和safe mode属于PluginManager，细粒度权限延后。
 - H3已经完成的format-2 extension identity、KMP UI session、Configuration/Artifact来源和Operation seam作为迁移输入；受影响的Backend/Custom factory-session-draft与Host-owned typed JSON合同不得继续扩张，后继以Consumer/Middleware/repository原子替换且不保留双API。
+- 本change只冻结replacement SDK及H3–H5 caller迁移；H6的RunTransport、Payload/Finish、RunAttempt、AIDL/PFD和超时/fallback保持独立后继exact design，不在SDK接口中预造transport实现。
 
 ## Impact
 

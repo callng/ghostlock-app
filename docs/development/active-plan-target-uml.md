@@ -4,7 +4,7 @@
 
 > **时间视点**：当前有效活跃计划按依赖顺序完成后的合并目标。当前事实见[当前状态全局 UML](full-process-uml.md#global-current-view)。
 >
-> **状态边界（2026-11-28）**：本图投影[P-BACKEND-X-002/决策06](../../tools/engineering/openspec/changes/plugin-architecture/design.md#p-backend-x-002-decision-06)及同日已获用户认可的跨批修订。H1、H2、H2.5、H3、H4与H5进程内runtime已实现，但H3–H5部分目标已成为迁移基线；旧H6 exact design撤回，新的SDK/configuration/Consumer/RunTransport/Payload-Finish精确合同仍待另行设计、自检、critic与用户认可。`diagnostic-v1`仍是唯一production runtime；本图不代表replacement source、Android `IRunHost`/PFD、App UID/Shizuku进程、AVD或真机通过。
+> **状态边界（2026-11-28）**：本图投影[P-BACKEND-X-002/决策06](../../tools/engineering/openspec/changes/plugin-architecture/design.md#p-backend-x-002-decision-06)及同日已获用户认可的跨批修订。H1、H2、H2.5、H3、H4与H5进程内runtime已实现，但H3–H5部分目标已成为迁移基线；replacement SDK/configuration/Consumer精确合同已完成作者自检及非作者critic（阻断0），现等待用户明确认可，H6 RunTransport/Payload-Finish exact design尚未开始。`diagnostic-v1`仍是唯一production runtime；本图不代表replacement source、Android `IRunHost`/PFD、App UID/Shizuku进程、AVD或真机通过。
 
 ## 1. 最终目标
 
@@ -39,8 +39,8 @@ flowchart TB
 
   subgraph ROLES[Plugin business roles]
     TOOL[Tool<br/>operations, content/algorithm catalogs<br/>no UI]
-    MID[Middleware<br/>source or Document to configuration]
-    CON[Consumer<br/>complete Compose task UI]
+    MID[Middleware<br/>Consumer-owned typed EP contribution<br/>UI_SESSION child]
+    CON[Consumer core entry<br/>complete Compose task UI<br/>declares Middleware points]
     REPO[Configuration repository contribution<br/>CRUD + persistence + bytes/Document<br/>import/export + editor]
     NATIVE[Plugin Kotlin / JNA / native]
     MID --> TOOL
@@ -92,7 +92,7 @@ flowchart TB
 - Plugin/Content Module/Dependency/Extension Point/Extension/Service/Persistent State尽量沿用IntelliJ语义，不自创通用facet/capability/generation系统。
 - 插件是用户主动安装的可信代码；安装即允许运行。Hash/兼容/ABI/safe mode是质量与恢复措施，不是permission前置。
 - 一个逻辑插件由main与Content Modules组成，不建立可单独启停的子插件生命周期；`.glplugin.zip`可以把多个独立逻辑插件作为一次安装事务组包。
-- 业务角色只有Tool、Middleware、Consumer。Operation、UI、native、resource和configuration repository是贡献；Tool无UI，Consumer拥有完整任务UI并嵌入匹配的Middleware UI。
+- 业务角色只有Tool、Middleware、Consumer。Tool由Operation和可选catalog表达，不另设core bean；Middleware直接贡献到Consumer声明的typed extension point，并由Host按exact ref建立UI_SESSION子实例；Consumer拥有完整任务UI并决定选择与嵌入位置。
 - Configuration type owner注入CRUD、持久化、bytes和Document转换、校验、导入导出、编辑/fork与metadata语义；Host只提供物理storage/catalog/picker/transaction原语。
 - 配置文件bytes是内容authority。package-backed bytes留在只读插件目录；导入、提取和fork产生Host-owned文件；统一catalog只统一查询，不强制统一物理位置。
 - data-only插件卸载只使package record unavailable；Host-owned文件继续存在。攻击中的UNKNOWN或设备panic不改变配置有效性。
@@ -111,6 +111,7 @@ sequenceDiagram
   actor User
   participant UI as 43499 Attack Consumer UI
   participant Mid as 43499 Middleware / Provider
+  participant Exec as Host OperationExecutor
   participant Tool as Generic Extractor Tool
   participant Repo as 43499 Configuration Repository
   participant Store as Host Storage + Catalog
@@ -133,8 +134,10 @@ sequenceDiagram
     Repo-->>UI: selected ConfigurationRef
   else AUTO has no match
     UI->>Mid: embed source/options UI
-    Mid->>Tool: invoke declared extraction Operation
-    Tool-->>Mid: extracted Document/content
+    Mid->>Exec: execute(generated client, typed request, refs)
+    Exec->>Tool: parent-generation frozen RUN_SESSION
+    Tool-->>Exec: encoded Operation result
+    Exec-->>Mid: client-decoded typed result; no persistence
     alt complete valid
       Mid->>Repo: save and select
       Repo->>Store: commit authoritative file + metadata + selection

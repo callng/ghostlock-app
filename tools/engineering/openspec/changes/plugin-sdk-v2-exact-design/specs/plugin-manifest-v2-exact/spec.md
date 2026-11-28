@@ -33,8 +33,33 @@ Extension points/extensions, scoped services and persistent state components SHA
 
 #### Scenario: Consumer extension is declared
 
-- **WHEN** Host parses the backend point bean
-- **THEN** it validates at least one resolvable operation surface and a primary run OperationRef belonging to those surfaces; no plugin runtime-entry class is accepted.
+- **WHEN** Host parses `ghostlock.consumer`
+- **THEN** it validates the Consumer UI factory, root Operation, listed surfaces and Consumer-owned Middleware point ids; no backend runtime-entry class is accepted.
+
+### Requirement: Business roles reuse extension topology
+
+Tool SHALL be expressed by formal Operation surfaces and optional extraction catalogs. Middleware SHALL contribute to a typed extension point declared and listed by its Consumer. Host SHALL NOT require global Tool or Middleware role beans. `ghostlock.consumer` and `ghostlock.configurationRepository` SHALL be the Host-discovered business beans.
+
+#### Scenario: 43499 Provider is installed without the 43499 contract
+
+- **WHEN** its required Consumer contract module or owned point cannot resolve
+- **THEN** the Provider fragment is not admitted and it cannot appear under another Consumer point.
+
+Consumer-listed Middleware points SHALL be admitted as UI-session points: their declarations and order remain in the descriptor registry, but their implementations SHALL be excluded from ordinary ExtensionArea instance lookup and caching.
+
+#### Scenario: Plugin calls ordinary lookup for a Middleware UI point
+
+- **WHEN** the point is listed by its Consumer bean
+- **THEN** lookup rejects without constructing a singleton and only ConsumerMiddlewareArea may open its exact contribution.
+
+### Requirement: Old business points are rejected atomically
+
+Replacement format 2 admission SHALL reject `ghostlock.backend`, `ghostlock.preparationTool`, old `ghostlock.extractor`, `ghostlock.customExecutor`, `ghostlock.configurationType`, `ghostlock.configurationImporter` and `ghostlock.configurationExporter`.
+
+#### Scenario: A package mixes old and replacement points
+
+- **WHEN** one module still declares an old business point
+- **THEN** admission fails rather than exposing a dual API PluginSet.
 
 ### Requirement: Generated operation fragments merge before admission
 

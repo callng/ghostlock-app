@@ -18,6 +18,15 @@ The public runtime SHALL model Tool, Middleware and Consumer as business roles. 
 - **WHEN** an extractor distribution provides extraction algorithms and an import/export task
 - **THEN** its Tool contribution has no UI while its Middleware and Consumer contributions own the user interaction
 
+### Requirement: Middleware UI uses a child session
+
+Consumer-listed Middleware points SHALL reuse descriptor admission and ordering but SHALL NOT enter ordinary ExtensionArea instance caching or lookup. Such lookup SHALL reject without constructing an implementation. ConsumerMiddlewareArea SHALL be the only construction path and SHALL create the selected `MiddlewareUiExtension` by exact ref in the parent Consumer UI_SESSION. Consumer SHALL choose which entry to open and where to compose it; Host SHALL only scope and close it.
+
+#### Scenario: Consumer opens one compatible Provider
+
+- **WHEN** the Provider contributes to a typed point listed by that Consumer
+- **THEN** Host constructs a fresh session-scoped instance with the Provider PluginContext and closes it before parent UI services.
+
 ### Requirement: Native remains plugin-owned
 
 Host SHALL provide only verified module-scoped native paths. Plugin Kotlin/JNA SHALL declare, load, invoke and close its own native binding; Host SHALL NOT bind symbols or own pointers.
@@ -71,3 +80,39 @@ The implemented H5 primary-operation runtime SHALL remain a migration asset, but
 
 - **WHEN** H6 needs the attack terminal or cross-process control contract
 - **THEN** it is blocked until the Consumer, Payload/Finish, RunAttempt and RunTransport exact design is approved
+
+### Requirement: Preparation runtime is removed rather than renamed
+
+Replacement API SHALL remove `PreparationTool`, `PreparationManager`, `PreparationSession`, `PreparationContext`, `PREPARATION_SESSION` and the Preparation child-run route. Middleware SHALL invoke Tool Operations through a finite parent-UI-owned `OperationExecutor` that freezes explicit inputs, opens the normal RUN_SESSION, awaits one result and closes it; configuration publication SHALL occur only through its type repository.
+
+#### Scenario: Extractor needs a native algorithm
+
+- **WHEN** Middleware requests extraction
+- **THEN** it calls the admitted Tool Operation and does not start a parallel Preparation runtime.
+
+### Requirement: OperationExecutor does not become a second workflow engine
+
+OperationExecutor SHALL accept one generated typed OperationClient, typed request, domain and explicit configuration/artifact refs. It SHALL NOT select Middleware, publish Documents, persist configuration or expose polling.
+
+#### Scenario: Extraction Operation completes
+
+- **WHEN** the Tool returns a Document DTO
+- **THEN** the KSP-generated source client validates descriptor/owner/success type and decodes it in the caller contract loader before Middleware receives it; only the repository may commit it.
+
+### Requirement: OperationExecutor belongs to its parent UI generation
+
+OperationExecutor SHALL derive every child closure only from the parent UI's fixed PluginSet. Caller cancellation SHALL stop, await and close only that child. Parent close SHALL reject new calls, stop/await/close every child and retain the generation until all owners terminate; cleanup failure SHALL produce UNKNOWN without skipping remaining cleanup.
+
+#### Scenario: Plugin update occurs during extraction
+
+- **WHEN** installed selection changes while the old page has an in-flight Tool Operation
+- **THEN** that child keeps the old exact generation and the old generation remains retained through terminal cleanup.
+
+### Requirement: Typed Operation clients share one generated value contract
+
+KSP SHALL generate a source-side OperationClient for every Operation in addition to its destination dispatcher. A Configuration Document used as an Operation request or result SHALL also satisfy the supported Operation DTO algebra and SHALL be defined by a shared contract module. Middleware SHALL NOT hand-code a second OperationValue codec.
+
+#### Scenario: Destination returns the wrong DTO owner
+
+- **WHEN** the encoded success value names another plugin or module owner
+- **THEN** the generated client refuses it before repository create or update.

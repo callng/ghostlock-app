@@ -210,6 +210,51 @@
       },
       "allOf": [
         {
+          "not": {
+            "properties": {
+              "point": {
+                "enum": [
+                  "ghostlock.backend",
+                  "ghostlock.preparationTool",
+                  "ghostlock.extractor",
+                  "ghostlock.customExecutor",
+                  "ghostlock.configurationType",
+                  "ghostlock.configurationImporter",
+                  "ghostlock.configurationExporter"
+                ]
+              }
+            },
+            "required": ["point"]
+          }
+        },
+        {
+          "if": { "properties": { "point": { "const": "ghostlock.consumer" } } },
+          "then": {
+            "required": ["implementationClass"],
+            "properties": { "properties": { "$ref": "#/$defs/consumerProperties" } }
+          }
+        },
+        {
+          "if": { "properties": { "point": { "const": "ghostlock.configurationRepository" } } },
+          "then": {
+            "required": ["implementationClass"],
+            "properties": { "properties": { "$ref": "#/$defs/configurationRepositoryProperties" } }
+          }
+        },
+        {
+          "if": { "properties": { "point": { "const": "ghostlock.extractionCatalog" } } },
+          "then": {
+            "required": ["implementationClass"],
+            "properties": {
+              "properties": {
+                "type": "object",
+                "additionalProperties": false,
+                "maxProperties": 0
+              }
+            }
+          }
+        },
+        {
           "if": { "properties": { "point": { "const": "ghostlock.configurationResource" } } },
           "then": { "properties": { "properties": { "$ref": "#/$defs/configurationResourceProperties" } } }
         },
@@ -218,6 +263,52 @@
           "then": { "properties": { "properties": { "$ref": "#/$defs/artifactResourceProperties" } } }
         }
       ]
+    },
+    "operationSurfaceId": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pluginId", "localId"],
+      "properties": {
+        "pluginId": { "$ref": "#/$defs/id" },
+        "localId": { "$ref": "#/$defs/id" }
+      }
+    },
+    "operationRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["surfaceId", "operationId"],
+      "properties": {
+        "surfaceId": { "$ref": "#/$defs/operationSurfaceId" },
+        "operationId": { "$ref": "#/$defs/id" }
+      }
+    },
+    "consumerProperties": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rootOperation", "operationSurfaceIds", "middlewarePointIds"],
+      "properties": {
+        "rootOperation": { "$ref": "#/$defs/operationRef" },
+        "operationSurfaceIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/operationSurfaceId" }
+        },
+        "middlewarePointIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        }
+      }
+    },
+    "configurationRepositoryProperties": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["documentClass"],
+      "properties": {
+        "documentClass": { "$ref": "#/$defs/className" },
+        "editorFactoryClass": { "$ref": "#/$defs/className" }
+      }
     },
     "configurationTypeId": {
       "type": "object",
@@ -257,7 +348,7 @@
         "interfaceClass": { "$ref": "#/$defs/className" },
         "implementationClass": { "$ref": "#/$defs/className" },
         "scope": {
-          "enum": ["HOST", "PLUGIN", "UI_SESSION", "PREPARATION_SESSION", "RUN_SESSION"]
+          "enum": ["HOST", "PLUGIN", "UI_SESSION", "RUN_SESSION"]
         }
       }
     },

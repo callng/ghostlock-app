@@ -9,6 +9,51 @@ Each configuration type owner SHALL contribute one repository implementation tha
 - **WHEN** Middleware returns a statically valid configuration Document
 - **THEN** its type owner's repository serializes and atomically commits authoritative file bytes before returning a selectable reference
 
+### Requirement: Document needs only a type marker
+
+Configuration Document SHALL implement `ConfigurationDocument` or a later semantically equivalent marker annotation. Host SHALL NOT require Java serialization, reflective field scanning, a generated serializer or a separate `StorageCodec<T>`; conversion is repository implementation logic.
+
+#### Scenario: Repository uses a custom parser
+
+- **WHEN** it reads an authoritative revision
+- **THEN** it may construct a fresh Document with its own parser while Host observes only the ref, bytes transaction and common envelope.
+
+### Requirement: Repository owns all semantic data operations
+
+The type repository SHALL implement create/read/update/delete, import/export, bytes conversion, validation, structured fork/edit and selection. Host storage primitives SHALL only enforce namespaced paths, immutable bytes, staging, digest, revision CAS, metadata transaction, atomic publish and corruption isolation.
+
+#### Scenario: Update loses a revision race
+
+- **WHEN** the expected revision is stale
+- **THEN** repository returns RevisionConflict and Host publishes neither bytes nor metadata.
+
+### Requirement: Frozen runs reuse repository decoding
+
+RunResources SHALL freeze authoritative configuration bytes and validate type, revision and digest. The same repository contribution factory SHALL create a narrow RUN_SESSION decoder in the destination PluginSet. Its context SHALL contain only exact identity, run PluginContext, logs/native paths and frozen snapshots, never live catalog, picker, CRUD, storage path or a main-process repository object.
+
+#### Scenario: Operation reads its configuration
+
+- **WHEN** the ref, decoder and Document class match the frozen snapshot
+- **THEN** the Operation receives a normal typed Document produced by plugin decoder code; mismatch or decode failure is refused before Operation service/native construction.
+
+### Requirement: Frozen decode precedes Operation service construction
+
+RUN_SESSION admission SHALL eagerly decode every generated-guard ConfigurationRef into a run-owned cache before constructing Operation services. RunResources object access SHALL return that cached Document. Host SHALL neither deserialize plugin fields nor query the live catalog.
+
+#### Scenario: Frozen bytes fail plugin validation
+
+- **WHEN** the destination decoder rejects the snapshot
+- **THEN** the run fails before constructing the Operation service or entering native code.
+
+### Requirement: Run decoder lifecycle is destination-owned
+
+The destination SHALL construct the decoder in its own module loader, keep it for one RUN_SESSION, close Operation services/dispatchers before the decoder, and aggregate decoder close failure as UNKNOWN while continuing cleanup. Normal repository and run decoder SHALL be projections of one manifest contribution and SHALL pass the same bytes-to-Document round-trip contract.
+
+#### Scenario: Decoder uses plugin native code
+
+- **WHEN** it requests a native library
+- **THEN** it receives only the run module's verified PluginPaths and Host owns neither symbols nor pointers.
+
 ### Requirement: Package and Host-owned configurations share one catalog
 
 Package-backed resources, user imports, Middleware outputs and edited forks SHALL appear in one typed query view. Package bytes SHALL remain in the retained read-only plugin installation; Host-owned bytes SHALL reside in controlled user storage. Editing a package-backed record SHALL fork a Host-owned revision.
@@ -35,6 +80,24 @@ Package-backed resources, user imports, Middleware outputs and edited forks SHAL
 
 - **WHEN** a run references a missing PINNED configuration
 - **THEN** preparation stops before attack entry and does not select another record
+
+### Requirement: Preferred selection is scoped and revisioned
+
+Repository SHALL store at most one preferred ref per configuration type and exact target fingerprint, update it by expected revision, and allow explicit clearing. PINNED SHALL remain a Consumer choice and SHALL NOT be rewritten as preferred.
+
+#### Scenario: Two pages update preference concurrently
+
+- **WHEN** the second update carries a stale selection revision
+- **THEN** it receives the current selection and changes nothing.
+
+### Requirement: AUTO ranking does not hide semantic ties
+
+AUTO SHALL consider only READY, available records of the same type and exact target fingerprint. It SHALL rank preferred, durable same-target last success, verified state and revision update time in that order. If those fields still tie it SHALL return NeedsChoice rather than select by record id. With no candidate it SHALL return NoCandidate; Consumer SHALL then query only its own admitted Middleware points.
+
+#### Scenario: Two equally ranked imports exist
+
+- **WHEN** all semantic ordering fields tie
+- **THEN** Consumer asks the user to choose and Host does not silently pick the lexicographically first id.
 
 ### Requirement: Attack attempts do not rewrite configuration truth speculatively
 
