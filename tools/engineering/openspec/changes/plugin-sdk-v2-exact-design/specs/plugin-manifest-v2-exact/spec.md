@@ -9,6 +9,15 @@ Format 2 SHALL declare plugin identity/version/target/API plus complete main/con
 - **WHEN** an optional extractor module cannot resolve its plugin/version/target dependency
 - **THEN** its entire fragment is skipped without parsing or registering any of its classes, points, state, native files or resources, while main remains available.
 
+### Requirement: Descriptor identifies every localized bundle exactly
+
+Each i18n declaration SHALL contain namespace, canonical BCP-47 locale and one UTF-8 `.properties` path. Namespace+locale SHALL be unique and every namespace SHALL provide `und`. Because format 2 is unpublished, the former namespace+path shape SHALL be rejected rather than retained as an alias.
+
+#### Scenario: One namespace declares multiple locales
+
+- **WHEN** its declarations contain `und`, `en` and `zh-CN`
+- **THEN** each locale resolves to one declared file and a duplicate namespace+locale or missing `und` is rejected during admission.
+
 ### Requirement: Plugin dependency versions are directly comparable
 
 Plugin dependencies SHALL use inclusive integer `minVersionCode`/optional `maxVersionCode`; Host API compatibility SHALL use a separate major/minor range. `versionName` SHALL NOT participate in dependency resolution.

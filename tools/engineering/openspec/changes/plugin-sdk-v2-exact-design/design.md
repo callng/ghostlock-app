@@ -148,8 +148,17 @@ data class BackendRunDraft(
     val typedInput: Any,
     val configurations: List<ConfigurationRef<*>>,
     val artifacts: List<ArtifactRef>,
-    val executionDomain: ExecutionDomain,
 )
+data class ExecutionDomainOption(
+    val domain: ExecutionDomain,
+    val available: Boolean,
+    val unavailableReasonKey: String?,
+)
+interface BackendExecutionDomainController {
+    val options: StateFlow<List<ExecutionDomainOption>>
+    val selected: StateFlow<ExecutionDomain?>
+    fun select(domain: ExecutionDomain): Boolean
+}
 interface PluginUiContext {
     val plugin: PluginContext
     val extension: ExactExtensionRef
@@ -157,7 +166,9 @@ interface PluginUiContext {
     val artifacts: ArtifactManager
     val navigation: PluginNavigation
 }
-interface BackendUiContext : PluginUiContext
+interface BackendUiContext : PluginUiContext {
+    val executionDomain: BackendExecutionDomainController
+}
 interface PluginNavigation {
     fun open(route: String)
     fun back(): Boolean
@@ -166,11 +177,11 @@ interface PluginNavigation {
 
 State class在module fragment声明并以`@Serializable`标注。Host从同module ClassLoader取得compiler-generated `KSerializer`，用namespaced JSON原子保存；插件不写codec。State component属于PLUGIN scope，Host在专用串行state dispatcher上调用`loadState`并完成validation后才向UI/service暴露，随后收集`StateFlow`并串行保存最新合法值；插件UI通过自己的typed methods改变state。serializer缺失、load/validation失败或文件损坏只禁用该state component并显示默认恢复，不伪造成功。
 
-UI_SESSION在Host Compose主线程创建；`Content`只在Compose UI线程调用；`buildRunDraft`在Host UI coroutine调用并允许挂起。Backend从自身typed state、所选Provider、ConfigurationRef和ArtifactRef构造`typedInput`。Backend primary request固定为non-null PluginDto OperationType；Host使用generated converter/serializer编码为OperationValue并冻结其引用，不解释字段。UI session关闭后逆序close，不把Compose对象传给RunHost。
+UI_SESSION在Host Compose主线程创建；`Content`只在Compose UI线程调用；`buildRunDraft`在Host UI coroutine调用并允许挂起。Backend从自身typed state、所选Provider、ConfigurationRef和ArtifactRef构造`typedInput`；执行域不是draft的第二权威。Host为每个Backend UI session创建唯一`BackendExecutionDomainController`，options列出primary operation声明的domain及当前平台可用标记，可选择集合才是二者交集；插件的Compose只渲染该controller并调用`select`，不复制选中值。Backend primary request固定为non-null PluginDto OperationType；Host使用generated converter/serializer编码为OperationValue并冻结其引用，不解释字段。UI session关闭后逆序close，不把Compose对象传给RunHost。
 
 Host要求`typedInput`的完整PluginTypeId等于primary request PluginDto id且request非nullable；operation Completed value同理必须匹配完整success OperationType。类型或serializer不匹配在transport前或dispatcher返回处形成PluginFailure，不能冒充Backend成功。
 
-Host core、builtin和external plugin通过同一`PluginMessages`/MessageRegistry读取namespaced UTF-8 `.properties` bundles；locale是observable state。Android XML resource id不是插件合同。
+Host core、builtin和external plugin通过同一`PluginMessages`/MessageRegistry读取namespaced UTF-8 `.properties` bundles；locale是observable state。首次production consumer前把尚未发布的i18n manifest声明精确收口为`namespace + canonical BCP-47 locale + path`，同一namespace必须有一个`und` default，`namespace+locale`唯一；解析按exact tag → language-only → `und`。不保留原`namespace+path`二字段别名。Android XML resource id不是插件合同。
 
 ## 6. Configuration contracts
 
@@ -404,9 +415,13 @@ Host从当前PluginSet冻结`BackendRunSnapshot`：
 - backend extension id、primary OperationRef、request/success OperationType和runInput OperationValue；
 - 已解析的精确plugin/module dependency closure，含每项plugin id/versionCode/versionName/target、module id、file digests、code/native/resource roots及loader order；
 - ConfigurationSnapshot和ArtifactSnapshot bytes/digests；
-- execution domain与Host API identity。
+- 同一UI-session domain controller在freeze线性化点的唯一已选可用execution domain、canonical locale tag与Host API identity。
+
+H6后的具体`FrozenRunSnapshot`以非空`executionDomain: ExecutionDomain`和`localeTag: String`保存后两项；Android parcel逐值传递并复验，不能从worker环境重新推导。
 
 snapshot不是全局generation；只服务一个run。它持有closure目录直到transport完成和run关闭。
+
+`freezeBackend`在同一UI-session operation lease内读取domain controller和observable MessageRegistry各一次；已选域缺失、已不可用或locale无法规范化时拒绝冻结，不静默fallback。冻结后的平台可用性或App locale变化不改写该run；worker只用snapshot的locale tag与已包含的bundle files建立run-local `PluginMessages`。
 
 - `HOST`：表示当前平台默认Host身份。Android production映射到现有App UID RunHost；Desktop Host自行选择本地或child-JVM承载，进程拓扑不进入插件API。
 - `SHIZUKU_SHELL`：Android Host为closure files及configuration/artifact snapshots打开只读PFD；wire只传metadata+PFD。RunHost复制到private disposable workspace、逐file重验digest后建立DexClassLoader/JNA路径；shell不直接读取app-private path。

@@ -514,3 +514,126 @@ H5通过条件：
 - plugin `PluginPaths.nativeLibrary`只能取得本module已声明verified path；Host无`System.load/JNA`调用。native throw、malformed outcome、stop race、runtime failure和service close failure分别保留primary/fact/cleanup且零自动retry；跨进程worker death属于H6。
 - parent Preparation stop在child执行中发生时，tool和child stop均至多一次，child cleanup完成后才继续H4 cleanup；失败/UNKNOWN child不能发布Preparation batch。
 - 所有Host unit/fixture、SDK ABI、OpenSpec strict、architecture D0适用门通过；Android Binder/AVD/真机为`NOT_RUN（H6）`，不得把fixture PASS写成production或设备证明。
+
+<a id="host-h6-exact-slice"></a>
+
+## 12. H6 exact slice：Android `IRunHost`接线、Diagnose v2与production原子切换（待批准）
+
+### 12.1 CDA EVOLUTION事实、能力与边界
+
+本节使用CDA **EVOLUTION**。H6不另造执行框架：保留已经过真实Android生命周期测试的两条carrier及其唯一方法序列——`setCallback → prepare → start → callback/snapshot → cancel → requestClose → destroy → physical process death`；替换的是carrier内部仍围绕`backendKey/profile/Payload/Finish`、`Flow`和`diagnostic-v1`构造的业务内容。H5已经提供唯一目标执行owner：`FrozenRunSnapshot → MaterializedRunWorkspace → PluginRunSession → PluginRunRuntime/OperationRegistry`。H6的能力是让Android主进程冻结的同一snapshot在App UID `:flowhost`或Shizuku shell UserService中重建并执行，并让现有Diagnose成为第一个真实v2 Backend consumer。
+
+已核对的source baseline：
+
+- **VERIFIED**：`AppRunHostClient`和`ShizukuRunHostClient`都按同一AIDL方法序列运行，terminal后要求`requestClose/destroy`并观察binder物理死亡；异常死亡进入`HOST_DIED`且不会自动重试。
+- **VERIFIED**：当前`RunHostRequest`只携带一个v1 plugin archive、profile/Payload/Finish metadata及其PFD；`RunHostController`最终构造`Flow`和旧六层`RunReport`，不能表达H5 module closure、Operation type/value、configuration/artifact snapshot或OperationFacts。
+- **VERIFIED**：H5 snapshot只含跨ClassLoader值与文件owner，destination会从workspace manifest/code-root descriptor重新admit；它未定义Android wire。`LocalRunMaterializer`只接受`HOST`，所以不能被伪装成Shizuku实现。
+- **VERIFIED**：当前`:plugin:packages:diagnose`仍使用format 1、`DiagnosticBackendEntryPoint/DiagnosticBackendRun`和自制v1 packaging task；`:app`只在androidTest依赖`:plugin:host`，production composition仍初始化v1 catalog/freezer/dispatch。
+- **DERIVED**：若保留旧`RunReport`或v1 plugin loader作为v2结果/请求的中间层，就会形成第二个成功判据和双validator；若App UID走直接path而Shizuku走PFD，则会形成两个materializer事实。H6必须让两域共用同一wire、PFD复制、workspace admission和terminal模型。
+- **UNKNOWN但不改变拓扑**：代表性真实插件closure的Binder metadata大小与FD数量尚无测量。H6保留现有parcel预算检查，以真实App UID/Shizuku测试测量；超出平台承载能力时在`prepare`阶段拒绝且不进入operation，不为此引入分片协议或通用transport。
+
+H6只覆盖Android production与Diagnose v2。Desktop仍由未来平台Host把`HOST`映射到本地或child JVM；Custom引擎、43499/43284/98260、真实Provider/Extractor、外部插件导入UI和额外ABI不是本批。插件仍是主动安装的可信代码；这里的hash/type/closure复核是质量、身份和失败隔离，不增加permission/grant系统。
+
+`runtime-foundations`、`runhost-foundations`、`diagnose-handoff-foundations`与`builtin-diagnose-plugin`仍是当前v1实现的事实/沿革来源，不被回写成“从未存在”。H6获批并实现后只取代其中旧production Flow/RunReport、format-1 Diagnose和v1 RunHost payload的目标规定；既有native/common-handoff与Android framework生命周期证据继续保留。H6完成前当前事实仍按旧change与当前UML读取。
+
+### 12.2 production owner与唯一调用链
+
+主应用进程新增一个application-scoped Android v2 Host owner（实现名可按源码职责命名，不成为插件API）。它在首次初始化时：把APK内置`.glplugin.zip`复制到一次性安装输入；调用H1 `PluginManager.installBundled`；以Android target/ABI/SDK/Host API构造固定`PluginRuntimeSet`；打开唯一`PluginDataRuntime`、`PluginUiHost`和`PluginRunCoordinator`；成功后`markReady`。内置和外部插件从安装目录起完全同路，内置身份只影响bundled selection/reseed，不获得另一套loader或runtime。
+
+App的Backend route从`PluginUiHost.entries()`取得`ghostlock.backend` exact ref，持久选择只保存`StableExtensionRef`并在当前固定PluginSet解析为exact ref。页面打开该exact Backend UI session并直接嵌入`PluginUiHost.Content(session)`；Host同时把primary operation声明的domains及当前Android carrier可用标记投影为该session唯一`BackendExecutionDomainController`，只有可用交集可被`select`，插件UI负责呈现它。点击运行时不取出插件DTO，而是把仍开放的同一session交给`PluginRunCoordinator.freezeBackend`。freeze在同一session lease内读取controller已选值和当前canonical locale各一次；选中域已不可用就拒绝，不自动fallback。freeze返回snapshot后，App按snapshot的`ExecutionDomain`只选择一个现有client：`HOST → AppRunHostClient`，`SHIZUKU_SHELL → ShizukuRunHostClient`。UI session可在freeze完成、snapshot已接管所有输入后关闭；运行不再依赖UI ClassLoader或live manager。
+
+H6只在cutover时做一次旧App选择迁移：`AttackExecutorKind.APP → HOST`、`SHIZUKU → SHIZUKU_SHELL`；旧Diagnose backend key解析为`StableExtensionRef(com.ghostlock.diagnose, main, ghostlock.backend, diagnose.backend)`。新安装默认Diagnose+HOST；旧backend无法解析时选择内置Diagnose，旧Shizuku选择在迁移当刻不可用时持久为HOST。迁移完成后只保存stable Backend ref和每Backend的Host-owned domain selection；之后Shizuku临时不可用只使选择标记为unavailable并拒绝freeze，不再静默改为HOST。
+
+```text
+App PluginUiHost / exact BackendUiSession
+  -> PluginRunCoordinator.freezeBackend(session)
+    -> FrozenRunSnapshot (唯一跨进程语义输入)
+      -> AndroidRunRequestOwner (typed metadata + read-only PFD batch)
+        -> existing AppRunHostClient OR ShizukuRunHostClient
+          -> existing IRunHost lifecycle
+            -> AndroidPfdRunMaterializer (same code for both roles)
+              -> MaterializedRunWorkspace
+                -> PluginRunRuntime.start()
+                  -> PluginRunSession / OperationRegistry / plugin Kotlin+JNA
+```
+
+App不再经`BackendDescriptor → AndroidRunInputFreezer → FrozenRunInput → RunHostRequest(v1) → Flow`。H6 final activation同批移除该production chain、`RunHostPluginLoader/PluginBackendFlow/DiagnosticBackendRun`和format-1 Diagnose合同；不得保留隐藏feature flag、v1/v2联合parcel、结果translator或“失败时回退v1”。旧Payload/Finish产品编辑功能可作为尚无v2 Backend消费者的独立UI/持久设置保留，但不能再进入production RunHost，也不能冒充v2 Backend input authority；将来真实Backend只能由自己的Compose draft和公开Operation定义接入。
+
+### 12.3 Android request wire与PFD ownership
+
+`IRunHost`的方法、transaction序号和one-shot client/service生命期不变；`prepare`的参数原子替换为v2 request，旧字段不保留。H5生成run id时同批收口为现有`IRunHost`接受的32位小写hex（不再使用带连字符UUID）；Android外层会话分配positive generation，generation只用于Binder陈旧调用隔离，不进入插件Operation语义或snapshot closure identity。v2 request的metadata是显式typed Parcel记录，不使用Java serialization、JSON envelope、反射字段扫描或zip字节作为wire：
+
+- run id/generation、Host API、run kind、execution domain、canonical locale tag、caller exact ref、primary `OperationRef`；
+- frozen request/success `OperationType`与request `OperationValue`的有序扁平node表；node带显式kind、nullable/child count、field name及规范decimal/string/bytes payload，decoder必须完整消费且拒绝未知tag、悬空/多余node和重复object key；
+- exact plugin identity表及dependency-first included module `(plugin identity, module id, file ids)`表；module声明本身不重复编码，endpoint必须从随附manifest重新admit并验证module order/model/declared paths；
+- plugin file表 `(file id, plugin identity, relative path, role, size, SHA-256, read-only PFD)`；
+- configuration表 `(ConfigurationRef, PluginTypeId, media type, payload file id/PFD)`与artifact表`(ArtifactRef, media type, size, payload file id/PFD)`。
+
+主进程的Android request owner是`FrozenRunSnapshot`的唯一接管者。它先为每个installed file打开只读regular FD；configuration bytes和不能直接提供稳定文件FD的artifact reader只复制到本run transfer staging，复核size/digest后以只读regular PFD打开。全部metadata/PFD成功建立后才关闭snapshot的source leases；任何中途失败逆序关闭FD、删除transfer staging并关闭snapshot。client调用`prepare`返回后关闭自己持有的全部PFD并删除transfer staging，因为endpoint在`prepare`同步返回前已经取得独立dup并完成或失败清理。
+
+Binder endpoint先检查parcel预算和结构，再逐个验证PFD为readonly regular、复制为endpoint owner，并在`finally`关闭Binder解码对象中的FD。随后App UID与Shizuku都进入同一个`AndroidPfdRunMaterializer`：创建私有staging workspace，逐文件copy，验证精确byte count/SHA-256、拒绝symlink/path escape，封为只读，原子publish。它以worker实际SDK、process bitness/architecture、Host API和目标domain构造`HostCompatibility`，从本地manifest/code-root descriptor重新admit exact included closure，要求target、module order/model/path set和冻结metadata一致，再产出H5 `MaterializedRunWorkspace`。worker使用自己的`AndroidModuleClassLoaderFactory`和process-private optimized-code directory；不读取主进程live PluginSet、selection、DataRuntime或私有path，App UID也不走“同UID直接path”捷径。
+
+不新增固定的插件包大小、entry数量或单payload上限。平台Binder parcel预算继续约束metadata；大内容全部走PFD。若实际FD数量或metadata超过Android carrier能力，request在任何service/native entry前稳定拒绝；是否需要未来的bundle/分批carrier只能由测量另立设计，H6不预建。
+
+### 12.4 worker controller、callback与终态
+
+旧`RunHostController`围绕`Flow/RunReport`的候选模型被一个v2 one-shot controller替换；现有`RunHostStateMachine`的identity/generation、idempotent prepare/start/cancel/close规则可在去除v1字段后复用。controller只拥有：已物化但未启动的`MaterializedRunWorkspace`，或已启动的唯一`PluginRunSession`，以及callback/snapshot事实。`start`原子把workspace移交`PluginRunRuntime`并启动session；`cancel`只调用幂等非阻塞`requestStop`，不声称rollback；`requestClose`必须等session到`CLOSED`后才释放剩余owner；`destroy`仍只有在无运行中物理owner时授权process exit。
+
+worker的`PluginRuntimeEnvironment.logs`直接映射到现有`onLog` callback；Host不解析日志来决定结果。worker从wire的canonical locale tag和已验证bundle files建立可关闭的run-local `PluginMessages`，不查询主进程locale或registry。H6给`OperationRegistryImpl`增加Host内部fact observer：一个invocation形成最终`OperationFact`并进入session事实表后，按完成顺序best-effort发送新增`onOperationFact` callback；它不是plugin API、没有ack、没有retry。InvocationId仍在调用开始时单调分配，所以并发调用的完成/fact顺序可以是`[2,1]`；wire不对id数值排序。terminal仍只在H5全部cleanup完成后发送一次，并同时可由`getSnapshot`读取。terminal parcel显式携带primary `OperationOutcome<OperationValue>`、ordered facts、ordered cleanup facts、runtime failure和verdict；main decoder用冻结success type重新验证Completed value，拒绝未知tag、非法effect组合及重复或冲突invocation id。
+
+主进程以`runId/generation`过滤所有callback；OperationFact按invocation id只接受一次，重复或冲突值使run为UNKNOWN，但id数值不必递增。terminal必须按相同完成顺序包含主进程已收到facts的同值前缀；缺少、篡改或顺序冲突为malformed UNKNOWN。由于同一个oneway callback binder上worker先发送fact、cleanup后才发送terminal，不增加sequence ack协议。`getSnapshot`只是callback丢失/进程仍存活时的同一事实补读，不成为另一套terminal authority。
+
+失败语义固定如下：
+
+| 最后确定事实 | 主进程结果 |
+|---|---|
+| `prepare`拒绝/复制或admission失败，`start`未接受 | pre-entry refused/failed，effect `NONE` |
+| `start`接受后收到合法worker terminal | 使用该`PluginRunTerminal`，再完成close/destroy/death验收 |
+| `start`接受后binder意外死亡或永远无合法terminal | synthetic `UNKNOWN/UNKNOWN`；只保留已收到facts，添加worker-process cleanup failure，零重放 |
+| terminal合法但`requestClose/destroy`或预期process death失败 | 保留primary outcome/facts，同时总体verdict降为UNKNOWN并记录transport cleanup failure |
+| main client自身在start前取消 | 调用`cancel`/close；若start未接受则NONE，否则遵循UNKNOWN保守边界 |
+
+App UID与Shizuku继续要求terminal drain后`requestClose → destroy → binder death`才向外发布最终结果。物理死亡是carrier cleanup事实，不得把Operation Completed改写为“攻击回滚”；反之仅有日志、native status、callback到达或进程退出也不能升级为Completed。
+
+### 12.5 Diagnose v2 package与App presentation
+
+`:plugin:packages:diagnose`改为format-2单main module插件，并直接使用`com.ghostlock.plugin-package`、Operation KSP与统一`.glplugin.zip` producer；保留本插件C++源码、ARM64 DSO、插件自有JNA依赖与独立tests，但删除format-1 manifest、v1 entry/run类和专用重复manifest/package validator。main module声明：
+
+- 一个`ghostlock.backend` extension及其`BackendUiFactory`；Compose必须呈现Host-owned execution-domain controller：两域可用时用户可在HOST与SHIZUKU_SHELL间选择，某域不可用时显示其不可用状态，只有一个声明域时才可简化为只读状态；仍由插件拥有响应式布局；
+- 一个`ghostlock.operationSurface`和唯一primary `run` Operation，domains为`HOST`、`SHIZUKU_SHELL`；
+- 一个RUN_SESSION service实现该surface；插件Kotlin在首次触及JNA `Native` class前以`System.load(PluginContext.paths.nativeLibrary("jnidispatch"))`装载本module声明的verified dispatch DSO，再以JNA absolute path装载`nativeLibrary("ghostlock_diagnose")`并拥有call/close；Host不调用`System.load`或JNA；
+- request为插件main module拥有的public空字段`@Serializable class DiagnoseRunRequest()` PluginDto，Backend UI session的`buildRunDraft`显式构造该对象；不使用builtin `Unit`充当primary request。success仍为builtin Unit；KSP/descriptor admission测试必须覆盖该零字段class。所有native round-trip、uid/pid/nonce、native log和shell handoff事实都满足才返回`Completed(Unit, NONE)`，已知诊断失败返回稳定`Failed(code, detail, NONE)`，取消不确定或无可信native结果返回`Cancelled/Unknown`，不得用日志文本决定pass。
+
+plugin runtime log通过`PluginContext.logs`进入worker callback。H6同时关闭首次production consumer暴露的i18n合同缺口：当前`I18nBundleModel(namespace,path)`只能为一个namespace声明一个文件，无法表达多locale。由于format 2尚未发布，同批直接把声明改为`(namespace, locale, path)`，唯一键为`namespace+canonical BCP-47 locale`，其中`und`是必需default；不保留旧二字段别名。解析用JVM locale canonicalization产生`toLanguageTag`值，拒绝空、非法或非规范tag，并在规范化后检测`namespace+locale`冲突。App的统一MessageRegistry按exact tag → language-only → `und`选择UTF-8 `.properties`，发布observable locale；run snapshot在同一UI-session freeze线性化点只读一次当前canonical locale，并已包含included modules的全部bundle files。worker在自己的workspace建立同规则可关闭的只读`PluginMessages`，不通过Binder反查主进程；运行中App locale变化不改变该run。不引入Android XML插件合同或Diagnose专用i18n。
+
+App外层会话状态直接保存generic v2 terminal/facts/cleanup，不再保存旧`RunReport`、`DiagnosticOutcome`或backendPrimitive/root-script/Payload/Finish六层投影。Host通用UI可显示运行phase、Operation terminal/reason/effect及cleanup；Diagnose的pass条件就是primary `Completed(Unit)`且session verdict `COMPLETED`、无cleanup/transport failure。诊断报告也序列化这组v2事实，不通过backend-specific mapper重建旧字段。未来插件若要自定义结果呈现，应基于公开Operation结果/插件UI合同另立真实consumer设计；H6不添加无消费者的临时result UI接口。
+
+### 12.6 串行实施、删除范围与失效条件
+
+H6内部按一条写入流串行完成；只有最后一步改变production activation：
+
+1. **H6.1 dormant Android carrier core**：在`:plugin:host` Android source实现snapshot→PFD request owner、PFD→workspace materializer、fact observer及run-local message环境，以不连接production `IRunHost`的Android tests验证owner与codec model；当前v1 service继续是唯一激活路径，不新增第二AIDL service。
+2. **H6.2 production原子替换**：同一个可构建批次内完成format-2 i18n三字段收口、Diagnose v2 producer、原`IRunHost` request/callback/snapshot的v2替换、AppContainer/UI/report接线和全部v1删除。中间提交不得留下无法构建的v1 App + v2 builtin，最终APK不生成或备份v1包。
+3. **H6.3 Android验证与定点修复**：先跑两域instrumentation/AVD lifecycle与kill matrix，再跑具名ARM64真机Diagnose；只修正观测到的同一设计实现问题。任何需要双路、分片、重试或新owner的发现返回Design，不以验证批新增旁路。
+
+H6允许保留现有AIDL接口名、client绑定、service类名、Manifest process声明、Shizuku binding和物理death/quarantine实现；允许复用去v1化后的identity/state machine、日志connector与poller。以下必须删除而不是改名隐藏：format-1 Diagnose manifest/packager；`DiagnosticBackendEntryPoint/DiagnosticBackendRun`及其loader；v1 `RunHostRequest`的backend/profile/Payload/Finish字段与codec；`RunHostPreparedCandidate.flow`和`PluginBackendFlow`；旧`RunHostSnapshot`六层report parcel/mapper；App production的`AndroidRunInputFreezer/BackendDescriptor` dispatch入口及所有v1→v2 translator。由全树consumer scan确认无消费者后，连同仅服务该链的旧catalog projection、Flow/RunReport model、tests/keep rules一起删除；不能为了减少H6 diff留下已无权威的可编译平行架构。
+
+若Android KMP library无法稳定提供H6所需PFD/platform实现，可把Android-only carrier代码放入一个普通Android library module；这只是`:plugin:host`的Android adapter，不获得独立业务owner或通用transport API。若现有AIDL方法序列无法在不增加第二production route的情况下承载同步PFD materialization，或v2 Diagnose无法在同一RUN_SESSION service保持现有native/JNA/handoff语义，本设计失效并返回Design；不得以旧Flow fallback、联合parcel或Host加载native绕过。
+
+### 12.7 备选裁决与验收矩阵
+
+- **选择两域同一逐PFD materializer。** 多一次App UID copy换来唯一workspace/admission事实和与Shizuku相同的所有权；拒绝App UID直接path捷径。
+- **选择保留`IRunHost`生命周期、替换payload/controller。** 现有bind/death/quarantine已经解决Android进程所有权；拒绝新建`RunTransport`、第二AIDL service或Desktop carrier抽象。
+- **选择v2 terminal作为App结果authority。** 拒绝把OperationOutcome翻译为旧六层`RunReport`，也拒绝让日志文字成为Diagnose结果。
+- **选择worker推送final fact、main保存已见前缀。** 这满足进程死亡后不伪造事实；拒绝ack/replay journal，因为operation不可自动重放且当前无断线续跑需求。
+- **选择最终activation同批删除v1。** dormant H6.1测试不构成第二production route；H6.3后不存在runtime fallback。拒绝长期兼容层。
+
+H6通过条件：
+
+- wire round-trip覆盖全部`OperationType/OperationValue`分支、Long/ULong/decimal/bytes、identity/module/file/configuration/artifact records；未知tag、node未完整消费、重复key、非法effect、重复/冲突fact id、Completed type mismatch均在App呈现成功前拒绝。并发调用按完成顺序传输`[2,1]`是合法情形；terminal必须以同一顺序包含已收前缀。
+- snapshot→request owner→Binder decoded FD→App UID/Shizuku private workspace逐owner测试；任何open/dup/copy/hash/admission/atomic publish失败都逆序关闭并零operation entry，prepare返回后主进程transfer staging可删除。
+- App UID与Shizuku instrumentation各执行同一v2 Diagnose package：worker UID/domain符合目标，generated dispatcher只调用primary一次，JNA从本module verified path装载，native与shell日志走callback，合法terminal后物理process death；两域不读取installed path。
+- kill matrix至少覆盖prepare复制中、start接受前、dispatcher/native进入后、fact发送后terminal前、terminal后close前、destroy后death未到；分别证明NONE或UNKNOWN边界、已见facts前缀、零retry及workspace/FD清理。真实process kill证据仍由既有具名device/AVD门记录，普通unit测试不得替代。
+- Diagnose v2插件自己的unit/native/package tests、KSP descriptor/admission、独立ClassLoader/JNA close和Host contract tests通过；最终APK只含format-2 builtin archive，format-1字符串/class/manifest/packager无production consumer。
+- App UI真实嵌入Diagnose Backend Compose session，运行按钮在同一open session冻结draft；terminal/facts/cleanup进入通用UI与diagnostic report。旧`BackendDescriptor/FrozenRunInput/RunReport/diagnostic-v1`不再是production authority。
+- 适用`:plugin:api/:plugin:ui-api/:plugin:core/:plugin:host/:plugin:packages:diagnose/:app`构建测试、AIDL/ABI/schema golden、OpenSpec strict、architecture D0与`git diff --check`通过。AVD可证明framework wiring；任何“Diagnose真机通过”仍要求目标ARM64真机日志与产物身份，不因设计、unit或AVD通过自动成立。

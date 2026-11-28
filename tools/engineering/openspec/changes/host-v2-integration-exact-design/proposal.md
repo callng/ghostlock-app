@@ -16,4 +16,6 @@
 
 ## Impact
 
-本change随Decision06于2026-11-26获用户明确认可；H1、H2、H2.5、H3、H4与H5进程内runtime已实施。H5只证明JVM `HOST` fixture；H6的Android `IRunHost`/PFD、App UID/Shizuku进程、Diagnose原子cutover、AVD与真机仍未实施或运行。当前`diagnostic-v1` production truth与设备状态不因H5改变，批准与fixture证据不冒充production cutover。
+本change随Decision06于2026-11-26获用户明确认可；H1、H2、H2.5、H3、H4与H5进程内runtime已实施。H6 exact design保留现有`IRunHost`方法/绑定/物理death生命周期，原子替换为v2 typed metadata与逐文件PFD closure，两域共用同一workspace materializer和`PluginRunTerminal`事实；Diagnose迁移为format-2 Backend/Operation/JNA package，App最后单线激活并删除`diagnostic-v1`。H6设计已完成作者自检和非作者独立审查，尚待用户认可；Android source、AVD与真机仍未实施或运行，当前`diagnostic-v1` production truth与设备状态不因设计改变。
+
+H6实现后，本change取代`runtime-foundations`、`runhost-foundations`、`diagnose-handoff-foundations`与`builtin-diagnose-plugin`中关于旧production Flow/RunReport、format-1 Diagnose和v1 RunHost payload的目标规定，但保留它们作为实现沿革及现有native/common-handoff/framework生命周期证据；H6完成前不提前改写当前事实。

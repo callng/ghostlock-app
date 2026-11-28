@@ -4,7 +4,7 @@
 
 > **时间视点**：当前有效活跃计划按依赖顺序完成后的合并目标。当前事实见[当前状态全局 UML](full-process-uml.md#global-current-view)。
 >
-> **状态边界（2026-11-28）**：本图投影[P-BACKEND-X-002/决策06](../../tools/engineering/openspec/changes/plugin-architecture/design.md#p-backend-x-002-decision-06)及已批准串行实施的合并最终目标。H1、H2、H2.5、H3、H4与H5进程内runtime已实现；H6仍是后继目标。`diagnostic-v1`仍是唯一production runtime；H5 JVM fixture通过不代表Android `IRunHost`/PFD、App UID/Shizuku进程、AVD或真机通过。
+> **状态边界（2026-11-28）**：本图投影[P-BACKEND-X-002/决策06](../../tools/engineering/openspec/changes/plugin-architecture/design.md#p-backend-x-002-decision-06)及已批准串行实施的合并最终目标。H1、H2、H2.5、H3、H4与H5进程内runtime已实现；H6 exact design已完成作者自检和非作者独立审查，尚待用户认可。`diagnostic-v1`仍是唯一production runtime；H5 JVM fixture及H6设计均不代表Android `IRunHost`/PFD、App UID/Shizuku进程、AVD或真机通过。
 
 ## 1. 最终目标
 
@@ -48,7 +48,8 @@ flowchart TB
     RUN[BackendRunHostAdapter]
     SNAP[FrozenRunSnapshot<br/>typed input + exact closure + immutable payloads]
     MAT[LocalRunMaterializer<br/>HOST fixture]
-    AIDL[existing IRunHost<br/>HOST→App UID<br/>SHIZUKU_SHELL→Shizuku]
+    AIDL[existing IRunHost lifecycle<br/>v2 typed metadata + read-only PFDs<br/>HOST→App UID / SHIZUKU_SHELL→Shizuku]
+    PMAT[one Android PFD materializer<br/>copy / hash / read-only / re-admit]
     SESSION[PluginRunSession<br/>RunResources + RUN_SESSION scope]
     CUSTOM[Custom Executor<br/>OperationRegistry]
     OPS[Public operation surfaces<br/>generated typed/dynamic dispatch]
@@ -81,7 +82,7 @@ flowchart TB
   DATA --> UI
   SET --> RUN
   RUN --> SNAP --> MAT --> SESSION
-  SNAP --> AIDL --> SESSION
+  SNAP --> AIDL --> PMAT --> SESSION
   EP --> B
   EP --> P
   EP --> T
@@ -121,6 +122,9 @@ flowchart TB
 - 每个Backend至少贡献一个公开operation surface；普通插件typed调用与Custom动态调用经生成dispatcher抵达同一实现，NativeBinding/JNA公开方法也走该surface而非脚本后门。
 - Custom默认冻结所选执行域全部兼容surface，也可显式缩小物化闭包；这只是run closure选择，不是permission。operation使用精确64-bit值、typed outcome/effect且Host不自动重试native调用。
 - Operation request使用同一builtin/collection/plugin-DTO类型代数；generated guard在provider service构造前递归拒绝未冻结或type/digest不匹配的配置/Artifact ref。
+- Android App UID与Shizuku使用同一typed parcel、逐文件只读PFD和私有workspace materializer；现有bind/callback/close/destroy/death生命周期保留，不保留v1/v2联合请求、App UID直接path捷径或通用`RunTransport`。
+- main只保存实际收到且一致的OperationFacts；合法worker terminal必须包含该前缀。start接受后的意外process death为UNKNOWN且零retry；terminal后carrier close/destroy/death失败保留primary事实并降级总体结果。
+- Diagnose最终是format-2 Backend UI + generated primary Operation + RUN_SESSION JNA service；App直接呈现v2 terminal/facts/cleanup，format-1 `diagnostic-v1`、旧Flow与六层RunReport不再是production authority。
 
 ## 2. 43499流程
 
@@ -171,3 +175,38 @@ flowchart LR
 ```
 
 后继节点不因本图自动获批；H6前v1仍是production runtime，真实攻击成功仍需目标真机。
+
+## 4. H6 Android最终调用链
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant UI as App Compose + PluginUiHost
+  participant Domain as Host-owned BackendExecutionDomainController
+  participant Freeze as PluginRunCoordinator
+  participant Client as Existing App/Shizuku Client
+  participant Binder as Existing IRunHost lifecycle
+  participant Materializer as Shared Android PFD Materializer
+  participant Session as PluginRunSession
+  participant Plugin as Diagnose v2 Kotlin/JNA
+
+  User->>UI: run exact Backend UI session
+  UI->>Domain: select available HOST or SHIZUKU_SHELL
+  UI->>Freeze: freezeBackend(open session)
+  Freeze->>Domain: read selected domain once under session lease
+  Freeze-->>UI: FrozenRunSnapshot + frozen canonical locale
+  UI->>Client: v2 metadata + read-only PFD owner
+  Client->>Binder: setCallback / prepare
+  Binder->>Materializer: copy + size/hash + re-admit
+  Materializer-->>Binder: MaterializedRunWorkspace
+  Client->>Binder: start
+  Binder->>Session: PluginRunRuntime.start(workspace)
+  Session->>Plugin: generated primary Operation once
+  Plugin-->>Binder: logs + OperationOutcome
+  Binder-->>Client: ordered facts, then cleaned terminal
+  Client->>Binder: requestClose / destroy
+  Binder-->>Client: physical binder death
+  Client-->>UI: final v2 terminal/facts/cleanup
+```
+
+H6的App UID与Shizuku只在client binding和worker UID/domain不同；request、materializer、run-local message环境、runtime、fact/terminal与cleanup判据相同。执行域由Host的session controller单一持有，插件UI只呈现和选择；并发operation facts按完成顺序传输，不按InvocationId排序。H6仍未获本图自动批准，当前图只表达活跃计划最终目标。

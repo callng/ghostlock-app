@@ -298,9 +298,13 @@
     "i18n": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["namespace", "path"],
+      "required": ["namespace", "locale", "path"],
       "properties": {
         "namespace": { "$ref": "#/$defs/id" },
+        "locale": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+        },
         "path": { "$ref": "#/$defs/path" }
       }
     }

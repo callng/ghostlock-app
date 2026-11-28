@@ -32,6 +32,34 @@ The Android/JVM Host runtime SHALL enumerate only admitted Backend and Custom UI
 - **WHEN** plugin release, target, content root, module, point or extension id differs from the current admitted contribution
 - **THEN** Host rejects the open before constructing the factory or any plugin UI session.
 
+### Requirement: Host owns one Backend execution-domain selection
+
+Host SHALL expose one observable `BackendExecutionDomainController` per Backend UI session through `BackendUiContext`. Its options SHALL list the primary operation domains with current carrier availability, and only the available intersection may be selected. `BackendRunDraft` SHALL NOT carry an execution domain.
+
+#### Scenario: Backend selects HOST
+
+- **WHEN** the Backend UI calls the session controller to select an available HOST option and then requests run
+- **THEN** freeze reads that value once under the same UI-session lease, records HOST in the immutable snapshot, and the App chooses only the existing App UID RunHost client.
+
+#### Scenario: Backend selects Shizuku
+
+- **WHEN** the Backend UI calls the session controller to select an available SHIZUKU_SHELL option and then requests run
+- **THEN** freeze records SHIZUKU_SHELL in the immutable snapshot and the App chooses only the existing Shizuku RunHost client.
+
+#### Scenario: Domain is missing or unavailable
+
+- **WHEN** freeze observes no selection or a selected carrier that is no longer available
+- **THEN** it refuses without silently choosing another domain.
+
+### Requirement: H6 migrates the legacy App selection once
+
+At production cutover H6 SHALL migrate APP to HOST and SHIZUKU to SHIZUKU_SHELL, map the legacy Diagnose backend key to its stable format-2 Backend reference, and store only stable Backend plus Host-owned per-Backend domain selection afterward. Fresh install SHALL default to bundled Diagnose and HOST. An unresolvable legacy backend SHALL select bundled Diagnose; a legacy Shizuku selection unavailable at migration SHALL persist HOST. Later availability loss SHALL NOT trigger fallback.
+
+#### Scenario: Legacy Shizuku is absent during migration
+
+- **WHEN** H6 first reads a legacy Diagnose plus SHIZUKU selection and the Shizuku carrier is unavailable
+- **THEN** it persists the format-2 Diagnose stable reference plus HOST exactly once rather than keeping two selection authorities.
+
 ### Requirement: Plugin UI cleanup follows Composition ownership
 
 The caller App shell SHALL own and dispose the Compose attachment. Host SHALL only track attachments and active calls. Successful shutdown SHALL proceed in this order: attachment, plugin UI session, UI_SESSION services, UI Host, then remaining runtime owners. Cleanup failure SHALL NOT skip a later acquired owner.

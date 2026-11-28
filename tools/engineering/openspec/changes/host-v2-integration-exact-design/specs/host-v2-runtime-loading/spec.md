@@ -65,7 +65,7 @@ OperationRegistry SHALL assign run-local invocation ids and retain operation ref
 
 ### Requirement: H5 freezes one exact in-process run snapshot
 
-Before constructing any RUN_SESSION service, Host SHALL use the surface module's generated and declared OperationRequestEncoder to produce an EncodedOperationRequest. Its refs SHALL equal the draft-declared sets. Host SHALL freeze those payloads and a dependency-first module closure into canonical values and immutable files, never plugin objects, live managers or source paths.
+Before constructing any RUN_SESSION service, Host SHALL use the surface module's generated and declared OperationRequestEncoder to produce an EncodedOperationRequest. Its refs SHALL equal the draft-declared sets. Under the same UI-session lease Host SHALL freeze the Host-owned selected execution domain and current canonical locale tag with those payloads and a dependency-first module closure into canonical values and immutable files, never plugin objects, live managers or source paths.
 
 #### Scenario: Request encoder identity drifts
 
@@ -91,6 +91,11 @@ Before constructing any RUN_SESSION service, Host SHALL use the surface module's
 
 - **WHEN** App requests a Backend run
 - **THEN** PluginRunCoordinator holds one UI session operation lease across buildRunDraft, generated encoding and input snapshot acquisition, so the typed DTO's defining loader cannot close before encoding finishes.
+
+#### Scenario: Locale changes after freeze
+
+- **WHEN** the App's observable locale changes after a FrozenRunSnapshot recorded `zh-TW`
+- **THEN** that run continues with `zh-TW` and its frozen bundle files while later UI sessions observe the new locale.
 
 ### Requirement: H5 materializes one verified HOST workspace
 
@@ -178,21 +183,77 @@ PluginRunSession state SHALL progress from STARTING to RUNNING, optionally STOP_
 
 ### Requirement: H6 cross-process result reporting preserves values, facts and uncertainty
 
-H6 SHALL map a completed success value and the typed PluginRunTerminal to the existing RunHost snapshot/callback boundary. The main Host SHALL retain only facts it actually received. Malformed result/type, shell process death or a missing terminal after entry SHALL produce UNKNOWN without replay; H5 SHALL NOT add acknowledgement sequencing to local execution.
+H6 SHALL map the typed PluginRunTerminal to the existing snapshot/callback boundary. Worker SHALL publish final OperationFacts in completion order before terminal. Main SHALL retain only received unique facts and require terminal facts to contain that sequence as an identical prefix. Invalid data or a missing terminal after start SHALL produce UNKNOWN without replay or acknowledgement.
 
 #### Scenario: Shell dies after one delivered fact
 
 - **WHEN** Host received fact 1 but the shell process dies during invocation 2 before terminal publication
 - **THEN** Host retains fact 1, marks the in-flight result uncertain and does not infer or retry invocation 2 from the missing event.
 
+#### Scenario: Concurrent invocation 2 finishes first
+
+- **WHEN** concurrent invocations receive ids 1 and 2 but invocation 2 completes before invocation 1
+- **THEN** worker and terminal preserve fact order `[2,1]`, main accepts both unique ids in that order, and invocation ids assigned at call start are not treated as a required fact-order sequence.
+
 ### Requirement: H6 reuses the existing Android RunHost lifecycle
 
-H6 SHALL map `HOST` and `SHIZUKU_SHELL` to the existing App UID and Shizuku `IRunHost` lifecycle (`setCallback`, `prepare`, `start`, callback/snapshot, `cancel`, `requestClose`, `destroy`). It SHALL replace the `prepare` payload with typed v2 metadata plus required read-only PFDs and preserve no-retry and UNKNOWN-after-entry semantics.
+H6 SHALL map `HOST` and `SHIZUKU_SHELL` to the existing App UID and Shizuku `IRunHost` lifecycle. It SHALL atomically replace the prepare payload with typed v2 metadata and read-only PFDs, use one PFD-copy materializer for both roles, and preserve no-retry and UNKNOWN-after-start semantics. It SHALL NOT retain a union request, direct-path App UID materializer or second production service.
 
 #### Scenario: Shizuku receives a v2 run
 
 - **WHEN** H6 prepares a shell run
 - **THEN** the existing Binder endpoint receives exact metadata and PFDs, copies and verifies them into a private workspace, then invokes the same PluginRunRuntime used by H5 local fixtures.
+
+#### Scenario: App UID receives the same v2 run
+
+- **WHEN** H6 prepares a HOST run in the existing App UID service
+- **THEN** it uses the same typed metadata, read-only PFD ownership, private-workspace copy, digest checks and local re-admission as the Shizuku endpoint instead of reading main-process paths directly.
+
+### Requirement: H6 wire represents the exact H5 snapshot without a second serializer authority
+
+H6 SHALL encode the exact H5 snapshot, selected domain and canonical locale as explicit Parcel records plus read-only regular PFDs. Endpoint SHALL validate structure, identity and content before service construction. Java serialization, reflective field discovery, JSON wire envelopes and ZIP-byte identity SHALL NOT be used.
+
+#### Scenario: One transferred artifact changes
+
+- **WHEN** endpoint copy observes a byte count or SHA-256 different from the frozen ArtifactRef and wire record
+- **THEN** prepare deletes staging, closes every descriptor owner, returns a pre-entry failure with NONE effect and constructs no module loader, service, dispatcher or native binding.
+
+#### Scenario: Wire structure is invalid
+
+- **WHEN** the endpoint sees an invalid locale/domain, node tree, duplicate identity, illegal path or metadata/PFD mismatch
+- **THEN** it rejects the request before service construction and closes every acquired descriptor owner.
+
+### Requirement: H6 worker uses one frozen run-local message environment
+
+Manifest admission SHALL canonicalize each declared locale with JVM BCP-47 language-tag semantics, reject invalid or non-canonical tags and collisions after canonicalization, and require `und` per namespace. Freeze SHALL capture the current canonical locale once. Worker SHALL build a closeable read-only `PluginMessages` only from that tag and the admitted bundle files in its workspace, resolving exact tag, language-only, then `und` without querying main-process state.
+
+#### Scenario: Worker falls back from exact locale
+
+- **WHEN** the frozen locale is `zh-TW` and an included namespace declares only `zh` and `und`
+- **THEN** the run-local registry resolves `zh` and remains unchanged if the App locale changes during execution.
+
+#### Scenario: Manifest locales collide after canonicalization
+
+- **WHEN** two declarations in one namespace normalize to the same canonical language tag
+- **THEN** admission rejects the plugin before any UI or RUN_SESSION service is created.
+
+### Requirement: H6 materializes one private workspace before runtime construction
+
+The Android endpoint SHALL copy every plugin/configuration/artifact PFD into one private staging workspace, seal files read-only, atomically publish it, then re-read manifest and operation descriptors and require the admitted dependency-first module/file closure to equal the frozen metadata. Successful prepare SHALL own one MaterializedRunWorkspace; start SHALL transfer it exactly once to PluginRunRuntime. App UID and Shizuku SHALL share this implementation.
+
+#### Scenario: Selection changes after request creation
+
+- **WHEN** the main process reloads or selects another plugin version after the endpoint duplicated the request PFDs
+- **THEN** the worker admits and runs only the exact transferred identity and closure and does not consult the live main-process PluginSet.
+
+### Requirement: H6 physical carrier cleanup remains part of the final fact
+
+The App and Shizuku clients SHALL drain a valid terminal, request close, destroy the one-shot host and observe physical binder death before publishing the final application result. A failure in close, destroy or expected death SHALL preserve the primary operation outcome and facts but downgrade the overall result to UNKNOWN with a transport cleanup fact. An unexpected death after start acceptance SHALL synthesize UNKNOWN/UNKNOWN from only the facts already received and SHALL NOT retry.
+
+#### Scenario: Worker dies after primary entry
+
+- **WHEN** start returned OK but no legal terminal was received before binder death
+- **THEN** main Host publishes UNKNOWN external effect, retains only previously delivered consistent facts, records worker-process cleanup failure and never invokes the primary operation again.
 
 ### Requirement: Carrier topology remains platform-private
 
