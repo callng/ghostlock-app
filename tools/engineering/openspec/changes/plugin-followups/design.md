@@ -1,6 +1,6 @@
 # 由真实consumer触发的插件后继需求
 
-> **取代通知（2026-11-26）**：`gl-9lz` 的产品目标保留，但其旧exact design及未批准决策05已被当前[P-BACKEND-X-002/决策06](../plugin-architecture/design.md#p-backend-x-002-decision-06)取代。后续按IntelliJ-style backend-owned Extension Point、普通dependency/extension/service与ConfigurationManager重新细化；原证据只作历史输入。
+> **取代通知（2026-11-28）**：`gl-9lz`“profile可独立于攻击代码分发、只匹配所属Consumer、导入/提取/包内数据进入统一选择视图”的产品需求保留；其旧exact design、决策05以及2026-11-26所写Host `ConfigurationManager` typed-Document目标均已被当前[P-BACKEND-X-002修订](../plugin-architecture/design.md#current-requirements-ledger)取代。后续按IntelliJ-style dependency/extension/service、Consumer-owned Middleware point、configuration type owner repository与file authority重新细化；原证据只作历史输入。
 
 ## Context and scope
 

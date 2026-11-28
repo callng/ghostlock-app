@@ -1,5 +1,7 @@
 # BXP3-B1 builtin Diagnose vertical
 
+> **2026-11-28后继边界**：BXP3-B1证明并保留`.glplugin.zip`、插件Kotlin/JNA/native owner及现有App UID/Shizuku carrier的当前实现基线；其format-1 `BackendDefinition/Flow`、旧request/result/log callback和Diagnose专用装配不是未来目标。未来Diagnose迁移为普通builtin attack Consumer，统一使用configuration repository、OperationRegistry、Host Payload/Finish、RunTransport、RunAttempt和日志adapter；该后继尚未获批准，当前`diagnostic-v1`仍是production truth。
+
 ## Context and scope
 
 完整迁入的有效设计/范围与验收正文；不是新增实施批。原批准/历史结果按原Beads记录，工具工件齐备不代表实现或门禁通过。

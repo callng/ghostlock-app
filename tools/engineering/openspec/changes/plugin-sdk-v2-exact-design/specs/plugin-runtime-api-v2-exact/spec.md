@@ -4,95 +4,70 @@
 
 ExtensionArea SHALL provide ordered typed extension instances and ServiceContainer SHALL provide lazy scoped services. Trusted plugin calls SHALL not require a generic capability permission/value protocol.
 
-#### Scenario: Provider obtains a tool service
+#### Scenario: Middleware obtains a Tool service
 
-- **WHEN** its dependency is resolved
-- **THEN** ordinary typed lookup returns the declared implementation under the appropriate scope.
+- **WHEN** a Middleware module declares and resolves a required Tool dependency
+- **THEN** it receives the declared typed service or Operation without a capability grant transaction
 
-Public dynamic calls SHALL be generated projections of explicitly annotated typed RUN_SESSION services registered through `ghostlock.operationSurface`. Custom and ordinary plugin callers SHALL reach the same implementation; Host SHALL NOT infer public methods through runtime reflection or maintain a script-only service contract.
+### Requirement: Runtime roles are Tool, Middleware and Consumer
 
-### Requirement: Primary operation and preparation calls are finite
+The public runtime SHALL model Tool, Middleware and Consumer as business roles. Operation, UI, native, resource and configuration repository SHALL remain contributions rather than additional mutually exclusive plugin kinds.
 
-Backend SHALL expose one primary public operation rather than a separate runtime entry. PreparationTool SHALL retain its finite execute/result contract. RunHost SHALL invoke the primary operation once, call each instantiated RunSessionStopHandler at most once during stop, cancel the operation coroutine and reverse-close services with no caller polling. Failures SHALL map to explicit plugin/run facts; process death SHALL not imply rollback.
+#### Scenario: One extractor distribution exposes a user task
 
-#### Scenario: Run process dies after native entry
-
-- **WHEN** the worker dies before returning a valid terminal result
-- **THEN** Host reports process death and unknown external effect without claiming rollback.
-
-### Requirement: Backend owns the typed run input
-
-BackendUiSession SHALL build the typed run input from its state/provider/configuration/artifact choices. The primary request SHALL be a non-null PluginDto whose full PluginTypeId equals that input class. Host SHALL serialize, freeze and transport it without interpreting fields; the generated dispatcher SHALL receive that exact type.
-
-#### Scenario: 43499 builds a run
-
-- **WHEN** CPU is 4, attempts is 20 and a profile is selected
-- **THEN** Backend constructs those values into its typed input and RunHost receives the same deserialized object.
+- **WHEN** an extractor distribution provides extraction algorithms and an import/export task
+- **THEN** its Tool contribution has no UI while its Middleware and Consumer contributions own the user interaction
 
 ### Requirement: Native remains plugin-owned
 
-PluginPaths SHALL resolve only declared target-compatible native files beneath the trusted plugin install directory. Plugin Kotlin/JNA owns mapping/load/call/close; Host owns path/hash/ABI validation and process facts.
+Host SHALL provide only verified module-scoped native paths. Plugin Kotlin/JNA SHALL declare, load, invoke and close its own native binding; Host SHALL NOT bind symbols or own pointers.
 
-#### Scenario: Backend loads its declared library
+#### Scenario: Attack Consumer loads its declared library
 
-- **WHEN** Backend Kotlin asks PluginPaths for a compatible logical native name
-- **THEN** it receives that plugin's verified installed path and performs the JNA binding itself.
+- **WHEN** the Consumer's RUN_SESSION service requests a declared logical native name
+- **THEN** PluginPaths returns only that verified path and the plugin performs the load and call
 
 ### Requirement: Public native functions use formal operations
 
-Backend plugins SHALL expose NativeBinding or JNA-backed calls intended for cross-plugin use as formal operations. Custom SHALL invoke those operations through OperationRegistry, while raw JNA objects and pointers remain plugin-owned implementation state.
+Native-backed functionality intended for other plugins or Custom SHALL be exposed through a generated formal Operation. Raw JNA objects and pointer ownership SHALL remain inside the provider plugin.
 
 #### Scenario: Custom invokes an address write
 
-- **WHEN** a Backend marks its JNA-backed write method as an operation
-- **THEN** Custom invokes the generated dispatcher and the Backend implementation owns the native call and its lifecycle.
+- **WHEN** a plugin deliberately publishes its address-write method
+- **THEN** Custom invokes its generated dispatcher and the provider plugin owns the native call lifecycle
 
 ### Requirement: Operation calls use frozen run resources
 
-RUN_SESSION SHALL provide RunResources for the selected execution domain and frozen configuration/artifact snapshots. Its check methods SHALL compare membership/type/digest without opening data. Generated dispatch SHALL validate all nested refs before resolving the provider service; operation services SHALL NOT receive Host-private storage objects or open arbitrary unfrozen refs.
+Run-scoped operations SHALL receive only admitted configuration/artifact file snapshots, declared plugin files and generated request values from the frozen closure. They SHALL NOT consult a live catalog or arbitrary Host path.
 
 #### Scenario: Script requests an unfrozen artifact
 
-- **WHEN** an operation request references an artifact absent from the Custom snapshot
-- **THEN** dispatch returns REFUSED with no external effect before constructing the provider service or invoking its method.
-
-### Requirement: Configuration and artifact origins identify real producers
-
-Configuration and artifact metadata SHALL identify package resources by exact plugin/module/resource and producing Importer or PreparationTool by exact extension reference. ArtifactRef SHALL remain an opaque Host record identity; its origin SHALL live in Host-owned record metadata rather than being copied into operation arguments. Plugin update or uninstall SHALL NOT silently rewrite an old exact origin.
-
-#### Scenario: Two plugins declare the same tool id
-
-- **WHEN** each tool publishes an output with the same local id
-- **THEN** their origins remain distinct by plugin, module, point and extension id.
-
-#### Scenario: A producer is uninstalled
-
-- **WHEN** a record's exact producer is absent from the next PluginSet
-- **THEN** Host keeps the record and payload under its normal lifecycle, marks producer-dependent availability false, and does not reassign the origin to a same-named extension.
+- **WHEN** Custom invokes an Operation with an ArtifactRef absent from the frozen run
+- **THEN** the generated guard refuses before constructing the target service or entering native code
 
 ### Requirement: Operation cancellation has no polling API
 
-RequestStop SHALL cancel all operation child coroutines in that Custom run and use the existing RunHost stop path. OperationRegistry SHALL add no retry, queue, timeout or caller polling API; blocking native calls remain subject to process termination and unknown-effect reporting.
+Public callers SHALL use finite execute/await semantics. Stop SHALL be cooperative and at most once; process death or a native call that ignores cancellation SHALL retain unknown-effect semantics rather than fabricate rollback.
 
 #### Scenario: Blocking JNA ignores cancellation
 
-- **WHEN** cooperative cancellation cannot stop the native call
-- **THEN** RunHost termination reports UNKNOWN effect and does not invoke the operation again.
-
-### Requirement: Native allocation tokens are run-scoped
-
-Plugin-defined owned-allocation tokens SHALL remain valid only in their creating RUN_SESSION/service instance. Explicit free SHALL be an operation; service close SHALL release remaining owned allocations and report cleanup without claiming rollback of arbitrary address writes.
-
-#### Scenario: Custom leaves an owned allocation open
-
-- **WHEN** the Custom run closes without calling its free operation
-- **THEN** the provider service closes the allocation and reports the cleanup result before its native library owner closes.
+- **WHEN** cancellation is requested after native entry and the worker dies without a terminal
+- **THEN** Host records abrupt unknown effect and does not replay the Operation
 
 ### Requirement: Platform code loaders use sealed installed roots
 
-Android SHALL load verified read-only DEX/JAR roots with `DexClassLoader`; Desktop SHALL use an isolated JVM class loader. Updates SHALL install new roots instead of overwriting loaded files.
+Android SHALL load admitted DEX/JAR roots from sealed installed or materialized directories; Desktop SHALL use equivalent isolated JVM loaders. Generated Operation descriptors and implementations SHALL resolve under declared module dependencies.
 
 #### Scenario: Android loads a multidex plugin
 
-- **WHEN** all ordered code roots were verified and sealed read-only during installation
-- **THEN** the Android adapter constructs the plugin loader from those installed roots without injecting code into Host classes.
+- **WHEN** a module declares multiple ordered code roots
+- **THEN** its loader admits only those verified roots and resolves declared dependency APIs
+
+### Requirement: Revised attack contract gates production integration
+
+The implemented H5 primary-operation runtime SHALL remain a migration asset, but production SHALL NOT treat its primary Operation outcome as product success, exclude Host-owned Payload/Finish or prohibit a RunTransport control plane.
+
+#### Scenario: H6 attempts production integration
+
+- **WHEN** H6 needs the attack terminal or cross-process control contract
+- **THEN** it is blocked until the Consumer, Payload/Finish, RunAttempt and RunTransport exact design is approved

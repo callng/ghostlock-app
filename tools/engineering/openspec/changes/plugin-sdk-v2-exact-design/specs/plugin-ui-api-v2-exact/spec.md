@@ -2,84 +2,63 @@
 
 ### Requirement: Plugin UI is responsive Compose
 
-The KMP UI API SHALL host plugin-owned Compose with shared theme/i18n/navigation and platform services. Plugins MAY support Android, Desktop or both without declaring generic cross-side facets.
+The KMP UI API SHALL host plugin-owned responsive Compose with shared theme, i18n, navigation and platform services. Plugins MAY support Android, Desktop or both.
 
-#### Scenario: Plugin supports both Host targets
+#### Scenario: Consumer supports both Host targets
 
-- **WHEN** its responsive Compose extension is eligible on Android and Desktop
-- **THEN** each Host supplies its platform shell/services while the same plugin UI owns layout behavior.
+- **WHEN** a Consumer declares Android and Desktop support
+- **THEN** the same Compose contract is admitted on both targets while platform services remain Host adapters
 
 ### Requirement: One observable MessageRegistry serves Host and plugins
 
-Host core, builtin and external plugins SHALL resolve namespaced UTF-8 `.properties` bundles through one observable MessageRegistry; Android XML resources SHALL NOT be the plugin i18n contract. Resolution SHALL try canonical exact locale, language-only and `und` in that order.
+Host core, bundled plugins and imported plugins SHALL resolve namespaced UTF-8 message bundles through one observable registry. Android XML resources SHALL NOT be the plugin contract.
 
 #### Scenario: Exact locale bundle is absent
 
-- **WHEN** locale is `zh-TW`, the namespace has `zh` and `und`, but no `zh-TW`
-- **THEN** Host and plugin UI resolve the same key from `zh` and observe the same active locale state.
+- **WHEN** the current exact locale is unavailable
+- **THEN** resolution uses the approved locale fallback chain in the same registry for Host and plugin content
 
-### Requirement: Backend embeds provider extensions
+### Requirement: Consumer owns the complete task UI
 
-Backend UI SHALL query its backend-owned provider extension point and decide selection/placement. Host SHALL not create provider routes or interpret fields.
+A Consumer SHALL own its complete Compose task page. It SHALL query and embed compatible Middleware UI through the Consumer-owned contract; Host SHALL provide context/controllers/components without interpreting fields or laying out the pipeline. Tool SHALL expose no UI.
 
-#### Scenario: 43499 embeds a physical profile provider
+#### Scenario: 43499 embeds its profile Middleware
 
-- **WHEN** 43499 opens its configuration page
-- **THEN** its backend extension queries its own provider point and embeds the selected provider UI inside the backend-owned layout.
+- **WHEN** the 43499 attack Consumer needs device profile inputs
+- **THEN** it resolves only its declared Middleware point and chooses where to compose that UI
 
-### Requirement: Backend UI session has one owner
+### Requirement: Attack Consumer UI can answer typed decisions
 
-BackendUiFactory SHALL create a UI-session-scoped BackendUiSession; Host SHALL call Compose Content on the UI thread, buildRunDraft from a Host coroutine, and close the session after its scope. Compose/UI objects SHALL NOT cross into RunHost.
+Attack Consumer UI SHALL observe pending typed decision requests from its Host controller and send correlated choices. Log text SHALL NOT drive control state.
 
-#### Scenario: Backend draft completes
+#### Scenario: Retry threshold is reached
 
-- **WHEN** Host calls `buildRunDraft` while the Backend UI session remains open
-- **THEN** it receives only typed input and declared configuration/artifact references before closing the UI-session scope.
-
-### Requirement: Backend execution domain has one authority
-
-BackendUiContext SHALL expose one Host-owned observable execution-domain controller for the session. A Backend declaring multiple domains SHALL render their current availability and let the user select an available option in its plugin-owned Compose; a single-domain Backend MAY render only status. BackendRunDraft SHALL NOT duplicate execution-domain state.
-
-#### Scenario: Backend domain selection reaches freeze
-
-- **WHEN** plugin Compose selects an available domain through BackendUiContext and returns its run draft
-- **THEN** Host freezes the controller's selected value under the same session lease and rejects an unavailable value without fallback.
+- **WHEN** the worker requests a continue-or-cleanup-stop decision
+- **THEN** the Consumer renders its dialog and returns one declared choice through the controller
 
 ### Requirement: Persistent state is Host-stored and plugin-owned
 
-Plugins SHALL own state type/default/validation while Host owns namespaced serialization, atomic persistence, restore and observation. Ordinary state SHALL not be duplicated into ConfigurationManager.
-
-State classes SHALL use `@Serializable`; Host SHALL obtain the compiler-generated `KSerializer` from the declaring plugin ClassLoader and store JSON without a plugin-written codec.
+Plugins SHALL own setting state type, defaults and validation while Host owns namespaced atomic persistence, restore and observation. Ordinary CPU/attempt settings SHALL not become configuration file authority.
 
 #### Scenario: CPU setting is restored
 
-- **WHEN** Host loads the 43499 state component after restart
-- **THEN** it deserializes the namespaced JSON into the declared state class and publishes that typed state to the plugin UI.
+- **WHEN** a Consumer UI session opens after restart
+- **THEN** it observes its validated namespaced setting without copying it into the configuration catalog
 
-### Requirement: UI extension identity uses the loaded format-2 module
+### Requirement: UI session identity and lifecycle are exact
 
-UI, Preparation and Custom contracts SHALL identify an extension by the exact format-2 `PluginIdentity`, declaring `moduleId`, extension point id and extension id. Host SHALL derive this reference from an admitted loaded contribution; plugins SHALL NOT self-report it. Legacy publisher/package references and four-role component enums SHALL NOT form a second identity authority.
+Host SHALL resolve UI contributions by exact loaded plugin/module/extension identity, create one scoped session owner and close Composition attachment before plugin UI services and the session.
 
-#### Scenario: Host opens a Backend UI session
+#### Scenario: Selected plugin updates while UI is open
 
-- **WHEN** a loaded Backend core contribution declares `uiFactoryClass`
-- **THEN** Host constructs the session identity from that contribution's exact plugin, module, point and id without parsing or rewriting the plugin id.
+- **WHEN** a later PluginSet selects a new version
+- **THEN** the open session keeps its exact old identity until close and is not silently rebound
 
-#### Scenario: Two modules reuse a local extension id
+### Requirement: Revised UI roles gate production integration
 
-- **WHEN** the same local extension id appears under another point, module or plugin
-- **THEN** the exact extension references remain distinct because point, module and complete plugin identity participate in equality.
+The implemented H3 Backend/Custom UI API SHALL remain a migration asset only. Production integration SHALL atomically replace its role-specific public contracts with Consumer/Middleware/Tool contracts.
 
-#### Scenario: A selected extension survives a plugin update
+#### Scenario: H6 opens plugin task UI
 
-- **WHEN** Host retains a stable extension selection while the selected plugin release changes
-- **THEN** point/module/id remain unchanged, Host resolves the stable reference only against the current PluginSet, and the old exact reference is not rewritten into the new release.
-
-### Requirement: H3 consumes only Decision06 UI sessions
-
-The public UI API SHALL expose Host top-level Backend and Custom factory/session/draft contracts plus shared plugin context. Backend-owned Provider and Tool UI SHALL remain ordinary typed extensions selected and embedded by Backend code; Host SHALL expose no Provider/Tool route, field schema or fallback form. Superseded freeze snapshots, Document/Object Store handles and legacy capability/WebUI session bridges SHALL NOT remain parallel public contracts.
-
-#### Scenario: Backend embeds its provider
-
-- **WHEN** Backend Compose needs the selected provider settings
-- **THEN** Backend queries its own declared extension point and embeds that provider's typed Compose content without Host interpreting the fields.
+- **WHEN** H6 needs a production plugin page
+- **THEN** it is blocked until the replacement UI exact design is approved

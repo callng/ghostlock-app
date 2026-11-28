@@ -1,5 +1,7 @@
 # Diagnose与common handoff基线
 
+> **2026-11-28后继边界**：本文保留已完成JNA/native/handoff的行为证据和资源终结要求；同APK/static Flow owner、构造器装载、Diagnose专用日志/结果接线只作历史/current-source事实。未来插件Kotlin仍拥有JNA/native，但通过普通attack Consumer、OperationRegistry、Host Payload/Finish、RunTransport和统一日志adapter接入，不能从本文旧接口直接继续实施。
+
 ## Context and scope
 
 完整迁入的有效设计/范围与验收正文；不是新增实施批。原批准/历史结果按原Beads记录，工具工件齐备不代表实现或门禁通过。

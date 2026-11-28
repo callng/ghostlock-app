@@ -4,209 +4,232 @@
 
 > **时间视点**：当前有效活跃计划按依赖顺序完成后的合并目标。当前事实见[当前状态全局 UML](full-process-uml.md#global-current-view)。
 >
-> **状态边界（2026-11-28）**：本图投影[P-BACKEND-X-002/决策06](../../tools/engineering/openspec/changes/plugin-architecture/design.md#p-backend-x-002-decision-06)及已批准串行实施的合并最终目标。H1、H2、H2.5、H3、H4与H5进程内runtime已实现；H6 exact design已完成作者自检和非作者独立审查，尚待用户认可。`diagnostic-v1`仍是唯一production runtime；H5 JVM fixture及H6设计均不代表Android `IRunHost`/PFD、App UID/Shizuku进程、AVD或真机通过。
+> **状态边界（2026-11-28）**：本图投影[P-BACKEND-X-002/决策06](../../tools/engineering/openspec/changes/plugin-architecture/design.md#p-backend-x-002-decision-06)及同日用户纠正后的合并目标。H1、H2、H2.5、H3、H4与H5进程内runtime已实现，但H3–H5部分目标已成为迁移基线；旧H6 exact design撤回，新的SDK/configuration/Consumer/RunTransport/Payload-Finish合同仍待exact design、critic与用户认可。`diagnostic-v1`仍是唯一production runtime；本图不代表Android `IRunHost`/PFD、App UID/Shizuku进程、AVD或真机通过。
 
 ## 1. 最终目标
 
 ```mermaid
 flowchart TB
   subgraph INSTALL[Plugin installation]
-    ZIP[BUILTIN / USER .glplugin.zip]
-    STAGE[staging + basic validation]
-    DIR[plugins/id/version-target<br/>expanded installed directory]
+    ZIP[BUILTIN / USER .glplugin.zip<br/>one or more logical plugins]
+    STAGE[staging + validation]
+    DIR[plugins/id/version-target<br/>expanded logical-plugin directory]
     REG[per-plugin selection<br/>selected + last-known-good]
     DIS[disabled-plugins state]
     SET[fixed PluginSet on startup/reload]
-    ZIP --> STAGE --> DIR
-    DIR --> SET
+    ZIP --> STAGE --> DIR --> SET
     REG --> SET
     DIS --> SET
   end
 
   subgraph MODEL[IntelliJ-style plugin model]
     DESC[PluginDescriptor]
-    MOD[complete Content Module fragments<br/>required / optional]
+    MOD[main + Content Modules<br/>same logical-plugin lifecycle]
     DEP[Plugin/module dependencies]
-    EP[Extension Points]
-    EXT[Extensions]
+    EP[Extension Points / Extensions]
     SVC[Scoped Services]
-    STATE[Persistent State Components]
+    STATE[Persistent State]
+    OPS[Generated public Operation surfaces]
     DESC --> MOD --> DEP
     MOD --> EP
-    MOD --> EXT --> EP
     MOD --> SVC
     MOD --> STATE
+    MOD --> OPS
   end
 
-  subgraph HOST[Host additions]
+  subgraph ROLES[Plugin business roles]
+    TOOL[Tool<br/>operations, content/algorithm catalogs<br/>no UI]
+    MID[Middleware<br/>source or Document to configuration]
+    CON[Consumer<br/>complete Compose task UI]
+    REPO[Configuration repository contribution<br/>CRUD + persistence + bytes/Document<br/>import/export + editor]
+    NATIVE[Plugin Kotlin / JNA / native]
+    MID --> TOOL
+    CON --> MID
+    CON --> OPS
+    TOOL --> OPS
+    OPS --> NATIVE
+  end
+
+  subgraph HOST[Host platform and physical ownership]
     UI[KMP Compose PluginUiHost]
-    DATA[PluginDataRuntime<br/>one per fixed PluginSet]
-    CFG[ConfigurationManager<br/>typed package + user records]
-    ART[ArtifactManager<br/>file-backed objects]
-    PREP[PreparationManager / Runner<br/>atomic batch commit]
-    CAT[append-only commit catalog<br/>rebuildable in-memory indexes]
-    RUN[BackendRunHostAdapter]
-    SNAP[FrozenRunSnapshot<br/>typed input + exact closure + immutable payloads]
-    MAT[LocalRunMaterializer<br/>HOST fixture]
-    AIDL[existing IRunHost lifecycle<br/>v2 typed metadata + read-only PFDs<br/>HOST→App UID / SHIZUKU_SHELL→Shizuku]
-    PMAT[one Android PFD materializer<br/>copy / hash / read-only / re-admit]
-    SESSION[PluginRunSession<br/>RunResources + RUN_SESSION scope]
-    CUSTOM[Custom Executor<br/>OperationRegistry]
-    OPS[Public operation surfaces<br/>generated typed/dynamic dispatch]
-  end
-
-  subgraph PLUGIN[Trusted plugin]
-    B[Backend extension]
-    P[Backend-owned Provider point/extensions]
-    T[Tool extension/service]
-    C[Custom Executor extension]
-    X[Extractor catalog + algorithms]
-    N[Plugin Kotlin/JNA native]
-    B --> P
-    B --> N
-    T --> N
-    X --> OPS
-    B --> OPS
-    C --> OPS
-    OPS --> N
-    C --> SVC
+    STORE[Storage primitives<br/>files + metadata DB/catalog<br/>transactions + picker]
+    CFG[Unified configuration catalog<br/>package-backed + Host-owned files]
+    ART[Artifact file storage]
+    RUN[Attack Consumer run coordinator]
+    ATTEMPT[Durable RunAttempt]
+    SNAP[Frozen run<br/>request + config/artifact files<br/>Payload + Finish + exact closure]
+    TRANSPORT[RunTransport control plane<br/>cancel / terminate / decision<br/>progress / unique terminal]
+    AIDL[Existing Android IRunHost lifecycle<br/>HOST to App UID<br/>SHIZUKU_SHELL to Shizuku]
+    PMAT[PFD private workspace materializer]
+    SESSION[PluginRunSession<br/>RunResources + OperationRegistry]
+    LOG[Mature logging library<br/>context + IPC/native/shell<br/>Compose + Logcat adapters]
   end
 
   SET --> DESC
   SET --> UI
-  SET --> DATA
-  DATA --> CFG
-  DATA --> ART
-  DATA --> PREP
-  DATA --> CAT
-  DATA --> UI
-  SET --> RUN
-  RUN --> SNAP --> MAT --> SESSION
-  SNAP --> AIDL --> PMAT --> SESSION
-  EP --> B
-  EP --> P
-  EP --> T
-  EP --> C
-  EP --> X
-  EP --> OPS
-  STATE --> UI
-  SVC --> UI
-  SVC --> PREP
-  SVC --> SESSION
-  SVC --> OPS
+  SET --> STORE
+  EP --> TOOL
+  EP --> MID
+  EP --> CON
+  EP --> REPO
+  STORE --> REPO
+  REPO --> CFG
   CFG --> UI
   ART --> UI
-  PREP --> CFG
-  PREP --> ART
+  CON --> UI
+  RUN --> ATTEMPT
+  RUN --> SNAP --> AIDL --> PMAT --> SESSION
+  SESSION <--> TRANSPORT
+  TRANSPORT --> UI
   SESSION --> OPS
-  OPS --> B
-  CUSTOM --> C
-  CUSTOM --> OPS
+  SESSION --> LOG --> UI
+  STATE --> UI
+  SVC --> SESSION
 ```
 
 目标不变量：
 
 - Plugin/Content Module/Dependency/Extension Point/Extension/Service/Persistent State尽量沿用IntelliJ语义，不自创通用facet/capability/generation系统。
 - 插件是用户主动安装的可信代码；安装即允许运行。Hash/兼容/ABI/safe mode是质量与恢复措施，不是permission前置。
-- Provider通过Backend-owned extension point严格归属；Backend决定Provider UI位置。
-- Host负责Compose平台壳，插件只做响应式UI并声明target。
-- Host core、builtin和external plugin通过同一namespaced UTF-8 bundle registry取得i18n资源。
-- Settings由PersistentStateStore托管；一个PluginSet-bound PluginDataRuntime把typed package resources、用户导入与Preparation输出投影到同一查询面，可交换配置和大文件分别进入ConfigurationManager/ArtifactManager。
-- package payload留在只读插件目录，用户configuration JSON与大artifact分别进入immutable object目录；append-only commit catalog只保存metadata/selection并原子发布Preparation batch，不把KO/固件BLOB塞进数据库。
-- Importer/Exporter是普通extensions，Extractor公开content/algorithm目录并以正式operation实现算法；正常Preparation直接把typed value交给ConfigurationManager，不额外建立Storage插件。
-- 文件系统展开目录是installed payload权威；registry选择版本，disabled状态决定启用；启动/reload构造固定PluginSet。
-- Android以安装器封存的只读code roots建立DexClassLoader；内置ZIP首次启动也走同一安装路径。
-- 活动BackendRun持有从PluginSet冻结的精确plugin/module dependency closure与物化输入；更新下次reload生效，不需要全系统generation lease。
-- KMP源码目标只有Android与Desktop JVM；manifest module platform仍区分Android、三个Desktop OS与Universal。`HOST`兼容全部manifest platform，`SHIZUKU_SHELL`只兼容Android。Android production把二者映射到现有App UID/Shizuku `IRunHost`，Desktop Host自行选择本地或child JVM承载。不新增通用`RunTransport`，不把平台或进程拓扑写入执行身份。
-- Plugin Kotlin/JNA拥有native，Host只提供本run workspace中对应module声明的native路径。
-- 每个Backend至少贡献一个公开operation surface；普通插件typed调用与Custom动态调用经生成dispatcher抵达同一实现，NativeBinding/JNA公开方法也走该surface而非脚本后门。
-- Custom默认冻结所选执行域全部兼容surface，也可显式缩小物化闭包；这只是run closure选择，不是permission。operation使用精确64-bit值、typed outcome/effect且Host不自动重试native调用。
-- Operation request使用同一builtin/collection/plugin-DTO类型代数；generated guard在provider service构造前递归拒绝未冻结或type/digest不匹配的配置/Artifact ref。
-- Android App UID与Shizuku使用同一typed parcel、逐文件只读PFD和私有workspace materializer；现有bind/callback/close/destroy/death生命周期保留，不保留v1/v2联合请求、App UID直接path捷径或通用`RunTransport`。
-- main只保存实际收到且一致的OperationFacts；合法worker terminal必须包含该前缀。start接受后的意外process death为UNKNOWN且零retry；terminal后carrier close/destroy/death失败保留primary事实并降级总体结果。
-- Diagnose最终是format-2 Backend UI + generated primary Operation + RUN_SESSION JNA service；App直接呈现v2 terminal/facts/cleanup，format-1 `diagnostic-v1`、旧Flow与六层RunReport不再是production authority。
+- 一个逻辑插件由main与Content Modules组成，不建立可单独启停的子插件生命周期；`.glplugin.zip`可以把多个独立逻辑插件作为一次安装事务组包。
+- 业务角色只有Tool、Middleware、Consumer。Operation、UI、native、resource和configuration repository是贡献；Tool无UI，Consumer拥有完整任务UI并嵌入匹配的Middleware UI。
+- Configuration type owner注入CRUD、持久化、bytes和Document转换、校验、导入导出、编辑/fork与metadata语义；Host只提供物理storage/catalog/picker/transaction原语。
+- 配置文件bytes是内容authority。package-backed bytes留在只读插件目录；导入、提取和fork产生Host-owned文件；统一catalog只统一查询，不强制统一物理位置。
+- data-only插件卸载只使package record unavailable；Host-owned文件继续存在。攻击中的UNKNOWN或设备panic不改变配置有效性。
+- Plugin Kotlin/JNA拥有native；Host只提供已验证路径，不绑定symbol或持有pointer。公开给Custom的底层能力必须是正式Operation。
+- Host冻结Payload/Finish；攻击Consumer在root execution point执行它们。核心攻击Operation可被Custom调用，但不单独代表产品成功。
+- `RunTransport`只承载控制流和唯一terminal；配置/Artifact大对象走冻结workspace/PFD，日志走logging library adapter。
+- Consumer UI可以响应typed decision request，例如高重试时选择继续或清理停止；UI丢失不能让worker无限等待。
+- Host在危险entry前持久化RunAttempt。无terminal的设备/worker消失只能恢复为`ABRUPT_END_UNKNOWN`，独立pstore证据不得自动判坏配置。
+- Android App UID与Shizuku复用现有bind/prepare/start/cancel/close/destroy/death carrier和同一PFD materializer；Desktop只使用`HOST`并由平台私下决定本地或child JVM。
+- 日志未来采用成熟库；GhostLock只补plugin/run/session context、跨进程、native/shell、Compose、Logcat和诊断adapter。现有LogHub在迁移门通过前仍是当前源码事实。
 
-## 2. 43499流程
+## 2. 43499一条龙流程
 
 ```mermaid
 sequenceDiagram
   actor User
-  participant Host as Compose Host
-  participant Backend as 43499 Backend extension
-  participant Provider as 43499 Provider extension
-  participant Prep as Preparation tool
-  participant Operation as Extractor Operation via H5 RunHost
-  participant Config as ConfigurationManager
-  participant RunHost as Backend RunHost
-  participant Native as Plugin native
+  participant UI as 43499 Attack Consumer UI
+  participant Mid as 43499 Middleware / Provider
+  participant Tool as Generic Extractor Tool
+  participant Repo as 43499 Configuration Repository
+  participant Store as Host Storage + Catalog
+  participant Run as Run Coordinator
+  participant Transport as RunTransport
+  participant Worker as 43499 Kotlin/JNA/native
+  participant Root as Host Payload / Finish
 
-  Host->>Backend: load ghostlock.backend extension
-  Backend->>Backend: observe persistent CPU/attempt state
-  Backend->>Provider: query backend-owned provider point
-  Backend->>Provider: embed responsive Compose UI
-  Provider->>Host: PreparationManager.start(exact tool, typed request)
-  Host->>Prep: PREPARATION_SESSION execute once
-  Prep->>Operation: invoke declared extractor algorithm
-  Operation-->>Prep: typed configuration value
-  Prep-->>Host: typed configuration + sealed artifact tokens
-  Host->>Config: atomically commit records + selection
-  Backend-->>Host: typed run input + selected refs
-  Host->>Host: serialize input + snapshot config/artifact + freeze dependency closure
-  Host->>RunHost: HOST或SHIZUKU_SHELL；平台Host选择carrier
-  RunHost->>Backend: invoke primaryRunOperation
-  Backend->>Native: plugin-owned JNA load/call/close
-  RunHost-->>Host: factual report/cleanup
+  User->>UI: choose AUTO, PINNED or import/extract
+  alt PINNED exact ref exists
+    UI->>Repo: resolve exact fixed ref
+    Repo-->>UI: selected ConfigurationRef
+  else PINNED missing
+    Repo-->>UI: block; no silent replacement
+    break no attack-eligible configuration
+      UI-->>User: keep task open for another explicit choice
+    end
+  else AUTO exact target match
+    UI->>Repo: query exact fingerprint verified/preferred
+    Repo-->>UI: selected ConfigurationRef
+  else AUTO has no match
+    UI->>Mid: embed source/options UI
+    Mid->>Tool: invoke declared extraction Operation
+    Tool-->>Mid: extracted Document/content
+    alt complete valid
+      Mid->>Repo: save and select
+      Repo->>Store: commit authoritative file + metadata + selection
+      Store-->>UI: selected ConfigurationRef
+    else complete with warnings
+      Mid-->>UI: request confirmation before save/select
+      alt user confirms
+        UI->>Repo: save and select warned result
+        Repo->>Store: commit authoritative file + metadata + selection
+        Store-->>UI: selected ConfigurationRef
+      else user rejects
+        UI-->>Mid: zero commit
+        break warning not accepted
+          UI-->>User: return to preparation choices
+        end
+      end
+    else recoverable partial
+      Mid->>Repo: save attack-ineligible draft only
+      Repo->>Store: commit draft file + metadata; no selection
+      Store-->>UI: editable/exportable draft
+      break draft cannot enter attack
+        UI-->>User: edit or export draft
+      end
+    else total failure
+      Mid-->>UI: no normal configuration created
+      break preparation failed
+        UI-->>User: show failure; Store is not called
+      end
+    end
+  end
+  UI->>Run: freeze request, config files, Payload/Finish and closure
+  Run->>Run: persist RunAttempt STARTED
+  Run->>Transport: start frozen run
+  Transport->>Worker: execute attack root Operation
+  opt retry threshold reached
+    Worker->>Transport: DecisionRequested
+    Transport-->>UI: pending decision
+    User->>UI: continue or cleanup-stop
+    UI->>Transport: DecisionAnswered
+  end
+  Worker->>Root: execute frozen Payload then Finish at root point
+  Worker-->>Transport: unique terminal after cleanup
+  Transport-->>Run: terminal
+  Run->>Run: complete RunAttempt
 ```
 
-## 3. 串行实施
+如果设备在`RunAttempt STARTED`后panic而没有terminal，重启后只记录`ABRUPT_END_UNKNOWN`；不把configuration标成失败、删除或降低优先级。只有同一精确target的合法terminal持久存在时，才能更新last-known-success/preferred，且不代表永久验证。
+
+## 3. 修订后的串行实施
 
 ```mermaid
 flowchart LR
-  D6[Decision 06<br/>critic passed; user approved]
-  SDK[IntelliJ-style SDK replacement]
-  H1[Installer / scan / registry / disabled / PluginSet]
-  H2[ClassLoader / ExtensionArea / Services / State]
-  H3[Compose UI + minimal KMP shell]
-  H4[Configuration / Artifact / Preparation]
-  H5[Backend in-process runtime<br/>HOST fixture]
-  H6[HOST/SHIZUKU_SHELL→existing IRunHost<br/>Diagnose cutover / delete v1]
-  REAL[43499 / providers / extractor<br/>43284 / 98260 / Custom]
-  D6 --> SDK --> H1 --> H2 --> H3 --> H4 --> H5 --> H6 --> REAL
+  BASE[H1-H5 implemented baseline]
+  AUDIT[Cross-plan supersession audit]
+  SDK[Replace SDK business contracts]
+  STORE[Replace configuration semantics]
+  LOG[Select logging library + adapter design]
+  H6[Redesign H6 control and product terminal]
+  CUT[Android Diagnose production cutover]
+  REAL[43499 / 43284 / 98260 / Custom]
+  BASE --> AUDIT --> SDK --> STORE --> H6 --> CUT --> REAL
+  LOG --> H6
 ```
 
-后继节点不因本图自动获批；H6前v1仍是production runtime，真实攻击成功仍需目标真机。
+后继节点不因本图自动获批。SDK和新H6都属于实质L级差异，必须完成作者自检、非作者design-critic和用户明确认可后才能修改production；真实攻击成功仍须目标真机。
 
-## 4. H6 Android最终调用链
+## 4. 新H6边界
 
 ```mermaid
 sequenceDiagram
   actor User
-  participant UI as App Compose + PluginUiHost
-  participant Domain as Host-owned BackendExecutionDomainController
-  participant Freeze as PluginRunCoordinator
-  participant Client as Existing App/Shizuku Client
-  participant Binder as Existing IRunHost lifecycle
-  participant Materializer as Shared Android PFD Materializer
-  participant Session as PluginRunSession
-  participant Plugin as Diagnose v2 Kotlin/JNA
+  participant UI as Attack Consumer Compose
+  participant Freeze as Host Run Coordinator
+  participant Client as App or Shizuku client
+  participant Binder as Existing IRunHost carrier
+  participant Worker as PluginRunSession
+  participant Transport as RunTransport control plane
+  participant Log as Logging library adapter
 
-  User->>UI: run exact Backend UI session
-  UI->>Domain: select available HOST or SHIZUKU_SHELL
-  UI->>Freeze: freezeBackend(open session)
-  Freeze->>Domain: read selected domain once under session lease
-  Freeze-->>UI: FrozenRunSnapshot + frozen canonical locale
-  UI->>Client: v2 metadata + read-only PFD owner
-  Client->>Binder: setCallback / prepare
-  Binder->>Materializer: copy + size/hash + re-admit
-  Materializer-->>Binder: MaterializedRunWorkspace
-  Client->>Binder: start
-  Binder->>Session: PluginRunRuntime.start(workspace)
-  Session->>Plugin: generated primary Operation once
-  Plugin-->>Binder: logs + OperationOutcome
-  Binder-->>Client: ordered facts, then cleaned terminal
+  User->>UI: start attack task
+  UI->>Freeze: freeze request + file refs
+  Freeze->>Freeze: persist RunAttempt STARTED
+  Freeze->>Client: metadata + read-only PFDs
+  Client->>Binder: prepare / start
+  Binder->>Worker: materialized workspace
+  Worker-->>Log: structured logs
+  Worker-->>Transport: progress or decision request
+  Transport-->>UI: observable control state
+  UI-->>Transport: cancel / terminate / decision response
+  Transport-->>Worker: control command
+  Worker->>Worker: root attack to Payload to Finish to cleanup
+  Worker-->>Transport: unique terminal
   Client->>Binder: requestClose / destroy
-  Binder-->>Client: physical binder death
-  Client-->>UI: final v2 terminal/facts/cleanup
+  Binder-->>Client: physical death
+  Transport-->>UI: final terminal or abrupt unknown
 ```
 
-H6的App UID与Shizuku只在client binding和worker UID/domain不同；request、materializer、run-local message环境、runtime、fact/terminal与cleanup判据相同。执行域由Host的session controller单一持有，插件UI只呈现和选择；并发operation facts按完成顺序传输，不按InvocationId排序。H6仍未获本图自动批准，当前图只表达活跃计划最终目标。
+`RunTransport`不是第二日志系统、配置传输系统或事实journal。它的exact事件、AIDL映射、默认交互动作和terminal结构尚待重设计；旧H6的per-operation callback、snapshot补读和日志callback不自动保留。

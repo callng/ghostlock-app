@@ -1,5 +1,7 @@
 # RunHost owner、controller与entry基线
 
+> **2026-11-28后继边界**：本文件中已落地的App UID/Shizuku bind/prepare/start/cancel/close/destroy/death、PFD和突然死亡保守语义继续作为carrier基线；围绕static `BackendDefinition/Flow`、旧profile/request/RunReport、日志callback和“primary调用即产品结果”的业务wire不再指导新H6。未来由Consumer request、configuration/artifact文件snapshot、Host Payload/Finish、RunTransport和RunAttempt原子替换，尚未批准production source。
+
 ## Context and scope
 
 完整迁入的有效设计/范围与验收正文；不是新增实施批。原批准/历史结果按原Beads记录，工具工件齐备不代表实现或门禁通过。

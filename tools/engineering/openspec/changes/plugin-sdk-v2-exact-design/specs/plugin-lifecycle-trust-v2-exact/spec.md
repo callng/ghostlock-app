@@ -11,11 +11,11 @@ Successful user installation SHALL make a structurally valid compatible plugin e
 
 ### Requirement: PluginSet is fixed for one runtime cycle
 
-Install/update/enable/disable changes SHALL become active on explicit reload/restart. Existing UI session or BackendRun SHALL retain its loaded plugin instances until owner close.
+Install/update/enable/disable changes SHALL become active on explicit reload/restart. Existing UI session or Consumer run SHALL retain its loaded plugin instances until owner close.
 
 #### Scenario: Plugin updates during a run
 
-- **WHEN** a new version is installed while the old version has an active BackendRun
+- **WHEN** a new version is installed while the old version has an active Consumer run
 - **THEN** the run keeps the old loaded instance and the new version is considered only by a later PluginSet.
 
 ### Requirement: Safe mode loads minimal Host first

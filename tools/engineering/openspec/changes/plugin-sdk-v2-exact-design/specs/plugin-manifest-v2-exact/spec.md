@@ -29,9 +29,9 @@ Plugin dependencies SHALL use inclusive integer `minVersionCode`/optional `maxVe
 
 ### Requirement: Descriptor models extensions, services and state
 
-Extension points/extensions, scoped services and persistent state components SHALL be first-class declarations inside their owning module fragment. Host core Backend/Preparation/Extractor/Configuration/OperationSurface/Custom point beans SHALL use the exact public fields defined by SDK design; plugin-owned points SHALL publish their own bean/interface schema without creating a universal facet system.
+Extension points/extensions, scoped services and persistent state components SHALL be first-class declarations inside their owning module fragment. Host core Tool/Middleware/Consumer/configuration-repository/OperationSurface point beans SHALL use the exact public fields defined by SDK design; plugin-owned points SHALL publish their own bean/interface schema without creating a universal facet system.
 
-#### Scenario: Backend extension is declared
+#### Scenario: Consumer extension is declared
 
 - **WHEN** Host parses the backend point bean
 - **THEN** it validates at least one resolvable operation surface and a primary run OperationRef belonging to those surfaces; no plugin runtime-entry class is accepted.

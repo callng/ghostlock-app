@@ -1,5 +1,7 @@
 # typed DataStore设计及Android exact runtime
 
+> **2026-11-28跨批边界**：typed DataStore继续只负责Host/插件小型settings、Payload与Finish等既有aggregate；它不保存configuration文件bytes或Document。本文旧`data-only provider → typed immutable Document`目标已由[P-BACKEND-X-002当前修订](../plugin-architecture/design.md#current-requirements-ledger)取代为“configuration type owner repository + Host controlled files/catalog”；现有source事实不因目标修订被改写，新的production迁移仍待批准。
+
 ## Context and scope
 
 完整迁入的有效设计/范围与验收正文；不是新增实施批。原批准/历史结果按原Beads记录，工具工件齐备不代表实现或门禁通过。

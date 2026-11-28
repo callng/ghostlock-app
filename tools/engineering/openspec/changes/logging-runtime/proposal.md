@@ -2,6 +2,8 @@
 
 日志v3、LogConnector与自动导出验收。完整迁入的有效设计/范围与验收正文；不是新增实施批。原批准/历史结果按原Beads记录，工具工件齐备不代表实现或门禁通过。
 
+2026-11-28用户纠正未来插件化日志不再继续升级自研LogHub，而应先评估并采用兼容Android/Desktop、插件ClassLoader、上下文和跨进程输出的成熟logging library。现有v3/LogConnector仍是当前源码事实和功能回归基线；本文原自研拓扑不再是未来框架目标。新的设计只允许为选定库补plugin/run/session context、cross-process appender、native/shell bridge、Compose log view、Logcat和诊断报告adapter。
+
 ## What Changes
 
 本次只改变旧计划的管理载体，不改变原产品内容、批准、任务依赖或门禁。当前承诺、非目标、候选与后继触发见同目录design；旧纯Markdown计划只保留历史。

@@ -1,38 +1,37 @@
 ## ADDED Requirements
 
-### Requirement: Diagnose migrates as an ordinary trusted plugin
+### Requirement: Diagnose waits for the revised H6 contract
 
-Builtin Diagnose SHALL use the same installer, PluginSet, extension/service/state/UI/RunHost path as external plugins without Host key/namespace special cases.
+The old H6 Diagnose migration target SHALL remain withdrawn. Diagnose SHALL migrate only after Consumer UI, configuration repository, RunTransport, Payload/Finish, RunAttempt and logging adapters receive exact design, critic closure and user approval.
 
-#### Scenario: Fresh application seeds Diagnose
+#### Scenario: Existing v1 remains production
 
-- **WHEN** the bundled plugin is initialized on first launch
-- **THEN** PluginManager installs/selects it through the ordinary installed-directory and PluginSet path.
+- **WHEN** replacement prerequisites are incomplete
+- **THEN** `diagnostic-v1` remains the sole production runtime and no partial v2 cutover occurs
 
-### Requirement: Diagnose is a format-2 Backend and Operation consumer
+### Requirement: Diagnose is an ordinary trusted builtin Consumer
 
-The builtin Diagnose package SHALL declare one Backend UI, one generated operation surface and one primary run operation supporting HOST and SHIZUKU_SHELL. Its RUN_SESSION service SHALL own JNA loading through its module-scoped verified PluginPaths and SHALL return OperationOutcome facts. Host SHALL NOT load the DSO or translate its result through DiagnosticBackendRun, Flow or the legacy six-layer RunReport.
+Diagnose SHALL use the same installed-plugin directory, descriptor, dependency resolution, Content Module, ExtensionArea, services, configuration repository, OperationRegistry, native ownership and Consumer UI paths as imported trusted plugins. Builtin status SHALL change seed/update/removal policy only.
 
-#### Scenario: Diagnose completes through the App UI
+#### Scenario: Diagnose needs plugin native code
 
-- **WHEN** the user runs the exact Diagnose Backend UI session
-- **THEN** the session builds its plugin-owned empty-field `DiagnoseRunRequest` DTO, Host freezes it and the session's Host-owned execution-domain selection, dispatches the v2 snapshot through the selected existing IRunHost carrier, receives a Completed Unit terminal only after runtime cleanup, and presents that terminal directly without a diagnostic-v1 adapter.
+- **WHEN** its run enters the native operation
+- **THEN** Diagnose Kotlin/JNA loads its declared library through PluginPaths and Host performs no special native binding
 
-#### Scenario: User changes Diagnose from Host to Shizuku
+### Requirement: Diagnose validates the common attack lifecycle
 
-- **WHEN** both domains are available and the user selects SHIZUKU_SHELL in the Diagnose-owned Compose UI before pressing run
-- **THEN** the UI calls its Host-owned controller, freeze records SHIZUKU_SHELL, and App routes the snapshot only to the existing Shizuku RunHost client.
+Diagnose SHALL use the same frozen configuration/artifact inputs, Host-managed Payload/Finish, RunTransport control plane, RunAttempt durability, terminal/cleanup ordering and App UID/Shizuku carriers as other attack Consumers. It SHALL receive no special callback, result, log or Host-native path.
 
-#### Scenario: Diagnose execution domain becomes unavailable
+#### Scenario: Diagnose requests additional retries
 
-- **WHEN** the UI session has selected SHIZUKU_SHELL but that carrier becomes unavailable before freeze
-- **THEN** Diagnose Compose shows that option as unavailable and Host refuses freeze until the user selects an available domain, without silently changing it to HOST.
+- **WHEN** its worker reaches a declared decision point
+- **THEN** its Consumer UI answers through the common correlated RunTransport decision mechanism
 
-### Requirement: Cutover removes v1
+### Requirement: Production cutover is atomic
 
-After applicable tests pass, the same buildable production-replacement batch SHALL remove the format-1 parser/package, `DiagnosticBackend*`, hardcoded catalog/UI/loader/Flow adapter, v1 RunHost request/result fields and every result translator. Production SHALL not activate both paths and SHALL not retain a fallback flag.
+After all replacement contracts and gates pass, one production cutover SHALL route Diagnose through the common v2 path and remove the v1 production owner. Until then, compatibility shims SHALL not create dual production authorities.
 
-#### Scenario: Production cutover completes
+#### Scenario: Any replacement gate remains NOT_RUN
 
-- **WHEN** the plugin replacement passes the applicable gates
-- **THEN** the same batch removes the v1 activation path instead of retaining dual production routing.
+- **WHEN** cutover readiness is evaluated
+- **THEN** v1 stays authoritative and the v2 Diagnose path remains non-production

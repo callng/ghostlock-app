@@ -1,5 +1,7 @@
 # 待重细化的Diagnose压力需求与候选
 
+> **2026-11-28重细化边界**：producer churn、动态FD、drain、>10 MiB和停止/清理压力需求保留；旧`DiagnoseFlow/BackendDefinition`、同APK binding、LogHub扩建和旧跨进程wire候选失效。后继必须以Diagnose Consumer、插件owned JNA/native、成熟logging library最薄adapter和新的RunTransport/RunAttempt合同重新设计、审查和批准。
+
 ## Context and scope
 
 完整迁入的有效设计/范围与验收正文；不是新增实施批。原批准/历史结果按原Beads记录，工具工件齐备不代表实现或门禁通过。
