@@ -336,16 +336,11 @@
         "outputKind": { "enum": ["CONFIGURATION", "ARTIFACT"] },
         "configurationTypeId": { "$ref": "#/$defs/configurationTypeId" },
         "artifactKind": { "$ref": "#/$defs/id" },
-        "domains": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["HOST", "SHIZUKU_SHELL"] } },
-        "uiFactoryClass": { "$ref": "#/$defs/className" }
+        "domains": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["HOST", "SHIZUKU_SHELL"] } }
       },
       "oneOf": [
         { "properties": { "outputKind": { "const": "CONFIGURATION" } }, "required": ["configurationTypeId"], "not": { "required": ["artifactKind"] } },
         { "properties": { "outputKind": { "const": "ARTIFACT" } }, "required": ["artifactKind"], "not": { "required": ["configurationTypeId"] } }
-      ],
-      "allOf": [
-        { "if": { "properties": { "sourceKind": { "const": "EXTERNAL_PROVIDER" } } }, "then": { "required": ["uiFactoryClass"] } },
-        { "if": { "properties": { "sourceKind": { "const": "HOST_BUILTIN" } } }, "then": { "not": { "required": ["uiFactoryClass"] } } }
       ]
     },
     "configurationRepositoryProperties": {

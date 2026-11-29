@@ -20,12 +20,22 @@ The public runtime SHALL model Tool, Middleware and Consumer as business roles. 
 
 ### Requirement: Host opens typed source contributions
 
-A Provider SHALL contribute a source for an admitted configuration type or artifact kind. Host SHALL admit it only when the exact type/domain matches a generated request slot; an EXTERNAL_PROVIDER SHALL supply its required UI in a source UI_SESSION and receive a typed Document or managed Artifact output. The Provider SHALL own output correctness; a Consumer core SHALL not enumerate, embed or invoke Provider implementations.
+A Provider SHALL contribute an exact typed source matched by Host to a generated request slot. An external Provider SHALL produce a typed Document or `SourceArtifact` through its one interactive session. Host SHALL commit a valid result before recording a completed slot ref. The Provider owns output correctness; Consumer core SHALL NOT enumerate or invoke Providers.
 
 #### Scenario: 43499 opens Extractor source
 
 - **WHEN** the user chooses Extractor in Host Load Configuration
-- **THEN** Host creates that source session by exact contribution and passes its Document to the 43499 type repository for semantic commit.
+- **THEN** Host opens that exact interactive source session with the generated slot and selected target fingerprint, renders its `Content()`, then invokes its `produce()` after the user completes its inputs; Host passes a complete Document to the 43499 type repository for semantic commit.
+
+#### Scenario: Source output is not runnable
+
+- **WHEN** `produce()` fails, is cancelled, returns the wrong type, or its warning is rejected
+- **THEN** Host publishes no runnable ref for that result; a result from a superseded session is also discarded.
+
+#### Scenario: Source artifact completes
+
+- **WHEN** a Provider returns a complete `SourceArtifact` of the requested kind
+- **THEN** Host reads its payload while the session is alive, saves it through controlled Artifact storage, and records the resulting `ArtifactRef` for that slot only after publication.
 
 ### Requirement: Native remains plugin-owned
 
@@ -83,7 +93,7 @@ The implemented H5 primary-operation runtime SHALL remain a migration asset, but
 
 ### Requirement: Preparation runtime is removed rather than renamed
 
-Replacement API SHALL remove `PreparationTool`, `PreparationManager`, `PreparationSession`, `PreparationContext`, `PREPARATION_SESSION` and the Preparation child-run route. Provider SHALL invoke Tool Operations through a finite Host-source-session-owned `OperationExecutor` that freezes explicit inputs, opens the normal RUN_SESSION, awaits one result and closes it; configuration publication SHALL occur only through its type repository.
+Replacement API SHALL remove `PreparationTool`, `PreparationManager`, `PreparationSession`, `PreparationContext`, `PREPARATION_SESSION` and its child-run route. Provider SHALL call Tool Operations only through the Host-source-session-owned finite `OperationExecutor`, which opens and closes a normal child RUN_SESSION. Source UI SHALL receive no directly dispatchable `OperationRegistry` or RUN_SESSION scope. Consumer root launch remains owned by RunHost.
 
 #### Scenario: Extractor needs a native algorithm
 
@@ -93,6 +103,11 @@ Replacement API SHALL remove `PreparationTool`, `PreparationManager`, `Preparati
 ### Requirement: OperationExecutor does not become a second workflow engine
 
 OperationExecutor SHALL accept one generated typed OperationClient, typed request and domain; the request encoder SHALL collect its configuration/artifact refs. It SHALL NOT select Middleware, publish Documents, persist configuration or expose polling.
+
+#### Scenario: Source attempts a Consumer root Operation
+
+- **WHEN** a source session calls its executor with a Consumer root Operation ref
+- **THEN** Host rejects the call before constructing a dispatcher; source UI cannot obtain the ordinary `OperationRegistry` to bypass that boundary.
 
 #### Scenario: Extraction Operation completes
 

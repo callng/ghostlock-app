@@ -59,12 +59,12 @@ Tool SHALL be expressed by formal Operation surfaces and optional extraction cat
 - **THEN** KSP generates distinct slot descriptors keyed by their request field identities, exact output types/kinds and requiredness
 - **AND** Host offers each only compatible sources and supplies each completed ref under its own slot key to the single Consumer assembler and root request `Q`.
 
-Each source SHALL declare `sourceKind` as `EXTERNAL_PROVIDER`, `AUTO_GENERATED`, `CORE_HOSTED` or `HOST_BUILTIN`. A selectable external Provider SHALL declare `uiFactoryClass`; schema and admission SHALL reject its absence. `AUTO_GENERATED` is accepted only for a KSP-recognized generated source, `CORE_HOSTED` only for a trusted Host/core owner, and `HOST_BUILTIN` only for a Host builtin plugin identity established by trusted installation provenance. Ordinary plugins SHALL NOT gain a UI exception by self-declaring a trusted source kind.
+Each source SHALL declare `sourceKind` as `EXTERNAL_PROVIDER`, `AUTO_GENERATED`, `CORE_HOSTED` or `HOST_BUILTIN`. A selectable external Provider SHALL use its single `implementationClass` as an `InteractiveConfigurationSourceFactory` whose session implements `InteractiveConfigurationSource` with Compose `Content()` and `produce()` over the same input state. The schema SHALL reject `uiFactoryClass`; admission SHALL check factory interface and exact output class before listing, and session interface when opened. `AUTO_GENERATED` is accepted only for a KSP-recognized generated source, `CORE_HOSTED` only for a trusted Host/core owner, and `HOST_BUILTIN` only for a Host builtin plugin identity established by trusted installation provenance. Ordinary plugins SHALL NOT gain a UI exception by self-declaring a trusted source kind.
 
 #### Scenario: Plugin calls ordinary lookup for source UI
 
 - **WHEN** a source UI is selected
-- **THEN** Host opens one exact source session without constructing a global cached UI singleton.
+- **THEN** Host opens one exact source session from `implementationClass`, renders that same session, and does not construct a global cached UI singleton or a second UI factory.
 
 ### Requirement: Old business points are rejected atomically
 

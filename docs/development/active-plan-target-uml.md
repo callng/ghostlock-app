@@ -4,7 +4,7 @@
 
 > **时间视点**：当前有效活跃计划按依赖顺序完成后的合并目标。当前事实见[当前状态全局 UML](full-process-uml.md#global-current-view)。
 >
-> **状态边界（2026-11-28）**：本图投影[P-BACKEND-X-002/决策06](../../tools/engineering/openspec/changes/plugin-architecture/design.md#p-backend-x-002-decision-06)及同日已获用户认可的跨批修订；本轮Host input-first合同差异的三个独立critic finding均已关闭，SDK-R1的用户明确认可仍待取得。H1、H2、H2.5、H3、H4与H5进程内runtime已实现，但H3–H5部分目标已成为迁移基线；replacement source尚未授权，H6 RunTransport/Payload-Finish exact design尚未开始。`diagnostic-v1`仍是唯一production runtime；本图不代表replacement source、Android `IRunHost`/PFD、App UID/Shizuku进程、AVD或真机通过。
+> **状态边界（2026-11-28）**：本图投影[P-BACKEND-X-002/决策06](../../tools/engineering/openspec/changes/plugin-architecture/design.md#p-backend-x-002-decision-06)及同日已获用户认可的跨批修订；本轮Host input-first合同差异的三个独立critic finding均已关闭，SDK-R1原设计已获用户认可；实施发现的source factory/session合同修订仍待独立审查与用户认可，SDK-R1实施在该差异上暂停。H1、H2、H2.5、H3、H4与H5进程内runtime已实现，但H3–H5部分目标已成为迁移基线；replacement production source尚未授权，H6 RunTransport/Payload-Finish exact design尚未开始。`diagnostic-v1`仍是唯一production runtime；本图不代表replacement source、Android `IRunHost`/PFD、App UID/Shizuku进程、AVD或真机通过。
 
 ## 1. 最终目标
 
@@ -12,7 +12,7 @@
 flowchart LR
   ZIP[Plugin package / builtins] --> SET[Fixed PluginSet]
   SET --> OPS[Generated Operation surfaces]
-  SET --> SRC[Typed source Providers]
+  SET --> SRC[Typed source Providers: one factory/session]
   SET --> REPO[Configuration type repository]
   SET --> CON[Consumer root Operation + options/modal slots]
   TOOL[UI-free Tool] --> OPS
@@ -29,7 +29,7 @@ flowchart LR
   TRANSPORT --> HOST
 ```
 
-目标不变量：Host拥有统一页面和source flow；Consumer不枚举Provider，只贡献options与可选modal内容。用户可选择的外部Provider必须在Load Configuration显示自己的Compose UI；仅自动生成、core-hosted和Host builtin source可省UI。Provider对Document或受管Artifact输出负责；Tool无UI。SDK/Host-owned source point发现Provider；KSP从单个Q中带slot标记的ref字段生成含精确type/kind、required/optional和domain的source-slot descriptors，Host只匹配兼容source。Load Configuration按generated source-slot identity分别完成选择/产出，临时映射交Consumer assembler，组装后的唯一run输入root `Q`仍是ref/options权威，refs由KSP collector提取，Host不复制列表。Provider生产、提取、下载与发布在Run之前完成；Run只组装、校验、冻结已完成refs和options，不调用Provider。worker在单参数调用前由生成binder预解码并注入Document。需要耐久结构化配置的type owner贡献repository，可显式选择SDK简单默认实现；Host拥有物理存储。43284当前build-time `.incbin` KO仍嵌在native，Host不冻结为外部ArtifactRef；仅未来单独批准外部KO选择迁移使用ArtifactRef/file ref，均不强制ByteArray/Document。UI插件代码在主进程，攻击/native在worker；UI session与已接受run的lease独立。`IRunHost.prepare`保留物理意义；RunTransport、Payload/Finish、UNKNOWN和真机判据保持后继H6及实际caller边界。
+目标不变量：Host拥有统一页面和source flow；Consumer不枚举Provider，只贡献options与可选modal内容。用户可选择的外部Provider由单个factory创建同一session，在Load Configuration显示其Compose UI并由Host触发produce；仅自动生成、core-hosted和Host builtin source可省UI。Provider对Document或受管Artifact输出负责；Tool无UI。SDK/Host-owned source point发现Provider；KSP从单个Q中带slot标记的ref字段生成含精确type/kind、required/optional和domain的source-slot descriptors，Host只匹配兼容source。Load Configuration按generated source-slot identity分别完成选择/产出，临时映射交Consumer assembler，组装后的唯一run输入root `Q`仍是ref/options权威，refs由KSP collector提取，Host不复制列表。Provider生产、提取、下载与发布在Run之前完成；source UI只得到Host持有的child Tool OperationExecutor，不能直接dispatch或启动Consumer root Operation；Run只组装、校验、冻结已完成refs和options，不调用Provider。worker在单参数调用前由生成binder预解码并注入Document。需要耐久结构化配置的type owner贡献repository，可显式选择SDK简单默认实现；Host拥有物理存储。43284当前build-time `.incbin` KO仍嵌在native，Host不冻结为外部ArtifactRef；仅未来单独批准外部KO选择迁移使用ArtifactRef/file ref，均不强制ByteArray/Document。UI插件代码在主进程，攻击/native在worker；UI session与已接受run的lease独立。`IRunHost.prepare`保留物理意义；RunTransport、Payload/Finish、UNKNOWN和真机判据保持后继H6及实际caller边界。
 
 ## 2. 43499输入到运行
 
@@ -47,10 +47,14 @@ sequenceDiagram
   alt existing READY record
     Repo-->>Host: ConfigurationRef
   else no AUTO candidate
-    Host->>Provider: open compatible source session
-    Provider->>Tool: generated typed Operation client
+    Host->>Provider: open exact source session(slot, target)
+    Provider-->>Host: interactive session with Content + produce
+    Host->>Provider: compose Content; user edits Provider input
+    Host->>Provider: produce() on same session
+    Provider->>Host: generated typed Tool client via Host child executor
+    Host->>Tool: frozen input in child RUN_SESSION
     Tool-->>Provider: typed result
-    Provider-->>Host: Complete Document or Partial/Failed
+    Provider-->>Host: Complete Document or Partial/Failed/Cancelled
     alt Complete valid or warning confirmed
       Host->>Repo: validate and commit Document
       Repo->>Store: authoritative bytes + metadata
@@ -58,7 +62,7 @@ sequenceDiagram
     else Partial
       Host->>Repo: DRAFT only
     else Failed or warning rejected
-      Host-->>User: no publication
+      Host-->>User: no publication; retry current session or close
     end
   end
   Host->>Host: associate each completed ref with its generated Q source-slot identity

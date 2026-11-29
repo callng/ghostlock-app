@@ -24,8 +24,8 @@ Host SHALL own backend selection, Load Configuration row/source picker, existing
 
 #### Scenario: Ordinary external source omits its UI
 
-- **WHEN** an otherwise selectable `EXTERNAL_PROVIDER` contribution has no `uiFactoryClass`
-- **THEN** schema validation and PluginSet admission reject it before it can appear in Host's source picker.
+- **WHEN** an otherwise selectable `EXTERNAL_PROVIDER` factory does not implement `InteractiveConfigurationSourceFactory`
+- **THEN** PluginSet admission rejects it before it can appear in Host's source picker; schema validation rejects a separate `uiFactoryClass`.
 
 #### Scenario: UI exception claims untrusted provenance
 
@@ -39,7 +39,17 @@ Host SHALL own backend selection, Load Configuration row/source picker, existing
 
 ### Requirement: Source UI has its own exact session
 
-Host SHALL create Provider source UI by exact admitted contribution in the current PluginSet. It SHALL detach Composition and close source Operation children, Provider UI and UI_SESSION services in reverse ownership order. An accepted run SHALL retain an independent run lease and modal lifecycle.
+Host SHALL create one source session from the exact admitted factory in the current PluginSet. For an external Provider, that session SHALL own UI input state, render `Content()` and handle Host-triggered `produce()`. Recomposition SHALL NOT recreate the session or invoke production. Host SHALL close Composition, child work, session and services in ownership order. An accepted run SHALL retain an independent lease.
+
+#### Scenario: Provider retries after editing input
+
+- **WHEN** an Extractor Provider changes its input after a recoverable failure and the user retries in the still-open source session
+- **THEN** Host serially invokes `produce()` on that same session with its current input, and only a successful result for the current slot may be committed.
+
+#### Scenario: Source page closes during production
+
+- **WHEN** the user closes the source page while `produce()` is in flight
+- **THEN** Host detaches Composition, cancels and terminates child work, closes source and UI_SESSION services, and discards late output; an unresponsive worker retains its generation until actual disposition.
 
 #### Scenario: Provider updates during source selection
 
