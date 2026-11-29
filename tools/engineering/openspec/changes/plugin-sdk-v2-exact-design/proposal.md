@@ -12,7 +12,7 @@
 - Configuration物理存储/统一catalog与Artifact仍由Host提供，但Configuration业务CRUD、bytes↔Document、导入导出和编辑由type owner的repository contribution注入；它们不成为新的插件装载模型。
 - 插件安装即可信；兼容、完整性和safe mode属于PluginManager，细粒度权限延后。
 - H3已经完成的format-2 extension identity、KMP UI session、Configuration/Artifact来源和Operation seam作为迁移输入；受影响的Backend/Custom factory-session-draft与Host-owned typed JSON合同不得继续扩张，后继以Host page/source、Consumer options、repository原子替换且不保留双API。
-- SDK-R1实施发现source UI/produce桥接缺口，本次仅修订单factory/同session合同；该差异待独立审查与用户认可，不把原批准扩展为本修订的批准。
+- SDK-R1实施发现source UI/produce桥接、package source身份与Host存储发布缺口，本次修订§9–§11的最小合同；这些差异待独立审查与用户认可，不把原批准扩展为本修订的批准。
 - 本change只冻结replacement SDK及H3–H5 caller迁移；H6的RunTransport、Payload/Finish、RunAttempt、AIDL/PFD和超时/fallback保持独立后继exact design，不在SDK接口中预造transport实现。
 
 ## Impact

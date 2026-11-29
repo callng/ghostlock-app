@@ -20,22 +20,31 @@ Host core, bundled plugins and imported plugins SHALL resolve namespaced UTF-8 m
 
 ### Requirement: Host owns the run page and source flow
 
-Host SHALL own backend selection, Load Configuration row/source picker, existing/import entries, one Run button and the large runtime modal. A Consumer SHALL contribute only its options UI and optional runtime-modal content. A selectable external source Provider SHALL contribute its own Compose UI within the Host Load Configuration flow. Only auto-generated, core-hosted and Host builtin sources MAY omit custom UI. Tool SHALL expose no UI.
+Host SHALL own backend selection, Load Configuration row/source picker, existing/import entries, one Run button and the large runtime modal. A Consumer SHALL contribute only its options UI and optional runtime-modal content. Every package-declared source Provider SHALL contribute its own Compose UI within the Host Load Configuration flow. Tool SHALL expose no UI.
 
 #### Scenario: Ordinary external source omits its UI
 
-- **WHEN** an otherwise selectable `EXTERNAL_PROVIDER` factory does not implement `InteractiveConfigurationSourceFactory`
+- **WHEN** an otherwise selectable package source factory does not implement `InteractiveConfigurationSourceFactory`
 - **THEN** PluginSet admission rejects it before it can appear in Host's source picker; schema validation rejects a separate `uiFactoryClass`.
 
-#### Scenario: UI exception claims untrusted provenance
+#### Scenario: Package claims a no-UI source kind
 
-- **WHEN** an ordinary external plugin declares `CORE_HOSTED` or `HOST_BUILTIN` to omit its UI
-- **THEN** Host rejects the declaration because the source owner and installation provenance do not establish that exception.
+- **WHEN** a package source declares `sourceKind` or omits its interactive factory
+- **THEN** schema or PluginSet admission rejects it before listing; installing the trusted package does not create a no-UI source route.
 
 #### Scenario: 43499 selects Extractor
 
 - **WHEN** the user opens Load Configuration for 43499
 - **THEN** Host lists compatible source contributions and composes the selected Extractor Provider UI in a source session; 43499 core neither enumerates nor opens that Provider.
+
+### Requirement: No-UI source entries have a real Host owner
+
+Host existing/import entries SHALL be direct Host paths. A future no-UI Host/KSP source SHALL require an actual Host/KSP implementation and SHALL NOT be declared by a package.
+
+#### Scenario: User chooses an existing record
+
+- **WHEN** the user selects an existing compatible ref in Load Configuration
+- **THEN** Host supplies it without constructing a package source factory or UI session.
 
 ### Requirement: Source UI has its own exact session
 

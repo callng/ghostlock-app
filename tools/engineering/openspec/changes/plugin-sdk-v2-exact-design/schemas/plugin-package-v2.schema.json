@@ -330,9 +330,8 @@
     "configurationSourceProperties": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["sourceKind", "outputKind", "domains"],
+      "required": ["outputKind", "domains"],
       "properties": {
-        "sourceKind": { "enum": ["EXTERNAL_PROVIDER", "AUTO_GENERATED", "CORE_HOSTED", "HOST_BUILTIN"] },
         "outputKind": { "enum": ["CONFIGURATION", "ARTIFACT"] },
         "configurationTypeId": { "$ref": "#/$defs/configurationTypeId" },
         "artifactKind": { "$ref": "#/$defs/id" },

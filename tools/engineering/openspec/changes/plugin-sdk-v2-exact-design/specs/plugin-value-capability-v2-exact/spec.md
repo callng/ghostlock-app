@@ -22,10 +22,91 @@ Configuration Document SHALL implement `ConfigurationDocument` or a later semant
 
 The type repository SHALL implement create/read/update/delete, import/export, bytes conversion, validation, structured fork/edit and selection. Host storage primitives SHALL only enforce namespaced paths, immutable bytes, staging, digest, revision CAS, metadata transaction, atomic publish and corruption isolation.
 
+#### Scenario: Repository performs an edit
+
+- **WHEN** an editor saves a typed Document
+- **THEN** its type repository validates and encodes it while Host handles only physical bytes and common catalog fields.
+
+### Requirement: Configuration stage consumes its own bytes
+
+`ConfigurationStorage.stage(typeId)` SHALL return one writable stage whose commit consumes its staged bytes and atomically publishes the common envelope and opaque repository metadata. The stage SHALL be single-use; close SHALL discard uncommitted bytes. `FrozenConfigurationSnapshot` remains a read/run value, never staged publication input.
+
+#### Scenario: Stage is abandoned
+
+- **WHEN** repository validation rejects bytes before commit
+- **THEN** closing its stage discards those bytes without changing the catalog.
+
+### Requirement: Configuration publication carries one complete envelope
+
+Publication SHALL atomically carry create or exact previous ref, display name, exact target, READY/DRAFT state, origin, availability, verification and repository metadata. Host SHALL assign id, next revision, digest and timestamps. Preferred SHALL remain the separate per-type/exact-target selection CAS projection.
+
+#### Scenario: Record is published and later preferred
+
+- **WHEN** repository commits a READY record and then calls `setPreferred` with the expected selection revision
+- **THEN** record publication is atomic and the separate selection CAS can point only to that published, matching ref; a stale selection revision changes no preference.
+
+#### Scenario: Provider result has warnings or is partial
+
+- **WHEN** 43499 Provider returns a complete Document with warnings, or an allowed recoverable partial Document
+- **THEN** Host asks for confirmation of Provider Complete warnings before repository create; rejection publishes nothing. On confirmation, the repository independently validates and may publish READY for complete or DRAFT for allowed partial with Provider origin and exact target. `VERIFIED` is reserved for the type owner existing validation explicitly proving this immutable content valid for that exact target; warning confirmation, Provider Complete, and attack RunAttempt outcomes are not proof. Otherwise READY stays UNVERIFIED; Partial is always DRAFT/UNVERIFIED. Repository validation rejection is never bypassed by warning confirmation.
+
+#### Scenario: User imports exact bytes
+
+- **WHEN** the Host picker supplies an unchanged input file to the type repository
+- **THEN** repository validation and import write those exact bytes into a stage and publish UserImport origin with one common envelope; an error leaves no selectable record.
+
+#### Scenario: Provider attribution is supplied by the Host coordinator
+
+- **WHEN** the 43499 source coordinator commits a Provider result for the exact source session and target it opened
+- **THEN** it supplies that session's exact contribution identity as origin and the selected target/state in the repository request; the type-owner repository determines verification using its existing validation and forwards the values into the same `ConfigurationPublication`. `ConfigurationRepositoryContext.identity` remains the type-owner identity, and a Provider cannot replace or self-assert its origin.
+
+#### Scenario: User-created and imported verification defaults
+
+- **WHEN** a user creates a configuration or imports accepted exact bytes
+- **THEN** the Host attributes `UserCreated` or `UserImport`; repository publishes `UNVERIFIED` because successful parsing alone does not claim target verification.
+
+#### Scenario: Update preserves origin and invalidates stale verification
+
+- **WHEN** a user updates an existing record
+- **THEN** its exact prior origin, target and state are preserved unless an explicit validated state/target change is requested; a bytes or exact-target change publishes `UNVERIFIED`, while a display-name-only update preserves verification. DRAFT cannot be implicitly promoted by an API default. A stale revision returns conflict and changes no bytes, origin, verification or preference.
+
+#### Scenario: Fork retains source verification only for an exact copy
+
+- **WHEN** a user forks a record without changing its bytes or exact target
+- **THEN** the new record is attributed as `UserFork(previous record id)` and inherits that revision's verification; any later bytes or target change resets verification to `UNVERIFIED`.
+
+#### Scenario: Publication fails after bytes are staged
+
+- **WHEN** bytes staging or the catalog transaction fails before completion
+- **THEN** neither bytes nor envelope becomes selectable, orphan bytes are reclaimed, and repository reports Failed.
+
 #### Scenario: Update loses a revision race
 
 - **WHEN** the expected revision is stale
 - **THEN** repository returns RevisionConflict and Host publishes neither bytes nor metadata.
+
+### Requirement: Provider artifact ingest has one physical owner
+
+Host `ArtifactManager` SHALL offer streaming ingest of Provider `ReadablePayload`, kind, display name and media type. The manager SHALL close its reader and atomically publish immutable bytes plus catalog metadata or publish nothing and reclaim staging. Provider SHALL not receive `ArtifactManager` or publish its own ref.
+
+#### Scenario: Artifact copy fails
+
+- **WHEN** the payload reader or catalog commit fails during ingest
+- **THEN** manager closes the reader, reclaims staging and publishes no ArtifactRef.
+
+### Requirement: Source coordinator owns artifact ingest timing
+
+Host SHALL call ingest only after result and warning acceptance, check exact slot kind, and hold source generation, payload and session until ingest returns. Partial Artifact SHALL never yield a selectable ref.
+
+#### Scenario: Artifact warning is rejected
+
+- **WHEN** a Provider artifact has unaccepted warnings or mismatches the generated slot kind
+- **THEN** Host skips ingest and retains the previous slot selection.
+
+#### Scenario: Future Artifact Provider or external 43284 KO
+
+- **WHEN** a separately approved source produces a matching Artifact for a generated slot
+- **THEN** Host obtains an ArtifactRef only after ingest succeeds, stores it under that slot, and Run freezes that exact ref; a read or commit failure retains any previous slot choice and yields no new ref.
 
 ### Requirement: Frozen runs reuse repository decoding
 
