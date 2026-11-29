@@ -18,14 +18,14 @@ The public runtime SHALL model Tool, Middleware and Consumer as business roles. 
 - **WHEN** an extractor distribution provides extraction algorithms and an import/export task
 - **THEN** its Tool contribution has no UI while its Middleware and Consumer contributions own the user interaction
 
-### Requirement: Middleware UI uses a child session
+### Requirement: Host opens typed source contributions
 
-Consumer-listed Middleware points SHALL reuse descriptor admission and ordering but SHALL NOT enter ordinary ExtensionArea instance caching or lookup. Such lookup SHALL reject without constructing an implementation. ConsumerMiddlewareArea SHALL be the only construction path and SHALL create the selected `MiddlewareUiExtension` by exact ref in the parent Consumer UI_SESSION. Consumer SHALL choose which entry to open and where to compose it; Host SHALL only scope and close it.
+A Provider SHALL contribute a source for an admitted configuration type or artifact kind. Host SHALL admit it only when the exact type/domain matches a generated request slot; an EXTERNAL_PROVIDER SHALL supply its required UI in a source UI_SESSION and receive a typed Document or managed Artifact output. The Provider SHALL own output correctness; a Consumer core SHALL not enumerate, embed or invoke Provider implementations.
 
-#### Scenario: Consumer opens one compatible Provider
+#### Scenario: 43499 opens Extractor source
 
-- **WHEN** the Provider contributes to a typed point listed by that Consumer
-- **THEN** Host constructs a fresh session-scoped instance with the Provider PluginContext and closes it before parent UI services.
+- **WHEN** the user chooses Extractor in Host Load Configuration
+- **THEN** Host creates that source session by exact contribution and passes its Document to the 43499 type repository for semantic commit.
 
 ### Requirement: Native remains plugin-owned
 
@@ -83,7 +83,7 @@ The implemented H5 primary-operation runtime SHALL remain a migration asset, but
 
 ### Requirement: Preparation runtime is removed rather than renamed
 
-Replacement API SHALL remove `PreparationTool`, `PreparationManager`, `PreparationSession`, `PreparationContext`, `PREPARATION_SESSION` and the Preparation child-run route. Middleware SHALL invoke Tool Operations through a finite parent-UI-owned `OperationExecutor` that freezes explicit inputs, opens the normal RUN_SESSION, awaits one result and closes it; configuration publication SHALL occur only through its type repository.
+Replacement API SHALL remove `PreparationTool`, `PreparationManager`, `PreparationSession`, `PreparationContext`, `PREPARATION_SESSION` and the Preparation child-run route. Provider SHALL invoke Tool Operations through a finite Host-source-session-owned `OperationExecutor` that freezes explicit inputs, opens the normal RUN_SESSION, awaits one result and closes it; configuration publication SHALL occur only through its type repository.
 
 #### Scenario: Extractor needs a native algorithm
 
@@ -92,16 +92,16 @@ Replacement API SHALL remove `PreparationTool`, `PreparationManager`, `Preparati
 
 ### Requirement: OperationExecutor does not become a second workflow engine
 
-OperationExecutor SHALL accept one generated typed OperationClient, typed request, domain and explicit configuration/artifact refs. It SHALL NOT select Middleware, publish Documents, persist configuration or expose polling.
+OperationExecutor SHALL accept one generated typed OperationClient, typed request and domain; the request encoder SHALL collect its configuration/artifact refs. It SHALL NOT select Middleware, publish Documents, persist configuration or expose polling.
 
 #### Scenario: Extraction Operation completes
 
 - **WHEN** the Tool returns a Document DTO
-- **THEN** the KSP-generated source client validates descriptor/owner/success type and decodes it in the caller contract loader before Middleware receives it; only the repository may commit it.
+- **THEN** the KSP-generated source client validates descriptor/owner/success type and decodes it in the caller contract loader before Provider receives it; only the repository may commit it.
 
 ### Requirement: OperationExecutor belongs to its parent UI generation
 
-OperationExecutor SHALL derive every child closure only from the parent UI's fixed PluginSet. Caller cancellation SHALL stop, await and close only that child. Parent close SHALL reject new calls, stop/await/close every child and retain the generation until all owners terminate; cleanup failure SHALL produce UNKNOWN without skipping remaining cleanup.
+OperationExecutor SHALL derive child closures from the Host source UI's fixed PluginSet. Caller cancellation SHALL stop/await/close only that child. Source-session close SHALL reject calls, stop/await/close children, and retain the UI lease until they terminate; cleanup failure SHALL produce UNKNOWN without skipping cleanup. An Accepted physical launch has a separate run owner and generation lease through its disposition and cleanup.
 
 #### Scenario: Plugin update occurs during extraction
 
@@ -110,9 +110,23 @@ OperationExecutor SHALL derive every child closure only from the parent UI's fix
 
 ### Requirement: Typed Operation clients share one generated value contract
 
-KSP SHALL generate a source-side OperationClient for every Operation in addition to its destination dispatcher. A Configuration Document used as an Operation request or result SHALL also satisfy the supported Operation DTO algebra and SHALL be defined by a shared contract module. Middleware SHALL NOT hand-code a second OperationValue codec.
+KSP SHALL generate a source-side OperationClient for every Operation in addition to its destination dispatcher. A Configuration Document used as an Operation request or result SHALL also satisfy the supported Operation DTO algebra and SHALL be defined by a shared contract module. Provider SHALL NOT hand-code a second OperationValue codec.
 
 #### Scenario: Destination returns the wrong DTO owner
 
 - **WHEN** the encoded success value names another plugin or module owner
 - **THEN** the generated client refuses it before repository create or update.
+
+### Requirement: Root Operation has one request authority and generated hydration
+
+KSP SHALL continue to require exactly one request parameter and emit `method(request)` after a generated binder hydrates typed Documents from frozen refs in the worker. The existing `EncodedOperationRequest` collector SHALL be the sole ref list. `Q` SHALL carry options and configuration/artifact refs; worker hydration SHALL validate owner/type/revision/digest and reject before service/native construction.
+
+#### Scenario: 43284 uses its current embedded KO
+
+- **WHEN** the existing 43284 implementation runs with its build-time `.incbin` KO
+- **THEN** the KO remains embedded in native and Host does not freeze it as an external ArtifactRef.
+
+#### Scenario: A future 43284 external KO is selected
+
+- **WHEN** a separately approved future source lets the user select an external KO before Run
+- **THEN** Load Configuration completes Provider output and managed-artifact publication, and `Q` carries its ArtifactRef; the KO is not forced into ByteArray or ConfigurationDocument.

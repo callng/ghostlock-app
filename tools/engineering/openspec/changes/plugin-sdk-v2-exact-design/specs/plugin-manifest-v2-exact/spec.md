@@ -34,23 +34,37 @@ Extension points/extensions, scoped services and persistent state components SHA
 #### Scenario: Consumer extension is declared
 
 - **WHEN** Host parses `ghostlock.consumer`
-- **THEN** it validates the Consumer UI factory, root Operation, listed surfaces and Consumer-owned Middleware point ids; no backend runtime-entry class is accepted.
+- **THEN** it validates the Consumer options/modal factory, root Operation, listed surfaces and generated request binder; no backend runtime-entry class is accepted.
 
 ### Requirement: Business roles reuse extension topology
 
 Tool SHALL be expressed by formal Operation surfaces and optional extraction catalogs. Middleware SHALL contribute to a typed extension point declared and listed by its Consumer. Host SHALL NOT require global Tool or Middleware role beans. `ghostlock.consumer` and `ghostlock.configurationRepository` SHALL be the Host-discovered business beans.
 
-#### Scenario: 43499 Provider is installed without the 43499 contract
+#### Scenario: Provider is installed without its shared type contract
 
-- **WHEN** its required Consumer contract module or owned point cannot resolve
-- **THEN** the Provider fragment is not admitted and it cannot appear under another Consumer point.
+- **WHEN** its required shared output type contract module cannot resolve
+- **THEN** the Provider fragment is not admitted and cannot appear for an unrelated type/domain.
 
-Consumer-listed Middleware points SHALL be admitted as UI-session points: their declarations and order remain in the descriptor registry, but their implementations SHALL be excluded from ordinary ExtensionArea instance lookup and caching.
+`ghostlock.configurationSource` SHALL be an SDK/Host-owned extension point. Provider modules SHALL contribute sources to that point and depend on the shared output type contract; a Consumer SHALL NOT own the source point or depend on a Provider implementation. Each source SHALL declare exact output type or artifact kind, execution domains and source kind. Host SHALL admit and list only sources matching a generated request slot's output kind/type and domain in the fixed PluginSet, after verifying the source's dependency closure can resolve the type owner. Consumer beans SHALL contain no Provider enumeration or implementation identity. The former singular Consumer `configurationTypeId` field SHALL be rejected; source slots SHALL come from generated request metadata.
 
-#### Scenario: Plugin calls ordinary lookup for a Middleware UI point
+#### Scenario: Provider is matched through the Host source point
 
-- **WHEN** the point is listed by its Consumer bean
-- **THEN** lookup rejects without constructing a singleton and only ConsumerMiddlewareArea may open its exact contribution.
+- **WHEN** a Provider declares a source for `ProfileType` in `HOST` domain and depends on the shared `ProfileType` contract
+- **THEN** Host may admit it for a generated `ProfileType`/`HOST` slot without a Consumer-owned Provider point or Provider dependency
+- **AND** Host rejects it for an unrelated type, artifact kind or execution domain.
+
+#### Scenario: Consumer has multiple generated source slots
+
+- **WHEN** the root request declares required `profile: ConfigurationRef<ProfileType>` and optional `symbols: ArtifactRef?` with `artifactKind="symbols"` source slots
+- **THEN** KSP generates distinct slot descriptors keyed by their request field identities, exact output types/kinds and requiredness
+- **AND** Host offers each only compatible sources and supplies each completed ref under its own slot key to the single Consumer assembler and root request `Q`.
+
+Each source SHALL declare `sourceKind` as `EXTERNAL_PROVIDER`, `AUTO_GENERATED`, `CORE_HOSTED` or `HOST_BUILTIN`. A selectable external Provider SHALL declare `uiFactoryClass`; schema and admission SHALL reject its absence. `AUTO_GENERATED` is accepted only for a KSP-recognized generated source, `CORE_HOSTED` only for a trusted Host/core owner, and `HOST_BUILTIN` only for a Host builtin plugin identity established by trusted installation provenance. Ordinary plugins SHALL NOT gain a UI exception by self-declaring a trusted source kind.
+
+#### Scenario: Plugin calls ordinary lookup for source UI
+
+- **WHEN** a source UI is selected
+- **THEN** Host opens one exact source session without constructing a global cached UI singleton.
 
 ### Requirement: Old business points are rejected atomically
 
@@ -69,3 +83,12 @@ The plugin build SHALL merge KSP-generated operation descriptors, request guards
 
 - **WHEN** the descriptor declares a different interface or module owner
 - **THEN** packaging or PluginSet admission rejects the plugin before loading implementation code.
+
+### Requirement: Request-slot descriptors are generated from the root request
+
+KSP SHALL generate source-slot descriptors only from annotated configuration/artifact ref fields in the single root request DTO. `ConfigurationRef<T>` supplies its exact type from `T`; non-generic `ArtifactRef` SHALL supply its exact kind through a non-empty `artifactKind` annotation value. The descriptor SHALL contain slot id, exact type or kind, requiredness and root Operation domain; it SHALL NOT be separately authored.
+
+#### Scenario: Generated slot matches source selection
+
+- **WHEN** a root request declares a required ProfileType `ConfigurationRef` field and an optional non-generic `ArtifactRef?` field marked `artifactKind="symbols"`
+- **THEN** KSP emits separate typed slot descriptors, and Host admission verifies their field identity and type owner before matching sources.

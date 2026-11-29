@@ -16,7 +16,7 @@ Tool, Middleware and Consumer SHALL be the only business roles. Operation, UI, n
 #### Scenario: Extractor distribution includes a user-facing task
 
 - **WHEN** the Tool itself has no UI
-- **THEN** the distribution exposes any import/request/export flow through separate Middleware or Consumer contributions
+- **THEN** the distribution exposes any import/request/export flow through Provider source or Consumer options contributions
 
 ### Requirement: Public operations project normal typed services
 
@@ -29,7 +29,7 @@ Host SHALL register generated `ghostlock.operationSurface` descriptors/dispatche
 
 ### Requirement: Attack run freezes complete product input
 
-Host SHALL freeze the Consumer request, authoritative configuration/artifact file snapshots, Host Payload/Finish, exact plugin/module closure, loader order, file digests, locale and execution domain. Install/update/disable SHALL affect a later PluginSet, not mutate an active run.
+Host SHALL freeze the root Operation's one typed request `Q` and its generated collector refs, authoritative configuration/artifact file snapshots, Host Payload/Finish, exact plugin/module closure, loader order, file digests, locale and execution domain. Install/update/disable SHALL affect a later PluginSet, not mutate an active run.
 
 #### Scenario: Plugin updates during attack
 
@@ -71,3 +71,12 @@ Host SHALL persist RunAttempt STARTED before dangerous entry and SHALL record a 
 
 - **WHEN** no legal terminal survives restart
 - **THEN** Host keeps the configuration unchanged and records only the unknown attempt
+
+### Requirement: Single root request is the run input authority
+
+Host SHALL collect completed Load Configuration inputs by generated request-slot identity. The Consumer assembler SHALL combine them with options into `Q`, the sole run-ref authority. Provider production/extraction/download SHALL finish before Run; Run SHALL only assemble, validate and freeze completed inputs, never invoke a Provider. Host SHALL NOT duplicate refs in launch lists. The worker SHALL hydrate annotated Documents before the single-parameter root call.
+
+#### Scenario: 43499 profile run
+
+- **WHEN** Host freezes a valid 43499 `Q` with a profile ConfigurationRef
+- **THEN** the worker validates exact owner/type/digest, predecodes the Document and calls `method(request)` with that hydrated `Q`.

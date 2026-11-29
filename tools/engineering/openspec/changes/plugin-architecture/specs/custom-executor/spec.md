@@ -2,7 +2,7 @@
 
 ### Requirement: Custom is a Consumer
 
-Custom SHALL consume Lua, JavaScript or WebUI input through a complete Consumer UI and normal run lifecycle. Multiple Custom implementations MAY exist as independently installed trusted plugins; Host SHALL not choose an ambiguous default by installation order.
+Custom SHALL consume Lua, JavaScript or WebUI input through Consumer options or source input in the Host run page and normal run lifecycle. Multiple Custom implementations MAY exist as independently installed trusted plugins; Host SHALL not choose an ambiguous default by installation order.
 
 #### Scenario: More than one Custom Consumer is installed
 

@@ -18,23 +18,33 @@ Host core, bundled plugins and imported plugins SHALL resolve namespaced UTF-8 m
 - **WHEN** the current exact locale is unavailable
 - **THEN** resolution uses the approved locale fallback chain in the same registry for Host and plugin content
 
-### Requirement: Consumer owns the complete task UI
+### Requirement: Host owns the run page and source flow
 
-A Consumer SHALL own its complete Compose task page. It SHALL query and embed compatible Middleware UI through the Consumer-owned contract; Host SHALL provide context/controllers/components without interpreting fields or laying out the pipeline. Tool SHALL expose no UI.
+Host SHALL own backend selection, Load Configuration row/source picker, existing/import entries, one Run button and the large runtime modal. A Consumer SHALL contribute only its options UI and optional runtime-modal content. A selectable external source Provider SHALL contribute its own Compose UI within the Host Load Configuration flow. Only auto-generated, core-hosted and Host builtin sources MAY omit custom UI. Tool SHALL expose no UI.
 
-#### Scenario: 43499 embeds its profile Middleware
+#### Scenario: Ordinary external source omits its UI
 
-- **WHEN** the 43499 attack Consumer needs device profile inputs
-- **THEN** it resolves only its declared Middleware point and chooses where to compose that UI
+- **WHEN** an otherwise selectable `EXTERNAL_PROVIDER` contribution has no `uiFactoryClass`
+- **THEN** schema validation and PluginSet admission reject it before it can appear in Host's source picker.
 
-### Requirement: Middleware UI has a child-session lifecycle
+#### Scenario: UI exception claims untrusted provenance
 
-Host SHALL return ordered exact entries for only the Consumer's listed typed points. Opening an entry SHALL construct a fresh `MiddlewareUiExtension` in the parent UI_SESSION and return a typed handle whose Content wrapper tracks Composition attachment. Parent close SHALL detach Composition, terminate OperationExecutor children, close all Middleware handles, close Consumer, close UI_SESSION services, then release the PluginSet generation.
+- **WHEN** an ordinary external plugin declares `CORE_HOSTED` or `HOST_BUILTIN` to omit its UI
+- **THEN** Host rejects the declaration because the source owner and installation provenance do not establish that exception.
 
-#### Scenario: Provider update occurs while embedded
+#### Scenario: 43499 selects Extractor
 
-- **WHEN** a new Provider version is installed while the old UI session remains open
-- **THEN** the embedded instance keeps its old exact PluginSet identity until the parent closes and is never rebound in place.
+- **WHEN** the user opens Load Configuration for 43499
+- **THEN** Host lists compatible source contributions and composes the selected Extractor Provider UI in a source session; 43499 core neither enumerates nor opens that Provider.
+
+### Requirement: Source UI has its own exact session
+
+Host SHALL create Provider source UI by exact admitted contribution in the current PluginSet. It SHALL detach Composition and close source Operation children, Provider UI and UI_SESSION services in reverse ownership order. An accepted run SHALL retain an independent run lease and modal lifecycle.
+
+#### Scenario: Provider updates during source selection
+
+- **WHEN** a Provider version changes while its source UI is open
+- **THEN** the existing session retains its old exact generation until closure; an accepted run keeps its own lease through disposition and cleanup.
 
 ### Requirement: Persistent state is Host-stored and plugin-owned
 
@@ -72,20 +82,54 @@ The implemented H3 Backend/Custom UI API SHALL remain a migration asset only. Pr
 - **WHEN** H6 needs a production plugin page
 - **THEN** it is blocked until the replacement UI exact design is approved
 
-### Requirement: Consumer launch is a draft boundary only
+### Requirement: Host Run uses one typed root request
 
-`ConsumerUiSession.buildLaunch()` SHALL return Ready, Blocked or Cancelled. Ready SHALL contain the exact root Operation call, configuration/artifact refs, domain and optional target fingerprint; it SHALL NOT execute Payload, open RunTransport or claim product success.
+Host SHALL collect completed source selections by generated request-slot identity. The Consumer assembler SHALL combine those refs and options into one typed request `Q`, the sole run-ref authority. Provider production and publication SHALL finish before Run; Run SHALL only assemble, validate and freeze completed refs/options, and SHALL NOT invoke a Provider.
 
-#### Scenario: Configuration is incomplete
+#### Scenario: Root request assembled
 
-- **WHEN** the Consumer cannot produce a READY reference
-- **THEN** buildLaunch returns Blocked and Host starts no attack run.
+- **WHEN** the user presses Run after completing Load Configuration with valid selections and options
+- **THEN** the Consumer assembler returns one `Q` from slot-keyed completed refs and options, and Host freezes only the refs collected from its generated encoding without invoking a Provider.
+
+#### Scenario: Two independent request slots are assembled
+
+- **WHEN** one root request declares a required `profile: ConfigurationRef<ProfileType>` field and an optional `symbols: ArtifactRef?` field annotated with `artifactKind="symbols"`, each with a distinct generated slot identity
+- **THEN** Host matches a ProfileType source/import only to `profile` and a source/import with artifact kind `symbols` only to `symbols`
+- **AND** the assembler receives both completed refs under distinct keys, returns one `Q`, and the generated collector is the only run-ref authority.
+
+### Requirement: Generated request slots bind sources to exact request fields
+
+KSP SHALL generate one slot descriptor for each annotated configuration/artifact ref field in the root request, including its exact id, type or artifact kind, requiredness and Operation domain. `ConfigurationRef<T>` supplies the type; non-generic `ArtifactRef` requires an explicit non-empty `artifactKind` annotation value. Host SHALL verify field identity and type owner, then match only sources with the same output kind/type and domain.
+
+#### Scenario: Two slot types admit different sources
+
+- **WHEN** the root request has a ProfileType configuration slot and an artifact slot with `artifactKind="symbols"`
+- **THEN** Host offers only matching ProfileType sources for the first and sources of artifact kind `symbols` for the second.
+
+### Requirement: Run handoff owns a separate lease
+
+Host SHALL transfer exact PluginSet generation and cleanup ownership to an independent run owner before acceptance. No `ConsumerLaunch` or `OperationInvocation` ref lists SHALL duplicate the single `Q` collector.
+
+#### Scenario: Handoff succeeds
+
+- **WHEN** Host accepts a Run action
+- **THEN** the independent run owner holds the generation and frozen resources through disposition and cleanup.
+
+#### Scenario: Stale or incomplete input
+
+- **WHEN** the selected ref is DRAFT, unavailable, wrong-owner or required `Q` fields are absent
+- **THEN** Host rejects before attack entry and retains no accepted run lease.
+
+#### Scenario: Page closes after acceptance
+
+- **WHEN** the Host page closes after a run is accepted
+- **THEN** the run modal and physical run lease remain owned by the run coordinator until terminal or UNKNOWN disposition and cleanup.
 
 ### Requirement: Current UI API does not predeclare H6
 
-Consumer and Middleware sessions SHALL own their Compose/StateFlow presentation state. The replacement SDK source batch SHALL expose existing navigation/messages/logging and reusable log UI without a ConsumerUiController. Pending decisions, Transport events, terminal correlation and timeout/fallback SHALL NOT appear until H6 exact design defines their consumers and lifecycle.
+Consumer options and Provider source sessions SHALL own only their Compose presentation state. The SDK batch SHALL not invent pending-decision or Transport controllers before H6 exact design defines their consumers and lifecycle.
 
-#### Scenario: SDK replacement is implemented before H6
+#### Scenario: SDK replacement precedes H6
 
-- **WHEN** ConsumerUiContext is compiled
-- **THEN** it contains no placeholder decision or Transport API.
+- **WHEN** the options and source UI contexts are compiled
+- **THEN** neither contains a placeholder cross-process control API.

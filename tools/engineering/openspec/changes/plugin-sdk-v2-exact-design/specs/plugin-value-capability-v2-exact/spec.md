@@ -4,9 +4,9 @@
 
 Each configuration type owner SHALL contribute one repository implementation that owns CRUD semantics, persistence strategy, bytes-to-Document and Document-to-bytes conversion, validation, import/export, structured editing/forking and metadata projection. Host SHALL provide controlled file, metadata-catalog transaction, picker, staging and atomic-commit primitives without interpreting the configuration fields.
 
-#### Scenario: Middleware produces a complete Document
+#### Scenario: Provider produces a complete Document
 
-- **WHEN** Middleware returns a statically valid configuration Document
+- **WHEN** Provider returns a statically valid configuration Document
 - **THEN** its type owner's repository serializes and atomically commits authoritative file bytes before returning a selectable reference
 
 ### Requirement: Document needs only a type marker
@@ -56,16 +56,16 @@ The destination SHALL construct the decoder in its own module loader, keep it fo
 
 ### Requirement: Package and Host-owned configurations share one catalog
 
-Package-backed resources, user imports, Middleware outputs and edited forks SHALL appear in one typed query view. Package bytes SHALL remain in the retained read-only plugin installation; Host-owned bytes SHALL reside in controlled user storage. Editing a package-backed record SHALL fork a Host-owned revision.
+Package-backed resources, user imports, Provider outputs and edited forks SHALL appear in one typed query view. Package bytes SHALL remain in the retained read-only plugin installation; Host-owned bytes SHALL reside in controlled user storage. Editing a package-backed record SHALL fork a Host-owned revision.
 
 #### Scenario: Data-only package is uninstalled
 
 - **WHEN** its selected package-backed record becomes unavailable
 - **THEN** the catalog preserves explicit missing selection and all Host-owned imports, extracted results and forks without silent replacement
 
-### Requirement: AUTO prepares only when no exact candidate exists
+### Requirement: 43499 AUTO selects an exact candidate before offering source Providers
 
-`AUTO` SHALL first consider compatible verified/preferred records for the exact target fingerprint. Only when none exists SHALL it invoke compatible Middleware/Tool preparation.
+For the 43499 Consumer's `AUTO` selection, it SHALL first consider compatible verified/preferred records for the exact target fingerprint. With no candidate, Host SHALL offer compatible source Providers. The SDK SHALL NOT impose preparation on every Consumer.
 
 #### Scenario: AUTO extraction has warnings or is incomplete
 
@@ -92,7 +92,7 @@ Repository SHALL store at most one preferred ref per configuration type and exac
 
 ### Requirement: AUTO ranking does not hide semantic ties
 
-AUTO SHALL consider only READY, available records of the same type and exact target fingerprint. It SHALL rank preferred, durable same-target last success, verified state and revision update time in that order. If those fields still tie it SHALL return NeedsChoice rather than select by record id. With no candidate it SHALL return NoCandidate; Consumer SHALL then query only its own admitted Middleware points.
+AUTO SHALL consider only READY, available records of the same type and exact target fingerprint. It SHALL rank preferred, durable same-target last success, verified state and revision update time in that order. If those fields still tie it SHALL return NeedsChoice rather than select by record id. With no candidate it SHALL return NoCandidate; Host MAY then offer admitted sources of the selected type/domain.
 
 #### Scenario: Two equally ranked imports exist
 
@@ -128,7 +128,7 @@ Surface identity SHALL include declaring plugin id and local surface id; calls S
 
 ### Requirement: Extractor publishes content and algorithm metadata
 
-An Extractor Tool SHALL publish one ExtractionCatalog listing stable content ids, input/output configuration types, algorithm ids and the complete surface/operation identity for every algorithm. Admission SHALL verify descriptor ownership and type compatibility; normal Middleware and Custom SHALL invoke the same operation implementation under their own run sessions.
+An Extractor Tool SHALL publish one ExtractionCatalog listing stable content ids, input/output configuration types, algorithm ids and the complete surface/operation identity for every algorithm. Admission SHALL verify descriptor ownership and type compatibility; normal Provider and Custom SHALL invoke the same operation implementation under their own run sessions.
 
 #### Scenario: Custom invokes one extraction algorithm
 
@@ -152,3 +152,12 @@ The implemented H4 Host-owned typed-JSON manager, Preparation direct-value publi
 
 - **WHEN** H6 constructs a production request
 - **THEN** it is blocked until this replacement receives exact design, critic closure and user approval
+
+### Requirement: Optional persistence is explicit
+
+Only a configuration type requiring durable structured records SHALL declare a repository. A plugin MAY explicitly opt into SDK default serialization/persistence helpers; its type owner remains the semantic validator and no separate StorageCodec plugin or parallel Host typed-JSON authority is created. Artifact-only outputs SHALL use ArtifactRef without a configuration repository.
+
+#### Scenario: Future external 43284 KO source
+
+- **WHEN** a separately approved future Load Configuration source produces a user-selected external KO
+- **THEN** Host commits it as a managed artifact before Run and passes its ref through the single root request; it does not require a configuration Document. This does not change the current build-time `.incbin` KO path.

@@ -52,50 +52,23 @@ Host不承担configuration字段语义、bytes与Document转换、插件页面�
 
 ## 3. Plugin接入目标
 
-业务角色只有Tool、Middleware与Consumer：
+Host拥有backend选择、Load Configuration行/source picker、existing/import入口、统一Run按钮和大型runtime modal。Consumer只贡献配置类型、CPU/尝试次数等options UI、可选modal内容及带注解root Operation；可选择的外部Provider通常必须在Host Load Configuration流程贡献自己的Compose UI并产出typed Document或受管Artifact，负责输出正确性。仅自动生成/core-hosted和Host builtin source可省自定义UI。Tool无UI。Core不枚举或调用Provider，Host按type/domain在exact PluginSet发现它。UI插件代码在主进程，攻击/native在worker；不跨进程传Compose对象。
 
-- Tool无UI，只公开Operation和必要目录；
-- Middleware可调用Tool，把外部输入/设备信息/Document转换为Consumer需要的configuration；
-- Consumer拥有完整Compose任务UI并选择位置嵌入自己contract匹配的Middleware UI。
-
-每个configuration type owner贡献唯一repository，注入CRUD、持久化策略、bytes与Document转换、validation、import/export、structured edit/fork和metadata projection。Host只向它提供第2节的物理storage/catalog原语。
-
-package-backed、用户导入、Middleware输出与编辑fork进入同一typed query view，但不强制同一物理目录。package record只读，编辑先fork；卸载不删除Host-owned records。
+只有需要耐久结构化配置的type贡献唯一repository，负责CRUD、bytes/Document转换、验证、导入/导出、编辑/fork及metadata。Host提供受控文件、catalog transaction和picker。插件可显式选择SDK简单持久化/序列化默认实现，语义owner仍为type插件；不引入强制StorageCodec插件或Host第二份typed JSON authority。Artifact-only output走ArtifactManager。
 
 ## 4. UI与配置选择
 
-Consumer UI负责把配置选择、导入、提取、微调、导出、运行和结果呈现为一个任务体验，普通用户不拼插件流水线。Tool没有UI；Middleware UI只能由兼容Consumer嵌入。
-
-最低选择语义为：
-
-- `PINNED`只解析固定exact ref，缺失或unavailable即阻断；
-- `AUTO`先查同一精确target fingerprint的compatible verified/preferred record；无匹配才调用Middleware/Tool；
-- complete valid保存、选择并继续；
-- complete with warnings由Consumer确认后才保存/选择，拒绝则零提交；
-- recoverable partial只保存为attack-ineligible draft，不选择、不攻击；
-- total failure不创建正常record或draft。
-
-候选排序/平局、repository精确接口和warning确认UI签名留给下一轮exact design。
+Host在统一页面装配Consumer options与选定Provider source UI。43499 `AUTO`先查同一精确target fingerprint的READY compatible verified/preferred record；无候选才展示兼容source。`PINNED`固定exact ref缺失即阻断。Provider Complete经repository保存，warning先确认、partial只可DRAFT、failed/cancelled零发布。用户导入经Host picker及repository.import保留被接受原bytes；既有配置是Host内置source入口。该选择规则只约束其真实43499 caller，不要求所有Consumer执行43499流程。
 
 ## 5. Attack run目标
 
-Host冻结：
-
-- Consumer request；
-- authoritative configuration/artifact文件snapshot；
-- Host-owned Payload/Finish；
-- canonical locale、execution domain；
-- 当前PluginSet解析的精确plugin/module closure、digests与loader order。
-
-攻击Consumer的root Operation是正式公开能力，可由Custom调用，但不单独代表产品成功。攻击协调器到达root execution point后执行冻结Payload，再按公共合同执行Finish；合法产品terminal必须包含幸存产品事实和cleanup结果。
-
-Plugin Kotlin/JNA独占native mapping/load/call/close；Host只提供verified workspace path，不绑定symbol、不持有pointer。
+Load Configuration按root request schema中生成的多个source slot选择或产生输入，临时选择以slot identity映射给Consumer assembler；由此组装出的Q仍是唯一运行ref authority。Provider生产、提取、下载与Document/Artifact提交均须在Load Configuration完成。Run只读取已完成的slot引用和Consumer options，经assembler构造Q、由generated binder校验编码并冻结；Run不得启动Provider生产、提取或下载。`Q`内含ConfigurationRef、ArtifactRef与选项；KSP现有`EncodedOperationRequest`收集refs，Host校验并冻结，不另存`ConsumerLaunch`/`OperationInvocation` ref列表。worker用同一生成binder在单参数`method(request)`调用前从冻结文件预解码并注入typed Document，owner/type/digest错在service/native构造前拒绝。Host冻结exact closure、Payload/Finish与locale/domain；接受后独立run lease和modal存活到terminal/UNKNOWN disposition及cleanup。Android现有物理`IRunHost.prepare`保持资源准备含义，不引入通用插件prepare。43284当前build-time `.incbin` KO仍嵌在native，Host不将它冻结为外部ArtifactRef；只有另行批准未来外部KO选择迁移时，才经Load Configuration产出并提交ArtifactRef，也不强制ByteArray/Document。root Operation可被Custom调用，但产品成功由实际Payload/Finish与cleanup事实决定。
 
 ## 6. RunTransport与RunAttempt
 
 `RunTransport`只承载取消/终止、correlated typed decision request/response、必要phase/progress和唯一terminal。configuration/artifact大字节走workspace/PFD，日志走logging adapter，不在Transport复制。
 
-Consumer UI可显示progress、可嵌日志组件和retry decision dialog。UI不可用或deadline结束时使用冻结的保守fallback，不让worker无限等待。确切事件集、超时、correlation和Android wire仍待H6 exact design。
+Host modal可显示progress、日志组件和retry decision dialog。UI不可用或deadline结束时使用冻结的保守fallback，不让worker无限等待。确切事件集、超时、correlation和Android wire仍待H6 exact design。
 
 Host在危险entry前持久化`RunAttempt STARTED`。合法terminal只在必要产品事实与cleanup之后持久化；只有同一精确target的durable legal terminal可更新last-known-success/preferred。process death、panic、reboot或缺失terminal恢复为`ABRUPT_END_UNKNOWN`，不得推断配置有效性或自动retry。
 
@@ -107,7 +80,7 @@ Desktop只暴露平台中立`HOST`；本地线程或child JVM由Desktop平台私
 
 ## 8. Diagnose cutover
 
-Diagnose最终是普通trusted builtin attack Consumer，走同一安装目录、descriptor、dependency、extension/service、repository、Consumer UI、OperationRegistry、plugin-owned JNA/native、Payload/Finish、RunTransport、RunAttempt和logging adapter路径。Builtin差异只在seed/update/removal政策。
+Diagnose最终是普通trusted builtin attack Consumer，走同一安装目录、descriptor、dependency、extension/service、repository、Host运行页、OperationRegistry、plugin-owned JNA/native、Payload/Finish、RunTransport、RunAttempt和logging adapter路径。Builtin差异只在seed/update/removal政策。
 
 在全部replacement合同、Host caller migration、Android carrier测试及适用门通过前，`diagnostic-v1`保持唯一production runtime。最终只允许一次原子cutover，不保留v1/v2双production authority。
 
@@ -117,7 +90,7 @@ Diagnose最终是普通trusted builtin attack Consumer，走同一安装目录�
 
 H6必须等待：
 
-1. Tool/Middleware/Consumer、repository和Consumer UI的SDK exact contract完成作者自检、critic与用户认可；
+1. Tool/Provider/Consumer、适用repository和Host page/Consumer options的SDK exact contract完成作者自检、critic与用户认可；
 2. H3–H5受影响caller迁移设计明确且不留双API/双authority；
 3. RunTransport、Payload/Finish产品终态、RunAttempt和Android request/wire exact design完成；
 4. logging library完成真实兼容性研究并冻结最薄adapter边界；
@@ -142,7 +115,7 @@ H6必须等待：
 ## 11. 验收矩阵
 
 - Plugin/Module/Dependency/Extension/Service/State、builtin/external同路及活动generation retention；
-- Consumer完整Compose UI、Middleware嵌入、Tool无UI和统一i18n；
+- Host统一运行页、Provider source UI、Consumer options/modal slot、Tool无UI和统一i18n；
 - repository独占配置语义，Host只提供物理transaction，且无typed JSON第二authority；
 - package/import/extract/fork统一查询，AUTO/PINNED/warning/partial/failure分支符合第4节；
 - exact frozen closure、configuration/artifact files、Payload/Finish、locale/domain与loader order；

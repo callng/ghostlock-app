@@ -29,12 +29,21 @@ Package-backed resources, imports, Middleware results and user-edited forks SHAL
 
 ### Requirement: Preparation follows AUTO and PINNED semantics
 
-`AUTO` SHALL first select a compatible verified/preferred record for the exact target fingerprint. If no match exists, Host SHALL let the Consumer invoke compatible Middleware/Tool preparation. A complete valid result is committed, selected and continued; a complete result with warnings requires user confirmation; a recoverable partial is committed only as an attack-ineligible draft; total failure commits no normal record. `PINNED` SHALL resolve only the exact fixed ref and block when missing.
+For 43499 `AUTO`, the Host source flow SHALL first select a compatible verified/preferred record for the exact target fingerprint. If no match exists, Host SHALL offer compatible source Providers; Host SHALL not impose a universal preparation call. `PINNED` SHALL resolve only the exact fixed ref and block when missing.
 
 #### Scenario: Extraction returns a recoverable partial
 
 - **WHEN** required attack fields remain incomplete
 - **THEN** the repository may preserve a labeled draft for editing/export but the Consumer cannot execute it
+
+### Requirement: Host passes Provider output to its type owner
+
+A 43499 Provider SHALL return a typed Document to the Host source flow; Host SHALL pass it to its type owner repository without interpreting fields. Host SHALL obtain warning confirmation before repository commit. A complete valid result is committed and selected; a recoverable partial is committed only as an attack-ineligible draft; total failure commits no normal record.
+
+#### Scenario: Provider returns warnings
+
+- **WHEN** the 43499 Provider returns a complete Document with warnings
+- **THEN** Host requests confirmation before repository commit, and rejection publishes nothing.
 
 ### Requirement: Preparation and repository commits own finite resources
 

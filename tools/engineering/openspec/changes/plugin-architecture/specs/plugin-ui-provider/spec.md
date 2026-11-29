@@ -1,31 +1,31 @@
 ## ADDED Requirements
 
-### Requirement: Consumer owns responsive Compose UI
+### Requirement: Host owns the responsive run page
 
-Host SHALL provide a KMP Compose SDK and platform shell. Consumer plugins SHALL own their complete fields, validation, task flow and responsive layout for Android, Desktop or both. Host SHALL not render a plugin field schema.
+Host SHALL provide the KMP Compose run page with backend selection, Load Configuration source picker, existing/import entries, one Run button and the large runtime modal. Consumer SHALL provide options controls and optional modal content. Host SHALL not render a plugin field schema.
 
 #### Scenario: 43499 renders execution controls
 
-- **WHEN** CPU, attempts, configuration or progress changes
-- **THEN** its Consumer Compose page renders the state while Host supplies only platform context/controllers/components
+- **WHEN** the user selects 43499
+- **THEN** Host renders its CPU/attempt options within the shared run page while retaining the Run button and modal.
 
-### Requirement: Consumer-owned extension point binds Middleware
+### Requirement: Host source flow admits Provider UI
 
-A Consumer contract SHALL declare its compatible Middleware point. Provider plugins SHALL depend on that contract and contribute Middleware/data beans only to that exact point. Consumer code SHALL select and embed Middleware UI; Host SHALL not expose it as a top-level page or infer parent-child fields.
+Host SHALL list compatible source contributions by exact output type/domain. A selectable external source Provider SHALL normally supply its own Compose UI in the Host `Load Configuration` flow. Only auto-generated, core-hosted and Host builtin sources MAY omit custom UI. Consumer core SHALL not enumerate or embed Provider implementations.
 
-#### Scenario: 43499 provider is installed
+#### Scenario: 43499 Extractor Provider is installed
 
-- **WHEN** it contributes to the 43499 configuration point
-- **THEN** 43499 discovers and embeds it while unrelated Consumers cannot obtain it through their own points
+- **WHEN** its type contract and domain match the selected 43499 backend
+- **THEN** Host offers it in Load Configuration and opens its UI only when selected.
 
 ### Requirement: Tool exposes no UI
 
-Tool SHALL publish only functional Operations and necessary catalogs. A distribution requiring direct user interaction SHALL contribute separate Middleware and/or Consumer UI.
+Tool SHALL publish only functional Operations and necessary catalogs. A distribution requiring direct user interaction SHALL contribute a Provider source UI or Consumer options/modal content according to ownership.
 
 #### Scenario: Extractor accepts an external symbol request
 
-- **WHEN** a user needs to choose the input and export the result
-- **THEN** an accompanying Consumer/Middleware owns that Compose flow and invokes the UI-less Extractor Tool
+- **WHEN** a user chooses an Extractor source
+- **THEN** its Provider UI collects input and invokes the UI-free Extractor Tool.
 
 ### Requirement: Persistent plugin state follows plugin-owned semantics
 
@@ -42,14 +42,14 @@ Importable/extracted/shared/editable configuration SHALL use its type owner's re
 
 #### Scenario: Extractor produces a valid profile
 
-- **WHEN** Middleware accepts the result
+- **WHEN** Host receives the Provider result
 - **THEN** the owning repository serializes authoritative bytes and publishes one catalog record rather than storing the Document in plugin state
 
-### Requirement: Consumer UI can answer typed run decisions
+### Requirement: Host runtime modal can answer typed run decisions
 
-Attack Consumer UI SHALL observe correlated pending decisions and may show plugin-owned dialogs, progress and reusable filtered log components. Logs SHALL not be parsed as control state.
+Host runtime modal SHALL observe correlated pending decisions and may show plugin-contributed content, progress and filtered log components. Logs SHALL not be parsed as control state.
 
 #### Scenario: Retry threshold is reached
 
 - **WHEN** the worker asks whether to continue or cleanup-stop
-- **THEN** the Consumer returns one declared answer through its controller or the frozen fallback resolves it
+- **THEN** the Host modal returns one declared answer or the frozen fallback resolves it

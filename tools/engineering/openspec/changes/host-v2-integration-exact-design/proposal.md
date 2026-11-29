@@ -6,14 +6,14 @@
 
 - PluginInstaller解压到版本/target目录；filesystem是installed payload权威，registry/disabled为轻量状态。
 - 启动/reload构造固定PluginSet；更新/启停下次生效，不实现全局generation lease。
-- Host装载Compose extensions、services、persistent state和generated operation surfaces；Consumer自己组合严格匹配的Middleware UI，Custom Consumer只调用这些正式公开operation。
-- Configuration物理storage/catalog、Artifact与Middleware runner独立于PluginManager；configuration type owner注入CRUD、持久化、序列化、导入导出和编辑语义。
+- Host装载Compose extensions、services、persistent state和generated operation surfaces；Host source flow组合匹配的Provider UI，Custom Consumer只调用这些正式公开operation。
+- Configuration物理storage/catalog、Artifact与Host source session独立于PluginManager；configuration type owner注入CRUD、持久化、序列化、导入导出和编辑语义。
 - RunHost按攻击Consumer root operation装载，冻结单次run的request、configuration/artifact文件snapshots、Host Payload/Finish与精确plugin/module dependency closure；Shizuku使用PFD物化workspace。攻击与Custom调用同一RUN_SESSION operation runtime，但产品终态不等于primary Operation outcome。
 - App只抽最小KMP plugin shell；Diagnose最后单线cutover。
 - H3已把最小KMP plugin shell实现为现有`:plugin:host`内Android/JVM共用的`PluginUiHost`，复用PluginSet、exact contribution、UI_SESSION scope和PluginContext；未提前创建尚待另批设计的`:app:shared/:app:desktop`或迁移现有App页面。
 - H4已实现`PluginDataRuntime`、package projection、catalog/object storage与Preparation；其中物理storage/事务基础是迁移资产，Host-owned typed JSON CRUD/直接Document发布目标已被2026-11-28纠正取代。
 - H5已实现平台无关`HOST`、Android专用`SHIZUKU_SHELL`、snapshot/materializer、PluginRunRuntime、RunResources与OperationRegistry；closure/lifecycle基础保留，JSON ConfigurationSnapshot、primary Operation即产品终态及“不需要RunTransport”的目标被取代。
-- H6原exact design撤回。重设计必须保留现有Android App UID/Shizuku `IRunHost`物理生命周期与PFD workspace，同时加入轻量RunTransport控制面、Host Payload/Finish、Consumer Compose决策交互、durable RunAttempt和成熟logging library的跨进程adapter边界。
+- H6原exact design撤回。重设计必须保留现有Android App UID/Shizuku `IRunHost`物理生命周期与PFD workspace，同时加入轻量RunTransport控制面、Host Payload/Finish、Host modal决策交互、durable RunAttempt和成熟logging library的跨进程adapter边界。
 
 ## Impact
 

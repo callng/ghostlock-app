@@ -2,25 +2,25 @@
 
 ### Requirement: Host composes plugin-owned responsive UI
 
-Host SHALL provide the shared Compose theme, navigation, platform services, MessageRegistry and session controller. Consumer plugins SHALL own their complete responsive task pages for Android and/or Desktop; Host SHALL not interpret plugin fields or maintain a parallel form schema.
+Host SHALL provide the shared Compose theme, navigation, platform services, MessageRegistry and session controller. Host SHALL own the responsive run page, backend selection, Load Configuration source picker, existing/import entries, one Run button and large runtime modal. Consumers SHALL contribute options and optional modal content; Providers MAY contribute source UI. Host SHALL not interpret plugin fields.
 
 #### Scenario: Consumer supports Android and Desktop
 
 - **WHEN** both platform targets admit its UI module
 - **THEN** they compose the same plugin-owned UI contract with platform-specific Host adapters
 
-### Requirement: Consumer embeds compatible Middleware UI
+### Requirement: Host displays compatible source UI
 
-Each Consumer contract SHALL declare its compatible Middleware point. Consumer code SHALL query admitted matching contributions and choose their placement inside its own page. Middleware owned by another Consumer contract SHALL not be offered; Tool SHALL expose no UI.
+Host SHALL filter admitted source Providers by selected backend output type and domain. A selectable external source Provider SHALL normally contribute its own Compose UI to the Host Load Configuration flow; only auto-generated, core-hosted and Host builtin sources MAY omit custom UI. Consumer core SHALL not enumerate or embed Providers. Tool SHALL expose no UI.
 
-#### Scenario: 43499 needs CPU and profile selection
+#### Scenario: 43499 chooses Extractor
 
-- **WHEN** its task page is composed
-- **THEN** the 43499 Consumer renders execution settings and embeds only its compatible configuration Middleware UI
+- **WHEN** the user opens Load Configuration with no matching existing profile
+- **THEN** Host offers the compatible Extractor Provider source and renders its UI when selected.
 
-### Requirement: Consumer UI observes run state and decisions
+### Requirement: Host modal observes run state and decisions
 
-Host SHALL expose typed observable run phase/progress, one terminal, filtered log access and pending correlated decision requests to the owning Consumer UI session. The UI MAY render progress, log components and retry dialogs; log text SHALL not drive control flow.
+Host SHALL expose typed observable run phase/progress, one terminal, filtered log access and pending correlated decision requests to the Host runtime modal. The modal MAY render progress, log components and retry dialogs; log text SHALL not drive control flow.
 
 #### Scenario: User does not answer a retry prompt
 
@@ -47,9 +47,9 @@ Plugins SHALL own setting type, defaults, validation and Compose controls while 
 
 ### Requirement: H3 UI contracts are migration facts only
 
-The implemented H3 KMP shell, session owner, PluginContext and i18n mechanisms SHALL remain reusable. Backend/Custom top-level enumeration, Tool pages and fixed Host attack-result layout SHALL be atomically replaced by Consumer-owned UI and embedded Middleware before production H6.
+The implemented H3 KMP shell, session owner, PluginContext and i18n mechanisms SHALL remain reusable. Backend/Custom top-level enumeration, Tool pages and fixed Host attack-result layout SHALL be atomically replaced by Host-owned run page, Consumer options and Provider source UI before production H6.
 
-#### Scenario: H6 opens a task page
+#### Scenario: H6 opens the Host run page
 
 - **WHEN** production integration is requested
 - **THEN** it is blocked until the replacement UI exact design is approved

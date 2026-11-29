@@ -18,21 +18,17 @@
 
 这些机制可由H1/H2/H2.5/H5现有源码迁移复用，但旧业务bean和旧caller不能因此继续扩张。
 
-## 2. 当前业务角色和贡献
+## 2. 角色、页面与唯一运行输入
 
-业务角色只有：
+业务角色仍为Tool、Middleware、Consumer，但角色不决定页面owner。Host拥有统一运行页：backend/Consumer选择、`Load Configuration`行与source picker、existing/import入口、统一`Run`按钮及大型运行状态modal。攻击Consumer只贡献其运行选项UI（43499的CPU/尝试次数）、可选modal内容、带注解的root Operation；其Q字段生成配置/Artifact source slots；Tool无UI。用户可选择的外部source Provider必须在Host的`Load Configuration`流程贡献自己的Compose界面（如Extractor、未来在线源）；仅自动生成、core-hosted和Host builtin source可不提供自定义UI。Provider交付typed Document或受管Artifact，负责输出内容正确性；Host不从Consumer取得特殊context/coordinator，也不让core枚举或调用Provider。
 
-1. `Tool`：公开有限Operation及必要内容/算法目录，无UI；通用Extractor、编译器和工具链属于此类。
-2. `Middleware`：接收文件、设备信息、Document或用户选择，可调用Tool并产生Consumer接受的configuration。
-3. `Consumer`：完成一个用户任务并拥有完整Compose任务页；攻击、导出和Custom均是Consumer。
+每个逻辑Plugin仍是安装与生命周期单位，Content Module不是独立插件；`.glplugin.zip`仅为安装事务包。Host通过source point和声明的type/domain发现、准入Provider；Provider、通用Tool及data-only内容可独立分发。Consumer与Provider仅共享type contract，不形成Consumer→Provider实现依赖。
 
-Operation、Compose UI、native、resource、configuration repository和persistent state都是贡献，不是额外互斥插件种类。Provider是Consumer-owned extension point下的Middleware或data contribution，不是全局第四角色。
-
-逻辑Plugin仍是生命周期单位；Content Module不是可独立安装的子插件；`.glplugin.zip`只是可含一个或多个独立逻辑Plugin的ZIP安装事务包。需要独立更新、卸载、复用或被外部依赖的Tool、Provider/data-only内容必须保持独立逻辑Plugin。
+**唯一运行输入**是root Operation的单一typed request `Q`。配置、Artifact refs和执行选项均为`Q`的字段，Host只用KSP编码及ref collector提取并冻结它们；不保留`ConsumerLaunch`或`OperationInvocation`平行ref列表。`Load Configuration`阶段，Host可为Q中多个由generated request schema声明的source slot分别选择或生成输入；临时选择按slot identity关联，Consumer的窄`ConsumerInputAssembler<Q>`将该映射与options组装为`Q`。这些页面选择只是组装输入，不形成第二个运行引用权威。Provider产出、repository/Artifact提交及校验必须在用户点击`Run`前完成；Run只读取已完成的选项与引用，调用assembler构造Q，再由generated client校验。Run拒绝缺少必需字段、类型/owner/domain不符或DRAFT ref。Run worker用同一生成binder从冻结值还原`Q`并注入已预解码的Document后调用root `method(request)`；该形状保持现有KSP单参数接口，不另加Operation参数，也不让worker读取页面state。
 
 ## 3. Configuration repository合同边界
 
-每个configuration type owner必须贡献唯一repository，负责：
+需要持久结构化configuration的type owner必须贡献唯一repository，负责：
 
 - create/read/update/delete；
 - authoritative file bytes与Document的双向转换；
@@ -46,7 +42,7 @@ package-backed、用户导入、Middleware输出和编辑fork进入同一typed q
 最低选择语义已经确定：
 
 - `PINNED`只解析固定精确ref；缺失即阻断，不静默替换。
-- `AUTO`先选同一精确target fingerprint下verified/preferred记录；无匹配才调用兼容Middleware/Tool。
+- 43499的Host source flow使用`AUTO`时先选同一精确target fingerprint下verified/preferred记录；无匹配时展示兼容source。其它Consumer不被强制采用AUTO。
 - 完整有效结果保存、选择并继续；完整但有warning先确认；recoverable partial只保存为不可攻击draft；完全失败不创建正常记录。
 - last-known-success/preferred只可由同一精确target的持久合法terminal更新；panic、reboot或缺失terminal仅产生`ABRUPT_END_UNKNOWN`，不反推configuration有效性。
 
@@ -54,23 +50,21 @@ package-backed、用户导入、Middleware输出和编辑fork进入同一typed q
 
 ## 4. UI、state与i18n
 
-Host提供KMP Compose环境、navigation、platform adapters、统一MessageRegistry和session controller。Consumer拥有完整响应式任务页，并通过自己contract声明的point查询、选择位置和嵌入兼容Middleware UI；Host不解释父子字段或编排插件流水线。Tool没有UI；需要用户入口时由同一分发中的Middleware/Consumer贡献。
+Host提供KMP Compose统一运行页、source picker、configuration catalog、Run按钮、modal、navigation、MessageRegistry和平台adapter。Consumer options UI及可选modal内容是Host page的受控slot；Provider UI在Host source flow有独立session。Host协调选择与提交，插件仍拥有自身字段、校验及输出语义。Tool无UI；`PluginStateComponent<T>`保留插件setting的type/default/validation，Host只持久化。43499 CPU/尝试次数可进入`Q`，但不写入configuration文件，除非格式明确要求。
 
-普通CPU、重试次数等设置由插件拥有type/default/validation/UI，Host提供namespaced atomic persistence和observation；它们不成为第二份configuration authority。
-
-攻击Consumer UI可以组合配置选择、嵌套Middleware、progress、可复用日志组件和typed decision dialog。UI失联或响应超时不能让worker无限等待；确切超时和保守fallback在H6 exact design冻结。
+运行modal随run lease而非options/provider Composition存活；关闭或更新页面不会替已接受运行释放generation。pending decision、progress、terminal的exact UI消费合同留H6确定，不在SDK提前制造controller。
 
 ## 5. Operation、Extractor与Custom
 
 需要跨插件或被Custom调用的能力必须进入正式Operation surface；私有helper不通过反射自动公开。公开的核心攻击入口、NativeBinding、JNA-backed address read/write等均由提供者插件拥有实现和native生命周期。
 
-Extractor Tool额外发布`ExtractionCatalog`，列出stable content id、输入/输出type、algorithm id及完整OperationRef。Middleware和Custom调用同一operation implementation；目录不复制算法。
+Extractor Tool额外发布`ExtractionCatalog`，列出stable content id、输入/输出type、algorithm id及完整OperationRef。Provider和Custom调用同一operation implementation；目录不复制算法。
 
 Custom是消费Lua、JavaScript或WebUI输入的Consumer，只使用当前RunHost的OperationRegistry。`AllCompatible`冻结当前PluginSet在所选domain的兼容surfaces，`Explicit`只缩小closure，不是权限后门。Host不发布任意JVM reflection或脚本专用实现。
 
 ## 6. Attack Consumer与RunTransport边界
 
-攻击Consumer的root Operation可被Custom直接调用，但不单独等于GhostLock产品成功。Host冻结Consumer request、configuration/artifact文件snapshot、Payload/Finish和精确plugin/module closure；攻击协调器到达root execution point后执行Payload，并按公共合同执行Finish。
+攻击Consumer的root Operation可被Custom直接调用，但不单独等于GhostLock产品成功。Host冻结root Operation的单一typed request `Q`、其中引用的configuration/artifact文件snapshot、Payload/Finish和精确plugin/module closure；攻击协调器到达root execution point后执行Payload，并按公共合同执行Finish。
 
 `RunTransport`只承载取消/终止、correlated typed decision request/response、必要phase/progress和唯一terminal。配置/Artifact大字节走workspace/PFD，日志走日志adapter，不在Transport复制。
 
@@ -81,9 +75,9 @@ Host在危险entry前持久化`RunAttempt STARTED`。合法terminal必须在必�
 | 旧SDK目标 | 处置 |
 | --- | --- |
 | `Backend`、`PreparationTool`、`Extractor`、`Custom`互斥core bean种类 | 由Tool/Middleware/Consumer角色及普通贡献取代 |
-| Host顶层Backend/Custom UI与Tool页面 | 由Consumer完整UI、Consumer嵌入Middleware、Tool无UI取代 |
+| Host顶层Backend/Custom UI与Tool页面 | 由Host统一运行页、Provider source UI、Consumer options/modal slot、Tool无UI取代 |
 | Host `ConfigurationManager`统一typed JSON、generated serializer与通用CRUD | 由plugin-injected repository和file authority取代 |
-| Preparation直接把Document交给Host持久化 | Middleware先交给type repository序列化/提交后返回ref |
+| Preparation直接把Document交给Host持久化 | Provider产出typed Document或Artifact；Host交给type repository或ArtifactManager持久化并取得ref |
 | primary Operation outcome等于产品终态 | 由root Operation + Host Payload/Finish + cleanup共同终结取代 |
 | 无RunTransport、用结果/callback兼任控制 | 由轻量RunTransport控制面取代 |
 | Custom专用runtime/binding或反射后门 | 由普通Consumer + formal OperationRegistry取代 |
@@ -92,152 +86,78 @@ Host在危险entry前持久化`RunAttempt STARTED`。合法terminal必须在必�
 
 ## 8. Replacement exact contracts：设计边界
 
-本批只冻结SDK业务合同及H3–H5迁移闭包。它不冻结H6的AIDL值模型、Transport超时、Payload/Finish编排或RunAttempt数据库形状；这些仍由后继H6 exact design回答。这里仅保留`ConsumerLaunch`作为后继输入，不在当前SDK预造H6 controller或第二套运行器。
+本批只冻结SDK业务合同及H3–H5迁移闭包。它不冻结H6的AIDL值模型、Transport超时、Payload/Finish编排或RunAttempt数据库形状；这些仍由后继H6 exact design回答。这里仅保留Host从统一Run动作提交root typed request `Q`的边界，不在当前SDK预造H6 controller或第二套运行器。
 
 本次按CDA **EVOLUTION**处理。已核实当前App production没有v2 caller，只有Android ClassLoader instrumentation test；production仍走`diagnostic-v1`。因此最小安全迁移是一次破坏式替换未发布v2业务API，同时保留已工作的Plugin/Module/Extension/Service/Operation底座；双API、临时adapter或重写整个插件loader都没有真实消费者依据。跨进程Transport能力仍未知于本批实现，保持后继可逆决策而不提前冻结。
 
 角色采用IntelliJ式“descriptor + extension point + contribution”，不再给每个业务名词建立Host分派器：
 
 - **Tool没有core bean**。公开算法就是`ghostlock.operationSurface`；需要可发现目录时另贡献`ghostlock.extractionCatalog`。没有目录的编译器/工具链只发布Operation。
-- **Middleware没有全局core bean**。Consumer在自己的module声明一个或多个普通typed extension point，并在Consumer bean中列出这些point。Provider插件依赖Consumer的contract module，直接向该point贡献实现；其角色由这条贡献关系确定。
-- **Consumer有`ghostlock.consumer` core bean**，因为Host必须列出任务入口、打开Compose session并校验root Operation。
-- **configuration type与repository合并为`ghostlock.configurationRepository` core bean**。一个type只有一个owner和一个repository；不再并存Host `ConfigurationType` serializer与plugin repository两份权威。
+- **Middleware没有全局core bean**。SDK/Host声明并拥有`ghostlock.configurationSource` point；configuration type contract声明输出类型，供Provider依赖并用于source匹配。可选择的外部Provider贡献source factory及自己的UI，只有自动生成、core-hosted或Host builtin source可无UI。Host列出并打开兼容source，不由Consumer列举实现。
+- **Consumer有`ghostlock.consumer` core bean**，因为Host必须列出backend、校验root Operation、装配options/modal slot与唯一request binder。
+- **configuration type与repository合并为`ghostlock.configurationRepository` core bean**。需要耐久结构化配置的type只有一个owner和一个repository；不再并存Host `ConfigurationType` serializer与plugin repository两份权威。
 
 因此“Tool/Middleware/Consumer”是调用拓扑，不是安装时互斥枚举。一个逻辑Plugin或Content Module可以同时贡献多个角色；ZIP边界不改变registry调用规则。
+
+IntelliJ类比只用于检验职责：[Action](https://plugins.jetbrains.com/docs/intellij/plugin-actions.html)提供可由菜单、工具栏等触发的功能入口，不要求每项功能绑定同一种按钮；[Tool Window](https://plugins.jetbrains.com/docs/intellij/tool-windows.html)承载插件页面，不决定业务执行语义；[Extension Point](https://plugins.jetbrains.com/docs/intellij/plugin-extension-points.html)由需要扩展的插件定义、由依赖它的插件贡献实现；[Service](https://plugins.jetbrains.com/docs/intellij/plugin-services.html)封装可复用逻辑并由相应scope管理。因此43499 Consumer贡献options与root Operation，Host拥有统一运行页和source point；GhostLock的Android `IRunHost` prepare/start是跨进程资源生命周期，不等同业务prepare，不从类比导出新Action/ToolWindow框架。
 
 ## 9. 精确manifest bean
 
 ### 9.1 Host core points
 
-| point | `implementationClass` | core properties | cardinality/约束 |
-| --- | --- | --- | --- |
-| `ghostlock.consumer` | `ConsumerUiFactory` | `rootOperation: OperationRef`、`operationSurfaceIds: List<OperationSurfaceId>`、`middlewarePointIds: List<String>` | 每个extension一个任务入口；root必须属于列出的surface；point必须由同一Consumer module声明 |
-| `ghostlock.configurationRepository` | `ConfigurationRepositoryFactory` | `documentClass: String`、可选`editorFactoryClass: String` | extension id就是type local id；完整type id为`(ownerPluginId, extensionId)`；每个type唯一；editor必须同module所有 |
-| `ghostlock.extractionCatalog` | `ExtractionCatalog` | 无重复字段 | 可选；每项的Operation、输入/输出type在admission交叉验证 |
-| `ghostlock.configurationResource` | 无运行类 | `configurationTypeId`、`resourceId`、`displayNameKey` | package bytes只读投影到对应repository |
-| `ghostlock.artifactResource` | 无运行类 | 保留现有字段 | 继续由Artifact store投影 |
-| `ghostlock.operationSurface` | KSP生成dispatcher | 保留现有精确字段 | 继续沿用H2.5/H5 admission |
+| point | contribution | 精确职责 |
+| --- | --- | --- |
+| `ghostlock.consumer` | root `OperationRef`、Consumer input assembler、由Q生成的request-slot descriptors/binder、options UI factory、可选modal content factory | Host backend选择与Run装配；不列Provider或复制ref列表 |
+| `ghostlock.configurationRepository` | type owner factory、可选editor、明确选择的持久化实现 | 唯一type语义owner；仅耐久结构化配置需要 |
+| `ghostlock.configurationSource` | Host-owned source contribution point；type/domain/output kind/source kind、source factory及按source kind约束的Compose UI factory | Host source picker准入；Provider依赖共享type contract，不依赖或注册Consumer-owned point；Provider负责Document或Artifact正确性 |
+| `ghostlock.extractionCatalog` | 可选Tool目录 | 目录映射正式Operation |
+| `ghostlock.configurationResource` / `ghostlock.artifactResource` | package resource | Host builtin与data-only只读投影 |
+| `ghostlock.operationSurface` | KSP生成descriptor/dispatcher/client/binder | 单一typed `Q`与运行ref collector |
 
-删除`ghostlock.backend`、`ghostlock.preparationTool`、旧`ghostlock.extractor`、`ghostlock.customExecutor`、`ghostlock.configurationType`、`ghostlock.configurationImporter`与`ghostlock.configurationExporter`。导入、导出、CRUD、编辑和bytes转换都是repository的方法；Custom只是一个`ghostlock.consumer`贡献。
+删除旧Backend/Preparation/Extractor/Custom及Host typed JSON双authority。`ghostlock.configurationSource`是SDK/Host-owned point，Provider在自己的module contribution中注册source；Consumer bean不含source ids、Provider class或Provider调度方法，也不拥有source point。Provider依赖共享type contract，Host source point按精确输出type/artifact kind与domain过滤，并在exact PluginSet generation中构造source session；缺少type owner依赖、输出不匹配或domain不兼容的source拒绝准入。UI插件代码运行于主进程；攻击Operation及native在隔离worker装载，Host跨边界只传冻结编码值、ref和文件，不把Compose对象或主进程插件实例传入worker。受信插件可能误用进程内能力，此合同以准入、scope和运行隔离防止误接线，不宣称细粒度恶意代码沙箱。
 
-`ConsumerBean`不列Middleware实现，也不复制parent/provider依赖。其`middlewarePointIds`只是声明“这些普通EP属于本任务可嵌入区域”；真实兼容性由module dependency、point interface和extension admission共同证明。贡献者不依赖该Consumer contract module、实现类不满足point interface或point不在bean列表时，Host不得将其交给该Consumer UI。
-
-### 9.2 Consumer-owned Middleware point
-
-Consumer contract module声明普通EP，例如：
-
-```kotlin
-val PROFILE_SOURCE_POINT = ExtensionPointName(
-    "dev.ghostlock.cve43499.profileSource",
-    ProfileSource::class.java,
-)
-```
-
-`ProfileSource`继承SDK的`MiddlewareUiExtension`，其request/result方法由43499 contract module定义；SDK不强迫所有Middleware使用一个`Any`/`PluginValue`/通用流水线接口。Provider贡献标准`ExtensionModel(point, id, implementationClass, properties, order)`。这样43499 Provider不能串入98260，同时Provider仍可通过正式Operation调用通用Extractor Tool。
-
-Consumer bean列出的Middleware point是**session extension point**：沿用普通EP的descriptor、dependency、interface identity和order admission，但不进入普通`ExtensionArea`实例缓存。`PluginContext.extensions.extensions(point)`对这类point明确拒绝并指向`ConsumerMiddlewareArea`，Host内部descriptor view只返回exact entry、不构造实现。唯一构造入口是`ConsumerMiddlewareArea.open()`：它按exact contribution在父Consumer的UI_SESSION scope内构造一个`MiddlewareUiExtension`并登记为子session。因此同一declaration不存在PluginSet singleton与UI child两份实例权威。
-
-实现类由provider自己的session-scoped`PluginContext`构造；Consumer只通过共享contract interface看到它。接口类必须由Consumer contract module的loader定义，Provider loader只能通过required dependency解析该同一个`Class`，不得打包私有副本。
-
-## 10. Runtime API精确形状
-
-以下为source批的公开形状；命名可在实现时仅作不改变语义的Kotlin惯例微调，不得重新引入旧owner：
+### 9.2 运行与source精确形状
 
 ```kotlin
 interface ConfigurationDocument
+interface ConsumerOptions
 
-fun interface ConsumerUiFactory {
-    fun create(context: ConsumerUiContext): ConsumerUiSession
+sealed interface SelectedSourceInput {
+    data class Configuration(val ref: ConfigurationRef<*>) : SelectedSourceInput
+    data class Artifact(val ref: ArtifactRef) : SelectedSourceInput
 }
 
-interface ConsumerUiSession : AutoCloseable {
+interface ConfigurationSource<T : Any> : AutoCloseable {
+    suspend fun produce(): SourceResult<T>
+}
+
+sealed interface SourceResult<out T : Any> {
+    data class Complete<T : Any>(val value: T, val issues: List<ConfigurationIssue>) : SourceResult<T>
+    data class Partial<T : Any>(val value: T?, val issues: List<ConfigurationIssue>) : SourceResult<T>
+    data class Failed(val code: String, val message: String) : SourceResult<Nothing>
+    data object Cancelled : SourceResult<Nothing>
+}
+
+interface ConsumerOptionsSession : AutoCloseable {
     @Composable fun Content()
-    suspend fun buildLaunch(): ConsumerLaunchResult
+    fun options(): ConsumerOptions
 }
 
-interface MiddlewareUiExtension : AutoCloseable {
-    @Composable fun Content()
+@JvmInline value class RequestSlotId(val value: String) // generated from the root request schema
+
+interface ConsumerInputAssembler<Q : Any> {
+    fun build(sources: Map<RequestSlotId, SelectedSourceInput>, options: ConsumerOptions): Q
 }
 
-sealed interface ConsumerLaunchResult {
-    data class Ready(val launch: ConsumerLaunch) : ConsumerLaunchResult
-    data class Blocked(val code: String, val message: String) : ConsumerLaunchResult
-    data object Cancelled : ConsumerLaunchResult
-}
-
-data class ConsumerLaunch(
-    val rootCall: OperationCall,
-    val configurations: List<ConfigurationRef<*>>,
-    val artifacts: List<ArtifactRef>,
-    val executionDomain: ExecutionDomain,
-    val targetFingerprint: TargetFingerprint?,
-)
-
-interface ConsumerUiContext : PluginUiContext {
-    val repositories: ConfigurationRepositories
-    val artifacts: ArtifactManager
-    val operations: OperationExecutor
-    val middleware: ConsumerMiddlewareArea
-}
-
-interface OperationExecutor {
-    suspend fun <Q : Any, R : Any> execute(
-        client: OperationClient<Q, R>,
-        invocation: OperationInvocation<Q>,
-    ): TypedOperationResult<R>
-}
-
-data class OperationInvocation<Q : Any>(
-    val request: Q,
-    val executionDomain: ExecutionDomain,
-    val configurations: List<ConfigurationRef<*>>,
-    val artifacts: List<ArtifactRef>,
-)
-
-interface OperationClient<Q : Any, R : Any> {
-    val descriptor: OperationDescriptor
+interface RootRequestBinder<Q : Any> {
     fun encode(request: Q): EncodedOperationRequest
-    fun decode(result: OperationCallResult): TypedOperationResult<R>
-}
-
-sealed interface ConfigurationProductionResult<out T : ConfigurationDocument> {
-    data class Complete<T : ConfigurationDocument>(val document: T, val issues: List<ConfigurationIssue>) : ConfigurationProductionResult<T>
-    data class Partial<T : ConfigurationDocument>(val document: T?, val issues: List<ConfigurationIssue>) : ConfigurationProductionResult<T>
-    data class Failed(val code: String, val message: String) : ConfigurationProductionResult<Nothing>
-    data object Cancelled : ConfigurationProductionResult<Nothing>
+    fun hydrate(request: Q, resources: RunResources): Q
 }
 ```
 
-`ConsumerLaunch.rootCall.ref`必须等于Consumer bean的`rootOperation`；其domain必须同时被root Operation和当前平台支持。`buildLaunch()`只形成冻结输入候选，不执行攻击、不触发Payload、不创建Transport。
+`ConsumerInputAssembler<Q>`由Consumer实现并在bean中声明，且其`build`必须返回该root Operation声明的`Q`；`SelectedSourceInput`是Host按generated `RequestSlotId`选中的exact `ConfigurationRef`或`ArtifactRef`，不是任意Document。`@RequestSlot(id: String, required: Boolean = true, artifactKind: String = "")`标记在Q的配置/Artifact ref字段上；KSP仅从单个现有`@GhostLockOperation` request DTO及这些字段生成descriptor `requestSlots[]`。`ConfigurationRef<T>`字段的类型参数给出CONFIGURATION的精确type id；非泛型`ArtifactRef`字段须由非空`artifactKind`给出ARTIFACT的精确kind；标记给出slot id与required/optional，root Operation给出可执行domain。descriptor不由Consumer手写，也不新增第二个request形状、反射或通用生成pipeline。Admission验证slot id唯一、注解字段与生成descriptor一一对应、owner/type/kind/domain可解析；source仅在自身sourceKind、输出type/kind和domain匹配时才可选择。Load Configuration以生成slot id作key，只允许将匹配slot的已完成ref交给assembler。例如`Q(@RequestSlot(id="profile", required=true) val profile: ConfigurationRef<ProfileType>, @RequestSlot(id="symbols", required=false, artifactKind="symbols") val symbols: ArtifactRef?, val options: Options)`生成两个互不混淆的slot descriptor：`profile`为必需CONFIGURATION/ProfileType，`symbols`为可选ARTIFACT kind `symbols`，二者各自使用root Operation的可执行domain。Host先把ProfileType source/import提交结果存成profile ref，再把kind为`symbols`的既有或source生成managed Artifact存成symbols ref；两份完成选择以各自slot key交assembler，assembler组出同一个Q。KSP binder从Q编码并收集这两份ref，Host核对collector与Q、冻结对应bytes，RUN_SESSION按ref字段核验并预解码/绑定Document，最后仍由唯一dispatcher调用`method(request)`。缺必需profile时Run拒绝；缺可选symbols时Q按其可空字段规则构造；任何第二份run ref list均不存在。Provider产出和提交属于Load Configuration，Run只能消费已完成引用与选项，不得启动Provider、提取或下载。`RootRequestBinder`由KSP根据单个`@GhostLockOperation` request DTO生成；缺失/多余/owner不匹配在编码准入失败，不提供万能反射或UI state扫描。`encode`沿用现有`EncodedOperationRequest`唯一ref collector，Host对编码值与collector交叉校验，拒绝未收集或额外引用；没有`ConsumerLaunch.configurations/artifacts`或`OperationInvocation`第二列表。`hydrate`只在destination RUN_SESSION执行：先对冻结ref做type/revision/digest检查并由type owner的run decoder预解码，再填充`Q`中显式标注`@RunDocument(fromRef = "profile")`的派生字段；该字段不进入编码值和ref collector，编码端必须为空，且只能从指定ref导出；不改变方法的单参数签名。若DTO只有ref字段，则仍按ref传递且Operation显式从`RunResources`读取；binder不凭字段名猜测注入。`@RunDocument`字段要求同一个Q类有匹配的ConfigurationRef字段及可空Document字段，KSP验证owner/type并在目标端生成copy/constructor填充。KSP当前已强制单request参数，dispatcher生成的调用为`method(request)`；因此新增binder必须在该调用之前完成，而不能凭空要求第二个参数。类型/owner/编码/解码失败须在service/native构造前拒绝。
 
-`ConsumerMiddlewareArea`只做三件事：按当前Consumer bean列出的point返回有序typed entry；按exact ref在父UI_SESSION下构造该entry的`MiddlewareUiExtension`；登记/关闭子session。其公共形状是`entries(point): List<MiddlewareEntry<T>>`与`open(entry): MiddlewareHandle<T>`，其中`T : MiddlewareUiExtension`。Handle暴露typed `extension`及Host包装的Composable `Content()`，由包装层登记attachment；Host验证point、exact owner与Class identity。它不选择Provider、不解释request/result、不排列Compose，也不自动串联Tool。父Consumer关闭顺序固定为：detach全部Composition；停止/等待/关闭OperationExecutor children；关闭全部Middleware handle/实例；关闭Consumer session；关闭UI_SESSION services；最后释放PluginSet generation。
-
-Consumer/Middleware session自己持有Compose/StateFlow presentation state；`PluginUiContext`继续提供navigation，`PluginContext`继续提供messages/log sink，Host另提供无控制语义的可复用日志Composable。当前SDK没有pending decision、Transport、terminal或跨进程controller；H6确定真实消费者、correlation、timeout/fallback和生命周期后再正常扩展SDK。插件setting继续通过`PluginStateComponent<T>`；CPU、尝试次数等执行选项属于Consumer/Middleware setting或launch request，不写入configuration文件，除非对应配置格式本身明确包含该字段。
-
-`ConfigurationProductionResult`只是统一完成度/提交门槛，不是旧Preparation runner。Consumer-owned Middleware contract可以返回它或定义更窄的领域结果；只有`Complete`可进入READY commit，带warning的Complete先确认，`Partial`至多提交DRAFT，`Failed/Cancelled`零发布。
-
-`OperationExecutor`是父Consumer UI_SESSION拥有的有限调用入口，不是新的Tool/Preparation框架。其closure只能从该页面已经持有的exact PluginSet generation裁剪，不得重新读取installed selection或绑定新generation。每次`execute`冻结明确列出的refs、登记一个唯一child RUN_SESSION、等待唯一结果并逆序关闭；允许多个相互独立的并发调用。
-
-调用者协程取消只stop/await/close自己的child。父UI session开始关闭时executor原子停止接收新调用，对全部in-flight child请求stop并等待其terminal/cleanup，再关闭Middleware handle、Consumer session、UI_SESSION services并释放PluginSet generation。native忽略stop时不得假装closed或释放loader；session保持Closing/UNKNOWN并继续持有generation，后继H6只有在定义进程终止语义后才能缩短该等待。child cleanup failure聚合为UNKNOWN并继续关闭其他child；close后调用稳定拒绝。
-
-KSP为每个Operation同时生成destination dispatcher和source-side `OperationClient<Q,R>`。Client绑定完整OperationRef/request/success descriptor，编码request并在**发起页面的contract loader**中把`OperationValue`解码为`R`；Middleware不手写value codec。若Operation输出Configuration Document，该class必须同时实现`ConfigurationDocument`、满足现有Operation DTO algebra（包括`@Serializable`及支持字段），并由共享contract module定义，使Tool、Provider与repository看到同一个`Class`。malformed value、错误plugin/module owner或success type在进入repository前返回typed failure。Custom的动态脚本路径仍使用OperationValue，但不能成为typed Middleware的旁路实现。
-
-OperationExecutor不解释业务结果、不发布Document、不保存配置，也不拥有Tool UI。Middleware可以把它放进自己的Consumer-specific request/context后调用Extractor/编译器Operation；Custom在攻击run内仍直接使用同一OperationRegistry。
-
-配置管理页面需要结构化编辑时，由repository bean的可选`editorFactoryClass`提供：
-
-```kotlin
-fun interface ConfigurationEditorFactory<T : ConfigurationDocument> {
-    fun create(context: ConfigurationEditorContext<T>): ConfigurationEditorSession<T>
-}
-
-interface ConfigurationEditorSession<T : ConfigurationDocument> : AutoCloseable {
-    @Composable fun Content()
-    suspend fun document(): T
-}
-```
-
-Host只托管Composition、精确ref、repository和保存动作；字段、校验提示与布局全部属于type owner。Editor提交仍调用同一repository `update/fork`，不直接写storage。
+Host `Load Configuration`流程按KSP生成的`requestSlots[]`分别取得已完成输入：选择existing/import，或运行用户选择的Provider source，完成type repository提交（Document）或ArtifactManager保存（Artifact）。普通可选择的外部Provider必须声明`sourceKind=EXTERNAL_PROVIDER`并贡献自己的Compose factory；只有自动生成source、Host/core拥有的source及Host builtin source可免自定义UI。Admission以可信owner来源验证`CORE_HOSTED`及`HOST_BUILTIN`声明，普通插件不得自我标记为Host来源。warning确认、partial DRAFT、失败零发布依照type合同处理；Artifact输出由Provider确保内容正确，Host只管受控文件与digest。用户点击`Run`后，Host只读取已完成的slot引用与Consumer options，调用Consumer assembler构造并校验`Q`，冻结其ref collector所得资源与bytes、exact closure、Payload/Finish及locale/domain；Run不得启动Provider生产、提取或下载。source session关闭逆序释放其UI/Operation children；运行已接受后由独立run lease持有generation与资源。Host物理`IRunHost.prepare`保留其跨进程资源准备意义，不出现通用插件业务prepare。
 
 ## 11. Configuration repository与Host storage primitives
 
@@ -313,7 +233,11 @@ Common envelope只保存跨插件必须一致的字段：type/ref、revision/dig
 - `Rejected(issues)`：零发布；
 - `Failed(code, message)`：staging回收、零发布。
 
-Middleware不得把Document直接塞给Host catalog。完整结果调用repository `create()`；recoverable partial只能以`DRAFT`提交；total failure不调用repository。warning确认发生在commit前，用户拒绝即零发布。Repository抛出异常等同`Failed`，不得留下正常record。
+43499 Provider把typed Document交给Host source coordinator；Host不解释Document字段，而调用其type owner repository完成校验、warning确认后的commit并取得ref。recoverable partial只能以`DRAFT`提交；total failure不调用repository。用户拒绝warning即零发布。Repository抛出异常等同`Failed`，不得留下正常record。
+
+43499调用链：Host页面选择43499 backend和`AUTO`，以exact target fingerprint查询type repository。若无READY候选，Host source picker列出同type/domain的Extractor Provider；Provider在自己的Compose UI取得输入，调用通用Extractor Tool Operation，返回`Complete(ProfileDocument, issues)`。Host把Document交给43499 repository做格式验证、编码、原子保存；warning先显示确认，partial只作DRAFT，failed/cancelled零发布。Host按generated request-slot identity记录每个已完成选择；profile `ConfigurationRef`与该root Q schema声明的任何其它配置/Artifact slot分别关联，交Consumer assembler与options合成Q，不压成单个source参数或另存运行引用表。Provider产出与提交须在Run前完成。点击Run后Host仅校验并冻结Q的generated collector所得refs/bytes、exact closure、Payload/Finish，再持有独立run lease；worker在RUN_SESSION先用同一repository的decoder预解码，再hydrate Q，最后由dispatcher调用`method(request)`；43499 Kotlin/JNA/native到达root点后走Payload/Finish。UI可关闭而run lease继续到terminal/UNKNOWN disposition及cleanup。未来在线Provider走同一source/result/commit边界；用户导入走Host picker与repository.import，不经过Extractor；无需source UI的builtin/自动生成可直接产出。Provider失败无配置；warning拒绝零发布；DRAFT不可攻击；危险entry后设备消失仅`ABRUPT_END_UNKNOWN`。
+
+43284路径：当前build-time `.incbin` KO仍嵌在native，不由Host冻结为外部`ArtifactRef`。仅另行批准未来外部KO迁移时，才在Load Configuration由Provider产出受管Artifact、Host校验type/digest并提交ArtifactRef供Q使用；不要求KO变成`ByteArray`或`ConfigurationDocument`，也不让43499的AUTO、warning或Provider流程强加到43284。实际43284 Payload/Finish和设备结果仍按其真实caller及后继H6/真机门验证。
 
 ## 12. Selection精确语义
 
@@ -333,7 +257,7 @@ sealed interface ConfigurationSelectionResult<out T : ConfigurationDocument> {
 
 `PINNED`只校验exact ref的type、revision、digest和availability；任一不符返回`Blocked`，不得查询替代项。
 
-`setPreferred`以`(type, exact target fingerprint)`为selection key并要求expected revision；一次transaction至多保留一个preferred ref，也可以显式清空。冲突返回当前selection且零修改。PINNED ref/run mode属于Consumer setting或launch request，不借preferred字段伪装；preferred只影响AUTO。
+`setPreferred`以`(type, exact target fingerprint)`为selection key并要求expected revision；一次transaction至多保留一个preferred ref，也可以显式清空。冲突返回当前selection且零修改。PINNED ref/run mode属于Host页面状态或root `Q`，不借preferred字段伪装；preferred只影响AUTO。
 
 `AUTO`只考虑`READY`、available、同type、exact target fingerprint的record。Repository按以下公共tuple降序排列：
 
@@ -343,7 +267,7 @@ sealed interface ConfigurationSelectionResult<out T : ConfigurationDocument> {
 4. revision更新时间；
 5. record id只用于稳定显示，不用来偷偷决定语义平局。
 
-前四项仍完全相同则返回`NeedsChoice`；没有候选返回`NoCandidate`。Consumer随后只通过自己的`ConsumerMiddlewareArea`查询、展示并嵌入已声明point的兼容Middleware；Repository和Host都不对全局Provider猜测或返回另一Consumer的贡献。
+前四项仍完全相同则返回`NeedsChoice`；没有候选返回`NoCandidate`。仅43499的Host AUTO flow在无候选时查询同type/domain的source contributions；其它backend可直接使用其必需输入。Repository不自行选择Provider；Host只按声明过滤并展示，不解释Provider内部算法。
 
 只有同一exact target的durable legal terminal可以事务性更新last-success/preferred。`STARTED`无terminal、panic、reboot、worker/process death保持`ABRUPT_END_UNKNOWN`，不降低verification、不自动重试、不删除record。
 
@@ -365,15 +289,15 @@ data class ExtractionEntry(
 )
 ```
 
-admission要求catalog class属于声明module，entry id在该catalog内唯一，Operation属于同一插件已admit surface，request/success类型与entry一致，输出repository在dependency closure可见。对typed Middleware，KSP生成的source client及其request/result owner也必须在Consumer固定generation内可见；不同source/destination loader的round-trip是准入测试。Catalog仅公开目录，不复制算法；Middleware和Custom都到达同一个OperationRegistry/dispatcher，前者使用typed client，后者使用受同一descriptor约束的dynamic value路径。
+admission要求catalog class属于声明module，entry id在该catalog内唯一，Operation属于同一插件已admit surface，request/success类型与entry一致，输出repository在dependency closure可见。对typed Provider，KSP生成的source client及其request/result owner也必须在Host固定generation内可见；不同source/destination loader的round-trip是准入测试。Catalog仅公开目录，不复制算法；Provider和Custom都到达同一个OperationRegistry/dispatcher，前者使用typed client，后者使用受同一descriptor约束的dynamic value路径。
 
-Custom插件仍贡献普通Consumer UI和root Operation。脚本解释器可在其RUN_SESSION service中把Lua/JavaScript/WebUI动作映射到当前冻结的OperationRegistry；底层NativeBinding/JNA函数只有显式标为Operation后才能调用。没有reflection扫描、脚本专用binding或Host native后门。
+Custom插件贡献Consumer options及root Operation；Host仍拥有运行页。脚本解释器可在其RUN_SESSION service中把Lua/JavaScript/WebUI动作映射到当前冻结的OperationRegistry；底层NativeBinding/JNA函数只有显式标为Operation后才能调用。没有reflection扫描、脚本专用binding或Host native后门。
 
 ## 14. Loader、scope与失败隔离
 
 - repository factory属于其声明module；它在主Host PLUGIN scope构造具有storage/catalog能力的repository，在run destination以同一贡献身份构造只有frozen decode能力的RUN_SESSION decoder。两种context不可互换，均不得泄漏Document或Class到下一generation。
-- Consumer factory由exact extension identity打开；Consumer/Middleware UI对象属于一个UI_SESSION。已打开页面在更新安装后继续使用旧PluginSet，关闭后才允许新generation回收。
-- `ServiceScope.PREPARATION_SESSION`随整套Preparation API删除；Middleware不获得一套平行执行scope，UI使用父`UI_SESSION`，算法执行使用普通`RUN_SESSION` Operation。
+- Host运行页从exact extension identity装配Consumer options与Provider source UI session。已打开页面在更新安装后继续使用旧PluginSet；已接受run另持有独立lease。
+- `ServiceScope.PREPARATION_SESSION`随整套Preparation API删除；Provider UI属于Host source `UI_SESSION`，算法执行使用普通child `RUN_SESSION` Operation。
 - Operation implementation和native binding仍是RUN_SESSION；同一run内Custom/Consumer调用同一实例。PluginPaths只返回声明module的verified native path。
 - required module的consumer/repository/contract admission失败使依赖闭包不可用；optional module失败整fragment隔离。Repository不可用时，依赖该type的Consumer不进入任务列表，不能用空manager继续。
 - Compose、Middleware或repository异常以exact plugin/module/extension/type记录到统一日志。关闭顺序中的异常聚合报告，但不得跳过剩余owner关闭。
@@ -387,13 +311,13 @@ source实施必须在一个可构建批次内完成下列闭包，不保留adapt
 | `BackendExtensionBeanModel` / `CustomExecutorBeanModel` | `ConsumerExtensionBeanModel`；Custom fixture改为Consumer |
 | `PreparationToolBeanModel` / `ExtractorBeanModel` | consumer-owned typed EP + optional `ExtractionCatalogBeanModel` |
 | `ConfigurationTypeBeanModel` + importer/exporter beans | 唯一`ConfigurationRepositoryBeanModel` |
-| `BackendUi*` / `CustomUi*` /两种draft | `ConsumerUi*` + `ConsumerLaunchResult` |
-| `PluginUiContext.configurations/preparations` | `repositories/middleware/controller`；Artifact保留 |
+| `BackendUi*` / `CustomUi*` /两种draft | Host统一运行页 + Consumer options/modal slot + Provider source UI |
+| `PluginUiContext.configurations/preparations` | Host source coordinator/type repository/ArtifactManager；插件UI取窄context |
 | `ConfigurationManagerImpl` generated serializer/typed JSON | repository admission + Host `ConfigurationStorage` primitives |
-| `PreparationRunner` / `PreparationManager` | 删除；具体Middleware通过consumer contract调用Tool并提交repository |
+| `PreparationRunner` / `PreparationManager` | 删除；Host source flow调用Provider/Tool并经type repository或ArtifactManager提交 |
 | `FrozenRunResources.configuration()` Host反序列化 | freeze authoritative bytes；destination由同一repository factory的RUN_SESSION decoder解码，H6再冻结跨进程carrier |
 | manifest schema、semantic validator、core point常量 | 同批替换并拒绝旧point |
-| cached ordinary Extension instance用于UI | `ConsumerMiddlewareArea`按exact contribution在父`UI_SESSION`重建并跟踪`MiddlewareUiExtension` |
+| cached ordinary Extension instance用于UI | Host按exact source/Consumer UI贡献构造独立session并跟踪Composition |
 | API dumps、KSP fixtures、testkit、sample manifests、Host tests | 同批更新到replacement；不保留旧ABI测试 |
 
 `ArtifactManager`、Operation KSP/dispatcher、ExtensionArea、ServiceContainer、PluginState、MessageRegistry、module loaders和PluginSet lease原样复用，除非实现新合同所需的最小签名变化。Android AIDL、production Diagnose、Payload/Finish与Transport不在这个source批偷跑。
@@ -407,12 +331,12 @@ source实施必须在一个可构建批次内完成下列闭包，不保留adapt
 - KSP/operation test：Extractor catalog和Custom均到达同一dispatcher；
 - typed Operation client test：不同source/destination loader下request/result round-trip，malformed/owner/success-type mismatch在repository前拒绝；
 - repository test：exact-byte import、decode新对象、create/update/fork/delete、CAS冲突、package projection、uninstall retention、draft和零发布失败；主repository与destination decoder对同bytes round-trip一致，run context无法取得live storage/catalog/picker；
-- UI test：Consumer嵌入Middleware、exact identity、Composition detach和子session关闭顺序；
-- executor test：只裁剪父generation、update期间不重绑、并发execute、caller cancel、UI close race、native不响应保留generation及cleanup failure；
-- Host integration：无repository时Consumer隔离，AUTO/PINNED四分支，固定PluginSet更新不重绑。
+- UI test：Host source picker、Consumer options/modal slot、exact identity、Composition detach和source session关闭顺序；
+- executor test：只裁剪Host source generation、update期间不重绑、并发execute、caller cancel、UI close race、native不响应保留generation及cleanup failure；
+- Host integration：需结构化配置却无repository时backend隔离，43499 AUTO/PINNED及source分支、统一Run拒绝/冻结、单一Q与ref collector一致、固定PluginSet更新不重绑。
 
 ### 后继H6批
 
 H6另行精确定义Frozen run、Payload/Finish、RunAttempt、RunTransport的值模型、single-terminal、UI decision timeout/fallback、Android PFD/AIDL carrier和Desktop HOST实现；随后才允许AVD和真机门禁。SDK设计批准不等于这些后继合同或production source获批。
 
-本文件完成作者自检、独立critic和用户认可后，只开放上述SDK source批；H6 source、AIDL cutover、Diagnose v2、AVD和真机继续`NOT_RUN`。
+本文件经本轮作者自检、独立critic和用户认可后，才开放上述SDK source批；H6 source、AIDL cutover、Diagnose v2、AVD和真机继续`NOT_RUN`。
