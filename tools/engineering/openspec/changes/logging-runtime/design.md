@@ -8,6 +8,38 @@
 
 来源：`043fdf6a:tools/engineering/.beads/issues.jsonl`；保留语义代号和原锚点。本文中的历史进度/门结果文字仅是其具名输入的沿革，当前状态从proposal列出的Beads读取。旧机制由正文已注明的后继差异取代；基线不重新授权实施。
 
+<a id="logging-library-migration-draft"></a>
+
+## P-LOG-X-001/后继设计草案：成熟库与首批纵向验证（待用户确认方向）
+
+**状态与来源**：2026-11-28 用户已裁定不再把自研 `LogHub` 升级为通用 logging framework，而以成熟库和 GhostLock 必需 adapter 承接未来 Host、plugin、native、shell、UI 的日志。下述 Kermit 选型、首批范围和验证方法是 2026-12-02 作者建议，尚非用户批准、独立审查结论或 production 实施授权；本节不改变上文已实现 v3、`gl-f47` 的真机欠账及 Beads 进度。基线源码 commit `9fffc7a9`，当前消费点见 `RunSessionCoordinator.acceptPrepared`、`LogHub.start/attachConnector/complete/filePrefix`、`AndroidLogSinkFactory`、`LogDocumentFormatter` 与 `RunPage`。
+
+### 已定边界与真实调用链
+
+`RunSessionCoordinator.start(command)` 冻结 admission、settings、Payload/Finish，准备 `RunDispatchLease`；`acceptPrepared` 用 lease identity 和偏好生成 `LogSinkRequest`，预建但不打开 private/可选 MediaStore sink，再调用 `LogHub.start(context, request, sinks, lease::close) { attach -> lease.dispatch(attach) }`。返回 false 或抛错时 coordinator 关闭 lease；接受后 `LogHub` 承担唯一 active slot、执行 Job、`lease::close` 的 exactly-once 完成回调、取消与 connector drain，并在报告摘要和 End 入队后释放 slot。`RunSessionPort.state` 经 `RunSessionCoordinator` 从 `LogHub.state` 供 ViewModel/两套 Compose 页面读取。分享/诊断从 `filePrefix()` 的有序 barrier 或 terminal drain 取得稳定 private-file 前缀。
+
+因此库只接管**日志记录入口与处理能力**；它不能凭 logger API 承接 run admission、lease/Job 生命周期、typed `RunReport`、产品成功、`RunSessionState`、文件 barrier 或 sink 故障终结。首批保留这些现行 owner 和行为，具体何时/是否从 `LogHub` 抽离 run owner 属后继设计，不以替换 logger 为理由删除。`LogConnector` 当前负责 Kotlin、FD、App/Shizuku RunHost source 的完整性、drain 和关闭；跨进程 transport sequence 只检查 source 前缀，不能由库时间戳重排。`RunReport` 的九条摘要仍是按阈值过滤的普通 Info 记录，typed report 仍是结果 authority。
+
+现有 `LogHub` 的 raw/processed FIFO、commitId、统一阈值与格式化、UI/private/MediaStore 独立 sink queue、首个 sink 失败锁存、旧 token 隔离，都是当前可观察合同的实施基线。替换内部机制需要逐项证明等价，不能假定 Kermit 的 writer、formatter 或异步行为自动提供它们。`GLLOG2` 的 header/entry/session/end 语法、escape、UTF-8/LF、源和级别、private 与 MediaStore 逐字节一致、private 前缀 barrier、失败时 partial/first-warning、慢 sink 不拖住其它 sink、UI clear 仅清 UI、>10 MiB 累计流与既有真机门均保留。Kermit 自带 rolling/file writer 不作为 `GLLOG2`、private file 或 MediaStore 的替代 owner。
+
+### 作者建议的直接方案与首批范围
+
+先验证 Kermit：其 Kotlin Multiplatform/Android/JVM 使用面和可定制 `LogWriter` 能让同一 Kotlin 记录入口接 Android 与 Desktop，并有机会把事件交给 GhostLock 现有格式和 sink。相比引入 SLF4J + Android Logback backend，这一选择暂时少一层 binding/backend 配置与 plugin ClassLoader 绑定问题；这只是适配成本假设，**不是** Android、独立 ClassLoader、跨进程、native/shell 全链路已兼容的证据。Kermit 版本、依赖许可、Android 最低版本/JVM 目标、plugin loader 隔离和实际回调语义须在 spike 中核实；不在本草案冻结版本。
+
+首批只验证一个真实纵向切片：正常 App Diagnose run 的 `PluginBackendFlow.Context.emit(origin, level, message)` 经候选库记录入口和具备本次 run identity 的 GhostLock 桥接 writer 转为 `LogDraft`，随后走现有 `BackendFlowInput.logs`/`KotlinLogConnector`、RunHost typed transport、应用 raw acceptance/阈值/commit/`LogDocumentFormatter`，进入 UI/private/启用时 MediaStore。桥接必须逐条保留调用方给出的 origin/level/message；Kermit 若先按自身默认阈值丢弃记录，就会改变现有冻结阈值的唯一权威，spike 必须验证可关闭该预过滤或无损取回记录。桥接只转换库事件，不再建一套 queue、排序、session 状态机或文件 writer；现行 `LogHub` 的其余 owner 暂留。实验从现有 run 入口启动，不增加实验 CLI 旗标或旁路；仅服务 spike 的依赖和桥接在本批完成取舍时处理，不把实验物留为 product 接口。设计阶段只提交本草案；spike 的生产代码、依赖和测试须先过原 L 级设计审查与用户批准。
+
+本批拟改文件只限 `app/build.gradle.kts` 的依赖、`PluginBackendFlow.kt` 的实际日志入口、一个紧邻该入口的桥接实现及相应现有 unit/AndroidTest，必要时更新当前 UML 的已实现视点。`LogHub.kt`、`LogDocumentFormatter.kt`、`AndroidLogSinkFactory.kt`、`RunSessionCoordinator.kt`、plugin API 和 wire 暂无生产改动；若 spike 发现必须修改它们，先在本设计补出实际 caller、行为差异和验证范围，再过原审查/批准门。这里的逐文件范围是待批实施草案，不是批准状态。
+
+首批不修改 RunHost wire、FD/shell grammar、native ABI、plugin SDK、H6 尚未实现的跨进程接口、已批准的 sink/格式合同或最终产品验收定义。后续在首批结果成立后，按真实 caller 逐个评估 plugin ClassLoader context、App/Shizuku cross-process adapter、native/shell source、Compose log view 与 Logcat；各自保留目前的 source 完整性和资源 owner，不把“统一 API”误当成单进程内可以读取全部日志。Desktop 只验证候选依赖与最小记录入口能否运行；不为尚无 caller 的 Desktop 产品路径预造 UI 或导出合同。
+
+### 可观察判据、退出条件与具名未知
+
+首批观察现有 `RunSessionPort.start` 返回 accepted 后的一次 Diagnose：记录有正确 origin/level/run 归属，仍由 raw acceptance 分配连续 commitId；Warn 阈值下 Info 摘要在 UI/private/MediaStore 均不存在而 typed report 和 phase 不变；UI clear 不改文件；private barrier 给出已 flush 的准确长度，private 与 MediaStore 成功产物逐字节相同。用现有故障注入/受控 sink 覆盖拒绝 run 零平台 I/O 且 lease 关闭、取消及 connector incomplete 后唯一终结、首个 sink 失败仅警告且不改产品结果、MediaStore 阻塞时 UI/private terminal 可完成、旧 token 迟到不污染新 run。记录候选库版本、依赖解析、调用入口与实际输出；这些是选型 spike 判据，不预报 PASS。适用的 unit/architecture、Android App Diagnose 与原 `gl-f47` 真机 automatic export 门按原阶段执行；首批 spike 的 Android 证据不能关闭 `gl-f47`，也不能证明 root 产品成功。
+
+若 Kermit 无法在目标 Android/JVM 构建中稳定解析，不能保留原始 source/level/run context 或需再造同等规模的 queue、格式、生命周期框架才能维持上述合同，则停止 Kermit 迁移并以该具体失败重新比较 SLF4J/Android backend 或保留现有入口的更窄方案；不通过修改验收或静默降级过门。若首批切片可行而 plugin ClassLoader、跨进程独立 logger、native/shell 尚未验证，只准继续下一批设计，不宣布总体库迁移完成；后继若在实际 plugin loader 边界失败，同样触发重新选型。
+
+**待核实问题**：Kermit `LogWriter` 对并发调用、异常、过滤与 ClassLoader 卸载的实际语义；Android 与 Desktop 目标上的二进制/许可可用性；真实 plugin 是否允许共享同一 logger 实例及上下文；跨进程 context 由现有哪一个已批准 wire 字段承载。前两项由依赖检查和 spike 解决，后两项在相应 caller/合同成熟时再决定；不得为 H6 预造 wire。若任何解法要求改变用户可见的顺序、文件字节、失败提示或现行 owner，先呈现该差异请求用户裁定。
+
 ## Decisions
 
 <a id="record-gl-s7q"></a>
