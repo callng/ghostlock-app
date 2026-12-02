@@ -56,11 +56,12 @@
 
 <a id="agents-review"></a>
 
-## 7. 设计与规划审查岗 design-critic（2026-10-07 用户裁定 · 强制）
+## 7. 独立审查：按计划或代码选入口
 
-- **非作者、只读、同岗固定成员**；不写文件、不跑门禁。权威序：守则 > AGENTS > engineering-standards/design-philosophy > analysis。
-- **触发**：新 L 级设计定稿，或实质改变已批准目标/范围、合同、owner/生命周期、失败语义、成功/验收判据，含审核/门禁原则修订。按已批准设计实施、进度/证据补录、格式/代号/链接机械修订不触发；实施偏离只审差异，普通代码评审与适用测试照常。
-- **任务入口**：按上述条件触发时，Lead 委派既有非作者 critic 主动读取并使用 [ghostlock-design-critic](/tools/engineering/skills/ghostlock-design-critic/SKILL.md)，无需用户另行指定。审查与关闭按 [审查原则 §3](/docs/development/design-review-principles.md#review-execution)：独立判断，critic 已指定且原条件明确的机械修复由 Lead 核对，其余定点复审；**阻断未按原条件关闭不得过对应 gate**，不无条件追加最终 PASS。
+- **计划审查（design-critic）：非作者、只读、同岗固定成员**；不写文件、不跑门禁。权威序：守则 > AGENTS > engineering-standards/design-philosophy > analysis。
+- **计划审查触发**：新 L 级设计定稿，或实质改变已批准目标/范围、合同、owner/生命周期、失败语义、成功/验收判据，含审核/门禁原则修订。按已批准设计实施、进度/证据补录、格式/代号/链接机械修订不触发；实施偏离只审差异，普通代码评审与适用测试照常。
+- **计划审查入口**：按上述条件触发时，Lead 委派既有非作者 critic 主动读取并使用 [ghostlock-design-critic](/tools/engineering/skills/ghostlock-design-critic/SKILL.md)，无需用户另行指定。审查与关闭按 [审查原则 §3](/docs/development/design-review-principles.md#review-execution)：独立判断，critic 已指定且原条件明确的机械修复由 Lead 核对，其余定点复审；**阻断未按原条件关闭不得过对应 gate**，不无条件追加最终 PASS。
+- **编码审查入口**：审实际代码或测试差异时，委派非作者使用 [ghostlock-code-review](/tools/engineering/skills/ghostlock-code-review/SKILL.md)。沿用[主库非作者复核要求](/docs/development/engineering-standards.md#engineering-commits)，不把两种审查串成每批必走的两道门。
 
 <a id="agents-gates"></a>
 
