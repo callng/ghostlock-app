@@ -10,9 +10,11 @@
 
 <a id="logging-library-migration-draft"></a>
 
-## P-LOG-X-001/后继设计草案：成熟库与首批纵向验证（待用户确认方向）
+## P-LOG-X-001/后继设计草案：组件 logger 与 Kermit 汇入
 
-**状态与来源**：2026-11-28 用户已裁定不再把自研 `LogHub` 升级为通用 logging framework，而以成熟库和 GhostLock 必需 adapter 承接未来 Host、plugin、native、shell、UI 的日志。下述 Kermit 选型、首批范围和验证方法是 2026-12-02 作者建议，尚非用户批准、独立审查结论或 production 实施授权；本节不改变上文已实现 v3、`gl-f47` 的真机欠账及 Beads 进度。基线源码 commit `9fffc7a9`，当前消费点见 `RunSessionCoordinator.acceptPrepared`、`LogHub.start/attachConnector/complete/filePrefix`、`AndroidLogSinkFactory`、`LogDocumentFormatter` 与 `RunPage`。
+**状态与来源**：2026-11-28 用户已裁定不再把自研 `LogHub` 升级为通用 logging framework。2026-12-02 用户方向为不同组件各自有 logger 并统一汇入 Kermit；插件内部拆分 JVM logger 与专供 native 回调的 logger 是建议，尚非强制要求。Kermit 兼容性尚未验证。下游持久化、UI、IPC、顺序及 sink 处理均未决定。本方向不删除当前 `LogHub`、`GLLOG2` 或 MediaStore 能力，不授权生产实现。
+
+此前作者提出的 App Diagnose 纵向 spike 不再是当前已定实施范围；下方“作者建议的直接方案与首批范围”及其判据、退出条件仅保留为已被本次裁定取代的建议记录，不得视为当前选型验证计划或实施授权。任何后续具体实现范围仍须另行设计并按既有门禁处理。本节不改变上文已实现 v3、`gl-f47` 的真机欠账及 Beads 进度。基线源码 commit `9fffc7a9`，当前消费点见 `RunSessionCoordinator.acceptPrepared`、`LogHub.start/attachConnector/complete/filePrefix`、`AndroidLogSinkFactory`、`LogDocumentFormatter` 与 `RunPage`。
 
 ### 已定边界与真实调用链
 
@@ -22,7 +24,7 @@
 
 现有 `LogHub` 的 raw/processed FIFO、commitId、统一阈值与格式化、UI/private/MediaStore 独立 sink queue、首个 sink 失败锁存、旧 token 隔离，都是当前可观察合同的实施基线。替换内部机制需要逐项证明等价，不能假定 Kermit 的 writer、formatter 或异步行为自动提供它们。`GLLOG2` 的 header/entry/session/end 语法、escape、UTF-8/LF、源和级别、private 与 MediaStore 逐字节一致、private 前缀 barrier、失败时 partial/first-warning、慢 sink 不拖住其它 sink、UI clear 仅清 UI、>10 MiB 累计流与既有真机门均保留。Kermit 自带 rolling/file writer 不作为 `GLLOG2`、private file 或 MediaStore 的替代 owner。
 
-### 作者建议的直接方案与首批范围
+### 已被取代的作者建议：直接方案与首批范围
 
 先验证 Kermit：其 Kotlin Multiplatform/Android/JVM 使用面和可定制 `LogWriter` 能让同一 Kotlin 记录入口接 Android 与 Desktop，并有机会把事件交给 GhostLock 现有格式和 sink。相比引入 SLF4J + Android Logback backend，这一选择暂时少一层 binding/backend 配置与 plugin ClassLoader 绑定问题；这只是适配成本假设，**不是** Android、独立 ClassLoader、跨进程、native/shell 全链路已兼容的证据。Kermit 版本、依赖许可、Android 最低版本/JVM 目标、plugin loader 隔离和实际回调语义须在 spike 中核实；不在本草案冻结版本。
 

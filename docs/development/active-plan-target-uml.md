@@ -4,7 +4,7 @@
 
 > **时间视点**：当前有效活跃计划按依赖顺序完成后的合并目标。当前事实见[当前状态全局 UML](full-process-uml.md#global-current-view)。
 >
-> **状态边界（2026-12-02）**：本图投影[P-BACKEND-X-002/决策06](../../tools/engineering/openspec/changes/plugin-architecture/design.md#p-backend-x-002-decision-06)及已获用户认可的跨批修订。H6 replacement exact design已起草，H6-CRITIC-01/02已关闭，用户批准仍PENDING；日志库、decision预算及v2 Parcel数值为具名未知。用户已将H6暂置并要求先做日志：下图保留H6为长期目标，不表示H6仍在当前执行范围；日志工作完成后，须由用户明确要求才恢复H6。production source/AIDL/AVD/真机仍NOT_RUN。H1–H5进程内runtime已实现，但部分业务目标仅作迁移基线；`diagnostic-v1`仍是唯一production runtime；本图不代表replacement source、Android `IRunHost`/PFD、App UID/Shizuku进程、AVD或真机通过。
+> **状态边界（2026-12-02）**：本图投影[P-BACKEND-X-002/决策06](../../tools/engineering/openspec/changes/plugin-architecture/design.md#p-backend-x-002-decision-06)及已获用户认可的跨批修订。H6 replacement exact design已起草，H6-CRITIC-01/02已关闭，用户批准仍PENDING；日志方向为组件各自有logger并汇入Kermit，Kermit兼容性及持久化/UI/IPC/顺序/sink处理仍未核实或决定；插件内部JVM/native回调logger拆分只是建议。用户已将H6暂置并要求先做日志：下图保留H6为长期目标，不表示H6仍在当前执行范围；日志工作完成后，须由用户明确要求才恢复H6。production source/AIDL/AVD/真机仍NOT_RUN。H1–H5进程内runtime已实现，但部分业务目标仅作迁移基线；`diagnostic-v1`仍是唯一production runtime；本图不代表replacement source、Android `IRunHost`/PFD、App UID/Shizuku进程、AVD或真机通过。
 
 ## 1. 最终目标
 
@@ -120,4 +120,4 @@ sequenceDiagram
   Freeze-->>Host: terminal or abrupt UNKNOWN disposition
 ```
 
-`RunTransport`只承载控制、typed decision、phase/progress与唯一terminal；配置文件经PFD，日志经选定library的薄adapter。decision上限、v2 AIDL数值与logging依赖仍是H6具名未知；物理`IRunHost.prepare`与插件业务source准备不同。
+`RunTransport`只承载控制、typed decision、phase/progress与唯一terminal；配置文件经PFD，日志目标为各组件独立logger汇入Kermit。插件内部JVM/native回调logger拆分仍是建议；Kermit兼容性、日志处理及下游持久化/UI/IPC/顺序/sink均未验证或决定。decision上限与v2 AIDL数值仍是H6具名未知；物理`IRunHost.prepare`与插件业务source准备不同。
