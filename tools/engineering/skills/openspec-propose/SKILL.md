@@ -14,7 +14,7 @@ metadata:
 
 先从 OpenSpec 当前 change 与工程代号入口定位已有主题，避免重复设计。`npm --prefix tools/engineering run --silent openspec -- new change <name>` 使用项目 ghostlock schema；按 `status --change <name> --json` / `instructions <artifact> --change <name> --json` 创建当前需要的 proposal/design/specs。
 
-按[作者选型](../../../../docs/development/design-review-principles.md#review-design-choice)形成方案。完整目标、范围、技术设计和验收定义只写 OpenSpec；共享合同链接现行 OpenSpec 唯一位置，不用旧 Markdown 或 Beads design 字段代替正文。真正无行为 delta 的变更用 skip_specs:true，待分析需求不补造完整 spec。
+选型前用[会话清单](../../../../AGENTS.md#agents-session-plan)跟踪待答问题，按[作者选型](../../../../docs/development/design-review-principles.md#review-design-choice)形成方案。完整目标、范围、技术设计和验收定义只写 OpenSpec；共享合同链接现行 OpenSpec 唯一位置，不用旧 Markdown 或 Beads design 字段代替正文。真正无行为 delta 的变更用 skip_specs:true，待分析需求不补造完整 spec。
 
 实质架构使用 [CDA](../constraint-driven-architecture/SKILL.md)推导并直接写同一份设计；非架构 L 不强制 CDA。正式送审前先做[作者自检](../ghostlock-author-self-check/SKILL.md)；**新 L 定稿必须按 [AGENTS §7](../../../../AGENTS.md#agents-review)由 Lead 委派非作者 [design-critic](../ghostlock-design-critic/SKILL.md)**，与是否用了 CDA 无关。对应阻断按原条件关闭并按[请批规则](../../../../docs/development/design-review-principles.md#review-approval-request)取得原要求的用户批准后，才转 apply；工件齐备不代替这两道门。Beads 执行任务按共同分工关联正文，不为审查本身制造前置任务。
 
