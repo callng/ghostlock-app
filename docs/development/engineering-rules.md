@@ -78,7 +78,7 @@
 
 | # | 规则 | 判据 | 违规处理 |
 |---|---|---|---|
-| <a id="r31"></a>R31 | 写入并发遵循 [E-REVIEW-RULE-004/§6：单 writer](../../AGENTS.md#agents-collaboration)；旧“≤2”已被该裁定取代 | 写入流唯一；可并行的只读任务按范围委派 | 排队 |
+| <a id="r31"></a>R31 | 写入并发遵循 [E-REVIEW-RULE-004/§6：单 writer](../../AGENTS.md#agents-collaboration)；旧“≤2”已被该裁定取代 | 同一工作树单写；独立树按授权范围并行 | 排队 |
 | <a id="r32"></a>R32 | **共享缓存构建串行** | 排他检查按 [工程规范：共享构建](engineering-standards.md#engineering-build-writers)，单 writer 边界仍按 AGENTS §6 | 排队 |
 | <a id="r33"></a>R33 | 环境噪声（构建缓存、设备异常）**独立批次**处理，不混功能批 | 批次目标唯一 | 拆批 |
 

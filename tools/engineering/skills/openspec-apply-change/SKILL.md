@@ -10,7 +10,7 @@ metadata:
 
 # 按设计执行
 
-已有任务先用 `npm --prefix tools/engineering run --silent bd -- show <id> --json --brief-deps` 的 spec_id 读取相关 OpenSpec 设计与原批准/证据。没有设计时先按[改动分级](../../../../docs/development/engineering-standards.md#engineering-change-levels)判断：普通 S/M 直接按原任务处理，不补造 change/spec_id；需要新 L 设计则转 [propose](../openspec-propose/SKILL.md)，未过原设计／审查／批准门不进入实施。工具 ready 不等于获准。
+在关联工作树中先按[子树任务库入口](../../../../docs/development/development-environment.md#beads-linked-worktree)选择 Beads 前缀；主工作树沿用下述命令。已有任务先用 `npm --prefix tools/engineering run --silent bd -- show <id> --json --brief-deps` 的 spec_id 读取相关 OpenSpec 设计与原批准/证据。没有设计时先按[改动分级](../../../../docs/development/engineering-standards.md#engineering-change-levels)判断：普通 S/M 直接按原任务处理，不补造 change/spec_id；需要新 L 设计则转 [propose](../openspec-propose/SKILL.md)，未过原设计／审查／批准门不进入实施。工具 ready 不等于获准。
 
 只认领获准的当前任务，实施与适用验证沿原分级/门禁；进度、依赖、实际命令/结果写同一 Beads。未执行仍是 NOT_RUN，关闭按该任务原判据，不因工件齐备或没有 tasks.md 提前关闭。
 

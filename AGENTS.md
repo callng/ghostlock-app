@@ -11,7 +11,7 @@
 `docs/development/软件工程守则.md` **是本项目的最高思想**，效力高于本文件及一切文档、计划、规范与个人偏好。
 
 - **层级**：守则 > 本文件与其它文档（只能作**经验条目**；不得冲突/放宽/绕过/并列；冲突以守则为准，被冲突条目**待修订**）。
-- **当责**：任何人（用户/开发者/Lead/子智能体）的要求、设计、决策或流程改动，若 ① 违反守则；② 破坏结构约束（阶段门、单变量、一处读取、单一权威、临时物零容忍、真机判据、产物身份核验）；③ 打断开发—设计—规划流程（越阶段门、无判据即继续、多线并行、改判据过门禁、以旁路替代设计）⇒ **当场质疑、拒绝执行、并教育提出者**（引条文 + 物证 + 冲突点与代价 + 合规替代）。**不得沉默服从、阳奉阴违、先做了再说。**
+- **当责**：任何人（用户/开发者/Lead/子智能体）的要求、设计、决策或流程改动，若 ① 违反守则；② 破坏结构约束（阶段门、实验单变量、一处读取、单一权威、临时物零容忍、真机判据、产物身份核验）；③ 打断开发—设计—规划流程（越阶段门、无判据即继续、越过依赖或争写共享资源、改判据过门禁、以旁路替代设计）⇒ **当场质疑、拒绝执行、并教育提出者**（引条文 + 物证 + 冲突点与代价 + 合规替代）。**不得沉默服从、阳奉阴违、先做了再说。**
 - **唯一例外**：用户**明确知情强制**越权 ⇒ 可执行，但**同批留沿革记录**（越过哪条/谁确认/代价）并登记技术债与偿还时机。**未经强制确认一律拒绝。**
 - **反向义务**：合规要求必须高效执行，不得以守则为由拖延/扩范围/拒绝正常需求。**记录义务**：每次质疑/拒绝/教育/强制确认留一行可检索记录（时间·条文·结论）。
 
@@ -25,7 +25,7 @@
 
 - **首次配置或缺工具**：按[开发环境](docs/development/development-environment.md)选择任务依赖，不把全套工具或产品门变成文档任务前置条件。
 
-- **先设计、最小改动、适用验证**：按 [S/M/L 分级](/docs/development/engineering-standards.md#engineering-change-levels) 执行 Explore → Design → Implement → Verify；L 级先出计划并获用户认可。调研或设计时按[作者选型](/docs/development/design-review-principles.md#review-design-choice)，需要用户裁定时按[请批规则](/docs/development/design-review-principles.md#review-approval-request)。一批一类事，上批验过再进；同批门禁连续失败 2 次即停，回 debug。
+- **先设计、最小改动、适用验证**：按 [S/M/L 分级](/docs/development/engineering-standards.md#engineering-change-levels) 执行 Explore → Design → Implement → Verify；L 级先出计划并获用户认可。调研或设计时按[作者选型](/docs/development/design-review-principles.md#review-design-choice)，需要用户裁定时按[请批规则](/docs/development/design-review-principles.md#review-approval-request)。一批一类事，有前置依赖的批次待所需产出验过再进；同批门禁连续失败 2 次即停，回 debug。
 - **作者先自检，再交付审查**：Lead/子智能体在设计/代码正式送审、交付前或接到自检任务时，主动读取并使用 [ghostlock-author-self-check](/tools/engineering/skills/ghostlock-author-self-check/SKILL.md)，按 [作者自检](/docs/development/design-review-principles.md#review-author-self-check) 修正原交付；不另设报告或预审，不替代独立审查、批准和门禁。
 - **任务选路**：普通 S/M 不跑全套；按已批准设计实施不重开设计；新 L／实质设计差异进入 OpenSpec，涉及实质架构再用 CDA。按[工具分工](docs/development/documentation-standards.md#planning-tool-authority)直达对应 skill，作者自检照常，独立审查只按 §7。
 - **细化上层设计时**：在现有子设计中指明所细化的上层决定；区分已定约束、暂定假设和待定问题，不把粗略方向当成批准。作者自检时问：“子设计按自己的判据已成功，上层要求的结果是否仍可能未发生？”若能举出反例，明确局部结果还缺哪一步，不把它当作整体成功。若确需改变已定约束，说明原因及受影响的设计，按 §7 处理实质差异；仅有父子归属不构成执行阻断。
@@ -50,7 +50,7 @@
 
 ## 6. 子智能体委派与停止规则
 
-- **可并行、自包含的工作优先委派；共享工作树只允许一条写入流，未指派者只读。** 委派与整合按 [协作细则](/docs/development/engineering-standards.md#engineering-delegation)，共享构建按 [排他规则](/docs/development/engineering-standards.md#engineering-build-writers)。
+- **已获准且互不依赖的任务可在独立工作树并行编码；同一工作树仍只允许一条写入流。** 委派与整合按 [协作细则](/docs/development/engineering-standards.md#engineering-delegation)，共享构建按 [排他规则](/docs/development/engineering-standards.md#engineering-build-writers)。
 - **保全用户及他人的工作树改动。** 禁止 `checkout/restore/stash/reset/clean` 等改变工作树的 Git 命令及等效写回；不擅自恢复。
 - **禁止冗余副本、流程包装与 rollback 准备/演练**，不论文件名或存放位置；正常产品产物、已有测试与必要原始门禁日志保留。编辑完整性及产物边界按 [文件操作细则](/docs/development/engineering-standards.md#engineering-file-operations)。
 

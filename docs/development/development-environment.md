@@ -128,6 +128,19 @@ ninja --version
 
 下面的命令均在仓库根目录执行。npm 脚本实际在 `tools/engineering` 中运行；Beads 的 `spec_id` 仍以仓库根目录为基准。
 
+<a id="beads-linked-worktree"></a>
+
+### 同一仓库的关联工作树：共用任务库，不导入快照
+
+在子树编码时，**Beads 用已初始化主工作树的工程目录，OpenSpec 读当前分支的设计**。本项目锁定的 bd 1.3.4 会把子树内已跟踪的 `.beads` 当作入口，但新子树没有本地 Dolt 库；不要在子树运行下面的新 clone 初始化，也不要复制数据库。先把 `MAIN` 设为本机已初始化的主工作树绝对路径，从子树即可执行：
+
+```sh
+npm --prefix "$MAIN/tools/engineering" run --silent bd -- where
+npm --prefix "$MAIN/tools/engineering" run --silent bd -- show <id> --json --brief-deps
+```
+
+确认 `where` 的 database 指向主树后，任务操作沿用同一前缀；导出及单独提交快照在主树协调，子分支不各自提交快照。子树需要的设计若尚未进入该分支，先取得对应已提交版本，不用旧设计代替。
+
 ### 新 clone：导入任务
 
 安装器已经执行过 npm 安装。**仅当新 clone 尚未初始化本地任务库时**，执行：

@@ -48,7 +48,7 @@
 
 先从相关Beads任务或[语义代号登记](#work-identifiers)直达OpenSpec，按问题读取所需章节；不默认展开全部change、依赖或归档。旧号映射只在[公共执行设计](../../tools/engineering/openspec/changes/runtime-foundations/design.md#legacy-identifiers)维护；其它仓库任务仅链接，不导入第二份。
 
-`ready`/artifact `done`只说明依赖或工件状态，不表示批准、实现或运行PASS；Beads decision.closed可能只是设计收录，不是整个产品变更验收。原批准范围、冻结/暂停、真机门与最终树复验条件保持；实际未执行仍为NOT_RUN。合理后续需求仍deferred，具名条件缺失仍blocked；依赖只连接实际先决条件，参考链接不设新阻断。
+`ready`/artifact `done`只说明依赖或工件状态，不表示批准、实现或运行PASS；Beads decision.closed可能只是设计收录，不是整个产品变更验收。原批准范围、冻结/暂停、真机门与最终树复验条件保持；实际未执行仍为NOT_RUN。合理后续需求仍deferred，具名条件缺失仍blocked；在 Beads 按可独立交付的结果拆子任务；父子关系仅表归属，阻塞依赖只连本任务实际要消费的前置产出。共享约束与整体验收只在母设计维护；已有决定的分工不另建 OpenSpec 子设计，只有独立设计决定才需要进一步细化。
 
 作者自检与非作者独立审查继续按[AGENTS §2、§7](../../AGENTS.md#agents-review)的原触发，直接检查同一OpenSpec正文和Beads证据，不生成额外报告或最终PASS轮次。Beads CLI是任务唯一写入口，JSONL是生成的交接投影；安装、按字段读写及导出见[开发环境 §5](development-environment.md#planning-tools)。
 
