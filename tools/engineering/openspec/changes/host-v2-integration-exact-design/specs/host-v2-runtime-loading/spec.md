@@ -66,7 +66,14 @@ An attack Consumer's public root Operation SHALL remain callable by Custom but S
 
 ### Requirement: RunTransport is a control plane
 
-RunTransport SHALL carry cancellation/termination, correlated typed decision request/response, necessary phase/progress and one terminal. Configuration/artifact payload bytes SHALL use the workspace/PFD path, and logs SHALL use the logging path; neither SHALL be duplicated into RunTransport.
+RunTransport SHALL carry cancellation/termination, identity-bound
+  `StartedRequest`/durable `StartedAck`, correlated typed decision
+  request/response, necessary phase/progress and one terminal.
+  Configuration/artifact payload bytes SHALL use the workspace/PFD
+  path, and logs SHALL use the logging path; neither SHALL be
+  duplicated into RunTransport. The STARTED exchange is the sole
+  pre-entry durability gate and SHALL NOT create a terminal or product
+  fact channel.
 
 #### Scenario: Retry threshold requires user input
 
@@ -85,21 +92,50 @@ RunTransport SHALL carry cancellation/termination, correlated typed decision req
 
 ### Requirement: STARTED acknowledgment precedes dangerous entry
 
-The worker SHALL obtain an identity-bound synchronous STARTED durability acknowledgment through the control channel before dangerous entry. That acknowledgment SHALL NOT act as a terminal, product fact or log record.
+Before dangerous entry, the worker SHALL send `StartedRequest`
+  through the sole RunTransport control channel. The App Host SHALL
+  durably CAS the matching RunAttempt before returning its
+  identity-bound `StartedAck`; the worker SHALL enter only after that
+  ACK.
 
 #### Scenario: App cannot commit STARTED
 
 - **WHEN** the Host durable transaction fails or no ACK returns
 - **THEN** the worker does not enter the attack and no log or callback substitutes for the missing marker
 
+#### Scenario: STARTED request is retried after its ACK is lost
+- **WHEN** the App Host committed the exact request id but the worker did
+  not receive its ACK
+- **THEN** retrying that same identity returns the existing durable
+  STARTED acknowledgment without creating a second attempt or execution
+  claim, and the worker enters only after receiving the ACK
+#### Scenario: Another worker claim uses the same run identity
+- **WHEN** a different prepared identity or start request id attempts to
+  claim an already-started run
+- **THEN** the App Host rejects it and it gains no dangerous-entry
+  permission
 ### Requirement: RunAttempt survives abrupt process loss
 
-Host SHALL durably record STARTED before dangerous attack entry and a legal terminal only after all required facts and cleanup survive. Startup SHALL reconcile a STARTED attempt without terminal as `ABRUPT_END_UNKNOWN` without inferring configuration validity.
+Host SHALL durably record STARTED before dangerous attack entry. Ordinary legal terminal publication SHALL follow required facts and cleanup; reboot handoff SHALL retain the existing higher-precedence `REBOOT_REQUESTED` projection. On startup, Host SHALL first validate the identity-matching complete handoff under runhost-wire; only when neither a legal terminal nor handoff exists SHALL it reconcile as `ABRUPT_END_UNKNOWN` without inferring configuration validity.
 
 #### Scenario: Device reboots mid-run
 
-- **WHEN** the next launch finds no legal terminal
-- **THEN** it exposes unknown abrupt end and does not invent success, failure attribution or retry
+- **WHEN** the next launch finds no legal identity-matching complete
+  script result with `handoff=1`
+- **THEN** it CAS-records `ABRUPT_END_UNKNOWN` and does not invent
+  success, failure attribution or retry
+#### Scenario: Device reboots after durable script handoff but before callback
+- **WHEN** the next launch reads the retained destination workspace and
+  validates the complete script result against the original
+  run/generation and object identity
+- **THEN** the existing product projector recovers `REBOOT_REQUESTED`
+  and its validated facts through the same RunAttempt CAS, without
+  publishing SUCCESS
+#### Scenario: Reboot result is partial, replaced or belongs to another run
+- **WHEN** the retained object fails identity, integrity, complete
+  grammar, policy or handoff validation
+- **THEN** Host treats it as no legal complete result and resolves the
+  attempt to `ABRUPT_END_UNKNOWN`; it does not consume partial facts
 
 #### Scenario: STARTED confirmation fails
 

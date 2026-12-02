@@ -11,30 +11,28 @@
 ### 1.1 H1/H2/H2.5
 
 - expanded installed directories、filesystem scan、selection/disabled state、固定PluginSet和safe mode；
+
 - required/optional dependency、module loader、ExtensionArea、ServiceContainer、PersistentStateStore；
 - format-2 exact plugin/module/extension identity、Operation/KSP基础和plugin-owned native path。
-
 ### 1.2 H3
 
 - Android/JVM共享的KMP Compose宿主；
 - PluginContext、UI_SESSION owner、统一i18n/message基础和精确generation retention；
 - Composition detach后逆序关闭session的物理生命周期。
-
 旧Backend/Custom顶层枚举、Tool页面和固定Host攻击结果布局不是未来合同。
 
 ### 1.3 H4
 
 - 受控文件目录、package resource projection、metadata catalog、artifact大字节文件、staging、digest和atomic commit；
 - immutable snapshot/lease、卸载后package unavailable和活动snapshot继续可读的物理能力。
-
 旧Host generated serializer、typed JSON内容authority、Host通用CRUD、Preparation直接发布Document及独立Importer/Exporter所有权不是未来合同。
 
 ### 1.4 H5
 
 - exact dependency closure、verified materializer、PluginPaths、独立PluginRunRuntime和module loaders；
 - RunResources、OperationRegistry、RUN_SESSION service、有限stop和逆序cleanup；
-- 平台中立`HOST`与Android专用`SHIZUKU_SHELL`执行身份。
 
+- 平台中立`HOST`与Android专用`SHIZUKU_SHELL`执行身份。
 旧JSON ConfigurationSnapshot、Backend primary outcome即产品结果、OperationFacts充当产品模型、Payload/Finish排除和“不需要RunTransport”不是未来合同。
 
 ## 2. Host当前职责
@@ -47,7 +45,6 @@ Host只承担平台和物理owner：
 - Artifact文件存储与immutable snapshot；
 - frozen run、Payload/Finish、RunAttempt、RunTransport、Android carrier、workspace和终态持久化；
 - 成熟logging library的plugin/run/session、IPC、native/shell、Compose、Logcat和diagnostics薄adapter。
-
 Host不承担configuration字段语义、bytes与Document转换、插件页面布局、插件native binding、脚本反射后门或攻击核心编排。
 
 ## 3. Plugin接入目标
@@ -66,11 +63,20 @@ Load Configuration按root request schema中生成的多个source slot选择或�
 
 ## 6. RunTransport与RunAttempt
 
-`RunTransport`只承载取消/终止、correlated typed decision request/response、必要phase/progress和唯一terminal。configuration/artifact大字节走workspace/PFD，日志走logging adapter，不在Transport复制。
-
+`RunTransport`只承载取消/终止、identity-bound STARTED request/ack、correlated
+  typed decision
+  request/response、必要phase/progress和唯一terminal。STARTED是worker进入危险攻击前向App
+  Host durable store发起的控制请求及其同步确认，不是第二种terminal/fact
+  callback。configuration/artifact大字节走workspace/PFD，日志走logging
+  adapter，不在Transport复制。
 Consumer可在Host modal内组合progress、Host日志组件和自己的retry decision dialog。UI不可用或deadline结束时使用冻结的保守fallback，不让worker无限等待。第9节固定事件与correlation；具体上限值与logging库兼容性是实现前具名未知。
 
-Host在危险entry前持久化`RunAttempt STARTED`。合法terminal只在必要产品事实与cleanup之后持久化；只有同一精确target的durable legal terminal可更新last-known-success/preferred。process death、panic、reboot或缺失terminal恢复为`ABRUPT_END_UNKNOWN`，不得推断配置有效性或自动retry。
+Host通过RunTransport identity-bound STARTED确认在危险entry前持久化
+`RunAttempt STARTED`。普通合法terminal只在必要产品事实与cleanup之后持久化；获批的
+durable reboot handoff按既有更高优先级恢复为`REBOOT_REQUESTED`，不等待设备重启中断的普通
+terminal投递。只有同一精确target的durable legal terminal可更新last-known-success/preferred。
+process death、panic及无合法durable result的reboot恢复为`ABRUPT_END_UNKNOWN`；重启先按§9.3
+校验获批的完整durable reboot handoff，合法时恢复`REBOOT_REQUESTED`，不得推断配置有效性或自动retry。
 
 ## 7. Platform carrier
 
@@ -108,11 +114,59 @@ Host在Run提交线性点从选定Consumer的同一`Q`调用assembler、generate
 
 攻击Consumer root执行点由Host runtime包裹；Consumer的Operation取得root原语后，通过RUN_SESSION提供的只读Host root-script artifact在该root execution point派发一次。公共writer仍只生成一份依次执行Payload→Finish并写结构化状态的脚本；Consumer不得重新解释Payload设置或拼接另一份脚本。插件拥有native/JNA及攻击安全cleanup，Host拥有Payload/Finish设置、renderer、结果codec和产品projector；无`PayloadExecutor`/`FinishExecutor`对象链。普通Custom调用同一公开Operation只得到Operation outcome，不因此产生产品成功。攻击run的primitive、script dispatch、Payload items、Finish items、plugin cleanup、Host cleanup分别保留typed事实；RunTransport phase/progress及日志均不能代替任何事实。按现行[产品终态优先级](../../specs/runhost-wire/spec.md#product-terminal-precedence)合成唯一产品terminal，`SUCCESS`必须含全部required Payload成功及必要cleanup成功；普通/安全关键Finish失败分别按既定DEGRADED/NEEDS_ATTENTION等规则处理，reboot durable handoff按原结果合同处理。
 
-`RunAttempt`由App Host durable store单独持有，key为`runId + generation`，含exact target、所用配置refs/revisions/digests、Consumer/closure身份及状态。所有preflight失败只记录拒绝事实，不写`STARTED`。worker在危险攻击entry之前以identity-bound同步RunTransport控制调用向App Host durable store请求一次性STARTED确认；App只有在事务持久后才返回ACK，确认未落盘则worker禁止进入，且不得靠异步日志或onStart Binder返回推断已经持久。此ACK是attempt门，不是另一种terminal/fact callback。跨进程确认失败使run终结为pre-entry失败/UNKNOWN而不进入攻击；确认成功后即使client死亡或取消，仍保留STARTED。surviving worker完成所有需要的product facts与cleanup，Host先校验run身份、facts完整性与terminal合法性，再以同一attempt CAS持久化唯一终态；只有durable legal terminal可更新相同exact target的last-known-success/preferred，不能凭攻击失败typed reason自动标坏配置。重启reconcile先查询仍可达的同identity worker及持久terminal snapshot；仍运行则保留STARTED并恢复观察，无法确认继续运行且无合法terminal才把遗留STARTED记`ABRUPT_END_UNKNOWN`。后者仅附独立pstore等证据，不猜panic原因、不自动重试或降级配置。reconcile与晚到合法terminal须按同一attempt CAS裁决；UNKNOWN已经落盘后晚到terminal只能作为附加证据，不能覆写用户看过的事实。
-
+`RunAttempt`由App Host durable store单独持有，key为`runId +
+  generation`，含exact
+  target、所用配置refs/revisions/digests、Consumer/closure身份及状态。所有preflight失败只记录拒绝事实，不写`STARTED`。worker在危险攻击entry之前，以`StartedRequest(runId,
+  generation, preparedIdentity,
+  startRequestId)`经唯一RunTransport控制通道向App Host durable
+  store请求一次性STARTED确认。App核对完整attempt与prepared worker
+  identity，使用attempt CAS只允许该prepared execution
+  claim写入`STARTED`；事务落盘并flush后才返回同identity的`StartedAck(startRequestId,
+  durableState=STARTED)`。相同request
+  id的重发是幂等的：已提交时回同一ACK，未提交时重新尝试同一个CAS；不同claim、旧generation、identity不匹配或已进入其它终态均拒绝，不会获得进入权。持久化失败返回明确拒绝。超时、Binder/Transport断开或ACK丢失时，worker不进入攻击；commit是否成功由App对该identity读取durable
+  attempt确认，不能用日志、callback或`onStart`推断。若commit已发生而ACK丢失，attempt仍是`STARTED`并按reconcile处理。此ACK是attempt门，不是另一种terminal/fact
+  callback。
+`PRODUCT_ROOT`完成脚本只通过已批准的[runhost-wire reboot durable
+  handoff](../../specs/runhost-wire/spec.md#reboot-durable-handoff)提供事实，不是RunTransport
+  terminal。唯一物理owner仍是`data.rootscript`；结果文件、脚本和该run所需workspace由对应destination
+  RunHost作为一个保留的run
+  lease持有。为支持设备在callback前重启，`handoff=1`完整结果及workspace须在`RunAttempt`完成启动reconcile前保留，不能随进程死亡、Binder断开、重启或普通worker
+  cleanup删除；publisher在App Host attempt metadata中保留原`runId +
+  generation`、精确destination/workspace locator及预创建result object
+  identity，workspace重开必须经原domain carrier读取，不能改走App路径或latest
+  workspace。启动reconcile按同一identity定位该对象，`data.rootscript`在同一`O_NOFOLLOW`
+  descriptor上复核device/inode/mode/object identity、bounded
+  size，再调用现行纯codec校验fixed
+  order、完整`complete=1`、`handoff=1`及所有request/item身份与状态；不得接受部分内容、path
+  replacement、另一run/generation或仅有handoff marker。合法结果由现行product
+  projector按获批优先级合成`REBOOT_REQUESTED`，不得补写`SUCCESS`。App Host以同一`runId
+  + generation`对durable
+  `RunAttempt`执行CAS：仍为`STARTED`时将已校验facts和唯一`REBOOT_REQUESTED`
+  terminal一起持久化；已有同一合法terminal则幂等返回，任何冲突终态不得覆盖。durable
+  attempt提交后才释放workspace/result与相关FD。若没有可读取的identity匹配对象，或完整性、grammar、policy、handoff校验任一失败，则没有合法complete
+  script result，按同一attempt
+  CAS将`STARTED`记为`ABRUPT_END_UNKNOWN`；不得从script
+  dispatch、finish请求、marker、日志或中间文件推断handoff。App重启时destination仍可达且仍执行的非重启run继续保留`STARTED`并恢复观察；仅设备重启恢复路径按以上结果校验裁决。UNKNOWN提交后迟到terminal仅可附加证据，不覆写已观察事实，也不改变配置有效性或自动retry。
 ### 9.4 RunTransport与Android wire
 
-一次run的`RunTransport`按`runId + generation`认证，唯一Host run controller持有控制和消费端；它不是结果/日志/配置存储。worker→Host只发送有序bounded `Phase`、`Progress`、`DecisionRequest(id,type,typed options,absolute deadline)`和**一个**`Terminal(identity, product facts digest/summary, cleanup disposition)`；Host→worker只发送`Cancel/Terminate`及`DecisionResponse(id,typed choice)`。类型只允许同一已准入Consumer贡献声明的decision schema，Host只验schema/identity/deadline，具体dialog由Consumer Compose UI负责。每个未决id在run内唯一，响应只能匹配本run、已发出且未完成的id；重复、迟到、未知id不触发第二次动作。UI detached、Host失联或deadline到达时，worker使用随冻结请求携带并在admission时验证的保守fallback（停止新增危险重试、转安全cleanup）；Consumer UI不得把未响应当继续。cancel若先于decision resolution，cancel赢并走安全终结；已进入不可安全中断区时只登记请求，等安全点处理。phase/progress可丢/合并，不能推进产品状态；terminal不靠callback送达证明，Host可按identity取唯一持久snapshot，缺失则UNKNOWN。
+一次run的`RunTransport`按`runId + generation`认证，唯一Host run
+  controller持有控制和消费端；它不是结果/日志/配置存储。worker→Host只发送`StartedRequest(runId,generation,preparedIdentity,startRequestId)`、有序bounded
+  `Phase`、`Progress`、`DecisionRequest(id,type,typed options,absolute
+  deadline)`和**一个**`Terminal(identity, product facts digest/summary,
+
+  cleanup disposition)`；Host→worker只发送对应的`StartedAck(startRequestId,
+  durableState=STARTED)`或明确拒绝、`Cancel/Terminate`及`DecisionResponse(id,typed
+  choice)`。STARTED请求与ACK属于本控制消息白名单，且唯一owner分别为prepared worker与App Host
+  RunAttempt store；二者均必须匹配run/generation和prepared identity。相同request
+  id重发只幂等读取/确认同一CAS结果，不产生第二次STARTED或第二次执行权；身份/claim冲突、持久化失败有明确拒绝，Transport/ACK失联时worker不得进入，App端commit状态不明则按identity重新读取attempt。Terminal仍是唯一worker结果投递，durable
+  script result只经原reader/projector读取，不增加callback、snapshot或fact
+  authority。
+类型只允许同一已准入Consumer贡献声明的decision
+  schema，Host只验schema/identity/deadline，具体dialog由Consumer Compose
+  UI负责。每个未决id在run内唯一，响应只能匹配本run、已发出且未完成的id；重复、迟到、未知id不触发第二次动作。UI
+  detached、Host失联或deadline到达时，worker使用随冻结请求携带并在admission时验证的保守fallback（停止新增危险重试、转安全cleanup）；Consumer
+  UI不得把未响应当继续。cancel若先于decision
+  resolution，cancel赢并走安全终结；已进入不可安全中断区时只登记请求，等安全点处理。phase/progress可丢/合并，不能推进产品状态；terminal不靠callback送达证明，Host可按identity取唯一持久snapshot，缺失则UNKNOWN。
 
 Android v2 request以一个bounded typed parcel传run identity、Consumer/root operation id、Q encoded metadata、domain/locale、closure manifest、ref/file descriptors、Payload/Finish plan metadata与decision fallback；文件bytes仅以只读PFD传输。两个domain复用同一request codec与`RunHostBinderEndpoint`业务controller：App UID也必须在自己的private workspace复制PFD、比对size/digest并对closure重新admit，不能直接解析App路径；Shizuku shell只能读取传入FD并物化自己的private workspace。所有FD在dup/transfer/失败/close各有唯一owner，prepare失败逆序关未转移FD与半成workspace，start只消费已prepare identity，cancel/terminal竞争沿现有安全线性点，requestClose须等访问者停止与cleanup完成，destroy只在授权关闭后释放进程。Binder callback可承载Transport事件与logging appender的独立IPC适配，但不得建立callback terminal和snapshot两套结果authority；旧`onLog/onTerminal`与逐fact/snapshot双通道在cutover时删除或重写为单一terminal读取/投递机制。Host Binder death只导致App侧UNKNOWN disposition，不能推断worker未执行、重启相同run或提前删除workspace。Desktop仅用`HOST`，其本地线程/子进程是Desktop adapter私事，不进入Android parcel或ExecutionDomain枚举。
 
@@ -150,11 +204,10 @@ Diagnose以format-2 trusted builtin攻击Consumer和声明的repository/Operatio
 - App UID/Shizuku共用PFD materializer、re-admission与runtime，无direct path或第二production service；
 - Diagnose走普通builtin Consumer路径并一次cutover；
 - OpenSpec/API/KSP/Host unit/fixture/architecture门通过后才进入AVD，攻击成功仍须目标真机。
-
 | 后继验证层 | 具体观察 | 可关闭的范围 |
 | --- | --- | --- |
 | 设计/静态 | OpenSpec strict、交叉链接、SDK-R1 owner/ref/slot一致性、v1可达路径清单与目标UML | 只证明设计自洽；U1–U3、critic及批准仍另记 |
-| SDK/Host JVM | Q collector拒绝缺失/额外ref，repository revision/package lease/file digest、AUTO/PINNED/partial/CAS，单参数binder hydrate，Payload/Finish terminal表，STARTED持久确认/恢复竞争，decision迟到/重复/失联fallback | 纯合同与进程内行为，不证明Binder/设备 |
+| SDK/Host JVM | Q collector拒绝缺失/额外ref，repository revision/package lease/file digest、AUTO/PINNED/partial/CAS，单参数binder hydrate，Payload/Finish terminal表，STARTED same-identity重试/ACK丢失与attempt CAS竞争，合法/非法reboot complete result的重启projection，decision迟到/重复/失联fallback | 纯合同与进程内行为，不证明Binder/设备 |
 | Android AIDL/AVD | App UID和Shizuku同一parcel codec、0/1/limit/limit+1大小与enum、FD转移/半成workspace逆序回收、身份/哈希/re-admission、cancel/terminal/close/death竞争、callback丢失后snapshot、单线Diagnose及UI modal | Android集成，不宣称攻击真机成功 |
 | 目标真机 | 明确设备serial/固件/插件closure/配置revision与产物digest；攻击entry、Host Payload实际效果、Finish、cleanup、唯一durable terminal及重启后attempt恢复的原始记录 | 仅对应设备与运行，按现行真机门归档；未执行保持NOT_RUN |
 

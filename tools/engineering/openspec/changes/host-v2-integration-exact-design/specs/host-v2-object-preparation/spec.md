@@ -56,12 +56,27 @@ Middleware/Tool execution SHALL use frozen declared input snapshots and finite s
 
 ### Requirement: Run history is separate from configuration validity
 
-Host SHALL durably store RunAttempt metadata separately from configuration bytes and repository validation. Only a surviving legal terminal for the same exact target MAY update last-known-success/preferred metadata; missing terminal becomes `ABRUPT_END_UNKNOWN`.
+Host SHALL durably store RunAttempt metadata separately from
+  configuration bytes and repository validation. Only a surviving
+  legal terminal for the same exact target MAY update
+  last-known-success/preferred metadata. Startup SHALL first reconcile
+  an identity-matching complete reboot handoff from its retained
+  destination workspace through the existing product projector and the
+  same RunAttempt CAS; when no legal terminal or complete handoff
+  survives, the attempt becomes `ABRUPT_END_UNKNOWN`.
 
-#### Scenario: Attack panics before returning
+#### Scenario: Attack panics before returning and no legal handoff survives
 
-- **WHEN** no terminal survives reboot
-- **THEN** the attempt is unknown and the configuration record is neither rejected nor permanently verified
+- **WHEN** no legal terminal or identity-matching complete reboot handoff
+  survives reboot
+- **THEN** the attempt is unknown and the configuration record is
+  neither rejected nor permanently verified
+#### Scenario: Legal reboot handoff survives before terminal callback
+- **WHEN** the retained script result matches the attempt identity and
+  passes the existing complete-result validator with `handoff=1`
+- **THEN** the existing projector and attempt CAS persist
+  `REBOOT_REQUESTED` before releasing the result/workspace lease; no
+  second terminal authority is created
 
 ### Requirement: H4 direct-value contracts are migration facts only
 
