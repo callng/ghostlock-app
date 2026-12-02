@@ -106,7 +106,29 @@ internal class OperationTypeResolver(
                 }
                 rejectSerializationShapeAnnotations(parameter.annotations, qualifiedName, name)
                 rejectSerializationShapeAnnotations(property.annotations, qualifiedName, name)
-                DtoField(name, resolve(parameter.type.resolve()))
+                val runDocument = (property.annotations.singleOrNull {
+                    it.annotationType.resolve().declaration.qualifiedName?.asString() == RUN_DOCUMENT_ANNOTATION
+                } ?: parameter.annotations.singleOrNull {
+                    it.annotationType.resolve().declaration.qualifiedName?.asString() == RUN_DOCUMENT_ANNOTATION
+                })?.arguments?.singleOrNull { it.name?.asString() == "fromRef" }?.value as? String
+                if (runDocument != null) {
+                    if (runDocument.isBlank()) fail("@RunDocument on $qualifiedName.$name must identify a ref field")
+                    if (parameter.type.resolve().nullability != Nullability.NULLABLE) {
+                        fail("@RunDocument field $qualifiedName.$name must be nullable")
+                    }
+                }
+                DtoField(name, resolve(parameter.type.resolve()), runDocument)
+            }
+            fields.filter { it.runDocumentFromRef != null }.forEach { derived ->
+                val refField = fields.singleOrNull { it.name == derived.runDocumentFromRef }
+                    ?: fail("@RunDocument field $qualifiedName.${derived.name} references missing ref field ${derived.runDocumentFromRef}")
+                val refType = refField.type as? TypeNode.ConfigurationRefNode
+                    ?: fail("@RunDocument field $qualifiedName.${derived.name} must reference a ConfigurationRef")
+                val docType = derived.type as? TypeNode.Dto
+                    ?: fail("@RunDocument field $qualifiedName.${derived.name} must be a plugin DTO")
+                if (refType.valueOwner != docType.owner) {
+                    fail("@RunDocument field $qualifiedName.${derived.name} type owner differs from ${refField.name}")
+                }
             }
             return TypeNode.Dto(resolveOwner(type), fields, nullable, type.renderSource())
         } finally {
@@ -207,6 +229,7 @@ internal class OperationTypeResolver(
     private companion object {
         const val TYPE_OWNER_PREFIX = "ghostlock.typeOwner."
         const val SERIALIZABLE = "kotlinx.serialization.Serializable"
+        const val RUN_DOCUMENT_ANNOTATION = "com.ghostlock.plugin.api.v2.RunDocument"
         val stableCode = Regex("[A-Za-z0-9][A-Za-z0-9._:/-]*")
         val genericContainers = setOf(
             "kotlin.collections.List",

@@ -1,15 +1,12 @@
 package com.ghostlock.plugin.ui.v2
 
 import androidx.compose.runtime.Composable
-import com.ghostlock.plugin.api.v2.ArtifactManager
-import com.ghostlock.plugin.api.v2.ArtifactRef
-import com.ghostlock.plugin.api.v2.ConfigurationManager
-import com.ghostlock.plugin.api.v2.ConfigurationRef
+import com.ghostlock.plugin.api.v2.ConfigurationSourceFactory
+import com.ghostlock.plugin.api.v2.ConsumerOptions
 import com.ghostlock.plugin.api.v2.ExactExtensionRef
-import com.ghostlock.plugin.api.v2.ExecutionDomain
-import com.ghostlock.plugin.api.v2.OperationSurfaceId
 import com.ghostlock.plugin.api.v2.PluginContext
-import com.ghostlock.plugin.api.v2.PreparationManager
+import com.ghostlock.plugin.api.v2.SourceContext
+import com.ghostlock.plugin.api.v2.SourceOpenInput
 
 interface PluginNavigation {
     fun open(route: String)
@@ -20,61 +17,40 @@ interface PluginNavigation {
 interface PluginUiContext {
     val plugin: PluginContext
     val extension: ExactExtensionRef
-    val configurations: ConfigurationManager
-    val artifacts: ArtifactManager
-    val preparations: PreparationManager
     val navigation: PluginNavigation
 }
 
-interface BackendUiContext : PluginUiContext
+interface ConsumerUiContext : PluginUiContext
 
-fun interface BackendUiFactory {
-    fun create(context: BackendUiContext): BackendUiSession
+fun interface ConsumerUiFactory {
+    fun create(context: ConsumerUiContext): ConsumerOptionsSession
 }
 
-interface BackendUiSession : AutoCloseable {
+interface ConsumerOptionsSession : AutoCloseable {
     @Composable
     fun Content()
 
-    suspend fun buildRunDraft(): BackendRunDraft
+    fun options(): ConsumerOptions
 
     override fun close()
 }
 
-data class BackendRunDraft(
-    val typedInput: Any,
-    val configurations: List<ConfigurationRef<*>>,
-    val artifacts: List<ArtifactRef>,
-    val executionDomain: ExecutionDomain,
-)
-
-fun interface CustomUiFactory {
-    fun create(context: PluginUiContext): CustomUiSession
+fun interface ConsumerModalContentFactory {
+    fun create(context: ConsumerUiContext): ConsumerModalContentSession
 }
 
-interface CustomUiSession : AutoCloseable {
+interface ConsumerModalContentSession : AutoCloseable {
     @Composable
     fun Content()
-
-    suspend fun buildRunDraft(): CustomRunDraft
 
     override fun close()
 }
 
-sealed interface SurfaceSelection {
-    data object AllCompatible : SurfaceSelection
-
-    data class Explicit(val ids: Set<OperationSurfaceId>) : SurfaceSelection {
-        init {
-            require(ids.isNotEmpty()) { "explicit surface selection must not be empty" }
-        }
-    }
+interface InteractiveConfigurationSource<T : Any> : com.ghostlock.plugin.api.v2.ConfigurationSource<T> {
+    @Composable
+    fun Content()
 }
 
-data class CustomRunDraft(
-    val script: ArtifactRef,
-    val surfaces: SurfaceSelection,
-    val configurations: List<ConfigurationRef<*>>,
-    val artifacts: List<ArtifactRef>,
-    val executionDomain: ExecutionDomain,
-)
+interface InteractiveConfigurationSourceFactory<T : Any> : ConfigurationSourceFactory<T> {
+    override fun open(input: SourceOpenInput, context: SourceContext): InteractiveConfigurationSource<T>
+}

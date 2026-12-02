@@ -3,25 +3,35 @@ package com.ghostlock.plugin.host.v2
 import com.ghostlock.plugin.api.v2.ArtifactRef
 import com.ghostlock.plugin.api.v2.ArtifactSnapshot
 import com.ghostlock.plugin.api.v2.ConfigurationRef
-import com.ghostlock.plugin.api.v2.ConfigurationSnapshot
+import com.ghostlock.plugin.api.v2.ConfigurationSelectionRequest
+import com.ghostlock.plugin.api.v2.ConfigurationSelectionResult
+import com.ghostlock.plugin.api.v2.FrozenConfigurationSnapshot
 import com.ghostlock.plugin.api.v2.ExecutionDomain
 import com.ghostlock.plugin.api.v2.ExactExtensionRef
 import com.ghostlock.plugin.api.v2.OperationRef
 import com.ghostlock.plugin.api.v2.OperationRequestEncoder
+import com.ghostlock.plugin.api.v2.OperationClient
+import com.ghostlock.plugin.api.v2.OperationExecutor
+import com.ghostlock.plugin.api.v2.RootRequestBinder
+import com.ghostlock.plugin.api.v2.OperationOutcome
+import com.ghostlock.plugin.api.v2.OperationCall
+import com.ghostlock.plugin.api.v2.OperationCallResult
 import com.ghostlock.plugin.api.v2.OperationType
 import com.ghostlock.plugin.api.v2.OperationValue
 import com.ghostlock.plugin.api.v2.PluginTypeId
-import com.ghostlock.plugin.core.v2.BackendExtensionBeanModel
+import com.ghostlock.plugin.core.v2.ConsumerExtensionBeanModel
 import com.ghostlock.plugin.core.v2.ModuleModel
 import com.ghostlock.plugin.core.v2.OperationRefModel
-import com.ghostlock.plugin.ui.v2.BackendRunDraft
+import com.ghostlock.plugin.api.v2.RequestSlotId
+import com.ghostlock.plugin.api.v2.SelectedSourceInput
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
+import kotlinx.coroutines.flow.first
 
 enum class PluginRunKind {
-    BACKEND_PRIMARY,
-    PREPARATION_CHILD,
+    CONSUMER_ROOT,
+    SOURCE_TOOL_CHILD,
 }
 
 enum class FrozenRunFileRole {
@@ -50,12 +60,12 @@ data class FrozenRunFile(
 )
 
 data class FrozenRunConfiguration(
-    val snapshot: ConfigurationSnapshot,
+    val snapshot: FrozenConfigurationSnapshot,
     val valueType: PluginTypeId,
 )
 
 internal data class FrozenRunConfigurationSource(
-    val snapshot: ConfigurationSnapshot,
+    val snapshot: FrozenConfigurationSnapshot,
     val valueType: PluginTypeId,
 )
 
@@ -146,42 +156,46 @@ class PluginRunCoordinator internal constructor(
     private val hostApiMajor: Int,
     private val hostApiMinor: Int,
 ) {
-    suspend fun freezeBackend(
+    suspend fun freezeConsumer(
         uiHost: PluginUiHost,
-        session: BackendPluginUiSession,
-    ): FrozenRunSnapshot = uiHost.withBackendDraft(session) { entry, draft ->
-        require(uiHost.dataRuntime === dataRuntime) { "backend UI and run coordinator use different data runtimes" }
-        freezeBackend(entry.exactRef, draft)
-    }
-
-    internal suspend fun freezeBackend(
-        backend: ExactExtensionRef,
-        draft: BackendRunDraft,
+        session: ConsumerPluginUiSession,
+        selectedSources: Map<RequestSlotId, SelectedSourceInput>,
+        executionDomain: ExecutionDomain,
     ): FrozenRunSnapshot {
-        val contribution = source.extensions.requireCoreContribution(backend)
-        require(contribution.model.point == BACKEND_POINT) { "run caller is not a backend extension" }
-        val bean = contribution.properties as BackendExtensionBeanModel
-        val operation = bean.primaryRunOperation.toApi()
+        require(uiHost.dataRuntime === dataRuntime) { "backend UI and run coordinator use different data runtimes" }
+        require(session.entry.role == PluginUiRole.CONSUMER) { "run caller is not a Consumer session" }
+        val contribution = source.extensions.requireCoreContribution(session.entry.exactRef)
+        require(contribution.model.point == CONSUMER_POINT) { "run caller is not a Consumer" }
+        val bean = contribution.properties as ConsumerExtensionBeanModel
+        val operation = bean.rootOperation.toApi()
         require(bean.operationSurfaceIds.any {
             it.pluginId == operation.surfaceId.pluginId && it.localId == operation.surfaceId.localId
-        }) { "backend primary operation surface is not declared by the backend" }
+        }) { "Consumer root operation surface is not declared by the Consumer" }
         val admitted = source.operations.runtime(operation.surfaceId)
         val operationDescriptor = requireNotNull(admitted.descriptor.operations.singleOrNull { it.ref == operation }) {
-            "backend primary operation is not admitted"
+            "Consumer root operation is not admitted"
         }
-        require(draft.executionDomain in operationDescriptor.domains) {
-            "backend primary operation is unavailable in ${draft.executionDomain}"
+        require(executionDomain in operationDescriptor.domains) {
+            "Consumer root operation is unavailable in $executionDomain"
         }
         requireProviderVisible(contribution.owner, admitted.owner)
+        val slotIds = operationDescriptor.requestSlots.mapTo(linkedSetOf()) { RequestSlotId(it.id) }
+        require(selectedSources.keys.all { it in slotIds }) { "selected source contains an unknown request slot" }
+        operationDescriptor.requestSlots.filter { it.required }.forEach { slot ->
+            require(RequestSlotId(slot.id) in selectedSources) { "required request slot ${slot.id} is empty" }
+        }
+        validateSelectedSources(operationDescriptor.requestSlots, selectedSources)
         val encoder = admitted.requestEncoderConstructor.newInstance() as OperationRequestEncoder
-        val encoded = encoder.encode(operation, draft.typedInput)
+        val request = session.request(selectedSources)
+        @Suppress("UNCHECKED_CAST")
+        val binder = encoder.requestBinder(operation) as? RootRequestBinder<Any>
+            ?: error("Consumer root operation has no generated RootRequestBinder")
+        val encoded = binder.encode(request)
         require(encoded.operation == operation) { "request encoder changed the operation identity" }
-        requireExactRefs("configuration", draft.configurations, encoded.configurationRefs)
-        requireExactRefs("artifact", draft.artifacts, encoded.artifactRefs)
         return freeze(
-            kind = PluginRunKind.BACKEND_PRIMARY,
-            caller = backend,
-            executionDomain = draft.executionDomain,
+            kind = PluginRunKind.CONSUMER_ROOT,
+            caller = session.entry.exactRef,
+            executionDomain = executionDomain,
             operation = operation,
             requestType = operationDescriptor.requestType,
             successValueType = operationDescriptor.successValueType,
@@ -190,6 +204,51 @@ class PluginRunCoordinator internal constructor(
             configurationRefs = encoded.configurationRefs,
             artifactRefs = encoded.artifactRefs,
         )
+    }
+
+    private suspend fun validateSelectedSources(
+        slots: List<com.ghostlock.plugin.api.v2.RequestSlotDescriptor>,
+        selectedSources: Map<RequestSlotId, SelectedSourceInput>,
+    ) {
+        val slotsById = slots.associateBy { RequestSlotId(it.id) }
+        selectedSources.forEach { (slotId, input) ->
+            val slot = requireNotNull(slotsById[slotId]) { "selected source contains an unknown request slot" }
+            when (val type = slot.type) {
+                is OperationType.ConfigurationRefType -> {
+                    val selected = input as? SelectedSourceInput.Configuration
+                        ?: error("request slot ${slot.id} requires a configuration ref")
+                    val ref = selected.ref
+                    require(ref.typeId.ownerPluginId == type.valueType.pluginId) {
+                        "configuration ref owner differs from request slot ${slot.id}"
+                    }
+                    val repository = dataRuntime.configurationRepository(ref.typeId)
+                    val owner = source.modules.ownerOf(repository.documentClass.java)
+                    require(repository.documentClass.java.name == type.valueType.className &&
+                        owner.pluginId == type.valueType.pluginId && owner.moduleId == type.valueType.moduleId) {
+                        "configuration repository owner differs from request slot ${slot.id}"
+                    }
+                    when (val resolution = repository.resolve(ConfigurationSelectionRequest.Pinned(ref))) {
+                        is ConfigurationSelectionResult.Selected -> require(resolution.ref == ref) {
+                            "configuration repository resolved another ref for request slot ${slot.id}"
+                        }
+                        is ConfigurationSelectionResult.Blocked -> error(resolution.message)
+                        is ConfigurationSelectionResult.NeedsChoice -> error("configuration ref for request slot ${slot.id} needs a choice")
+                        ConfigurationSelectionResult.NoCandidate -> error("configuration ref for request slot ${slot.id} is unavailable")
+                    }
+                }
+                is OperationType.ArtifactRefType -> {
+                    val selected = input as? SelectedSourceInput.Artifact
+                        ?: error("request slot ${slot.id} requires an artifact ref")
+                    require(selected.ref.kind == slot.artifactKind) {
+                        "artifact kind differs from request slot ${slot.id}"
+                    }
+                    require(dataRuntime.artifacts.observe(slot.artifactKind).first().any {
+                        it.ref == selected.ref && it.available
+                    }) { "artifact ref for request slot ${slot.id} is unavailable" }
+                }
+                else -> error("request slot ${slot.id} has an unsupported generated type")
+            }
+        }
     }
 
     fun materializer(): LocalRunMaterializer = LocalRunMaterializer(workspaceRoot)
@@ -208,45 +267,111 @@ class PluginRunCoordinator internal constructor(
         }
     }
 
-    internal fun startPreparationChild(
-        tool: ExactExtensionRef,
-        executionDomain: ExecutionDomain,
-        call: com.ghostlock.plugin.api.v2.OperationCall,
-        configurationInputs: List<FrozenPreparationConfiguration>,
-        artifactInputs: List<ArtifactSnapshot>,
-    ): PluginRunSession {
-        val contribution = source.extensions.requireCoreContribution(tool)
-        require(contribution.model.point == PREPARATION_TOOL_POINT) { "child caller is not a preparation tool" }
-        val admitted = source.operations.runtime(call.ref.surfaceId)
-        val descriptor = requireNotNull(admitted.descriptor.operations.singleOrNull { it.ref == call.ref }) {
-            "preparation child operation is not admitted"
+    internal fun sourceOperationExecutor(
+        source: ExactExtensionRef,
+        allowedDomains: Set<ExecutionDomain>,
+    ): OperationExecutor = object : OperationExecutor, AutoCloseable {
+        private var closed = false
+        private val childSessions = LinkedHashSet<PluginRunSession>()
+
+        override suspend fun <Q : Any, R : Any> execute(
+            client: OperationClient<Q, R>,
+            request: Q,
+            executionDomain: ExecutionDomain,
+        ): OperationOutcome<R> {
+            check(!synchronized(this) { closed }) { "source operation executor is closed" }
+            if (executionDomain !in allowedDomains) {
+                return OperationOutcome.Refused("operation.domain.mismatch", "operation is unavailable to this source")
+            }
+            val sourceContribution = try {
+                this@PluginRunCoordinator.source.extensions.requireCoreContribution(source)
+            } catch (_: RuntimeException) {
+                return OperationOutcome.Refused("operation.source.unavailable", "source contribution is unavailable")
+            }
+            val operation = client.ref
+            val admitted = this@PluginRunCoordinator.source.operations.runtimeOrNull(operation.surfaceId)
+                ?: return OperationOutcome.Refused("operation.missing", "tool operation is not admitted")
+            val descriptor = admitted.descriptor.operations.singleOrNull { it.ref == operation }
+                ?: return OperationOutcome.Refused("operation.missing", "tool operation is not admitted")
+            val isConsumerRoot = this@PluginRunCoordinator.source.extensions
+                .coreContributions(CONSUMER_POINT)
+                .any { (it.properties as ConsumerExtensionBeanModel).rootOperation.toApi() == operation }
+            if (isConsumerRoot) {
+                return OperationOutcome.Refused("operation.root.not_allowed", "Consumer root operations cannot be called by a source")
+            }
+            if (executionDomain !in descriptor.domains) {
+                return OperationOutcome.Refused("operation.domain.mismatch", "tool operation is unavailable in this domain")
+            }
+            try {
+                requireProviderVisible(sourceContribution.owner, admitted.owner)
+            } catch (_: IllegalArgumentException) {
+                return OperationOutcome.Refused("operation.provider.unavailable", "tool operation is not visible to this source")
+            }
+            val generatedClient = this@PluginRunCoordinator.source.operations.generatedClient(operation)
+                ?: return OperationOutcome.Refused("operation.client.invalid", "tool operation has no generated client")
+            if (generatedClient.javaClass !== client.javaClass || generatedClient.ref != operation) {
+                return OperationOutcome.Refused("operation.client.invalid", "tool client is not the generated client for this operation")
+            }
+            @Suppress("UNCHECKED_CAST")
+            val exactClient = generatedClient as OperationClient<Q, R>
+            val encoded = try {
+                exactClient.encode(request)
+            } catch (_: RuntimeException) {
+                return OperationOutcome.Refused("operation.request.invalid", "tool operation request is invalid")
+            }
+            if (encoded.operation != operation) {
+                return OperationOutcome.Refused("operation.request.invalid", "tool client changed the operation identity")
+            }
+            val snapshot = try {
+                freeze(
+                    PluginRunKind.SOURCE_TOOL_CHILD,
+                    source,
+                    executionDomain,
+                    operation,
+                    descriptor.requestType,
+                    descriptor.successValueType,
+                    encoded.value,
+                    admitted.owner,
+                    encoded.configurationRefs,
+                    encoded.artifactRefs,
+                )
+            } catch (_: RuntimeException) {
+                return OperationOutcome.Refused("operation.request.resources-invalid", "tool request resources are invalid")
+            }
+            val session = try {
+                start(snapshot)
+            } catch (_: RuntimeException) {
+                return OperationOutcome.Refused("operation.run.unavailable", "tool operation could not be started")
+            }
+            synchronized(this) {
+                if (closed) {
+                    session.close()
+                    return OperationOutcome.Cancelled(com.ghostlock.plugin.api.v2.ExternalEffectState.NONE)
+                }
+                childSessions += session
+            }
+            return try {
+                val terminal = session.await()
+                val result = terminal.primaryOutcome ?: OperationOutcome.Unknown(
+                    "operation.result.missing",
+                    "tool operation returned no result",
+                    com.ghostlock.plugin.api.v2.ExternalEffectState.UNKNOWN,
+                )
+                exactClient.decode(result)
+            } finally {
+                session.close()
+                synchronized(this) { childSessions.remove(session) }
+            }
         }
-        require(executionDomain in descriptor.domains) {
-            "preparation child operation is unavailable in $executionDomain"
+
+        override fun close() {
+            val sessions = synchronized(this) {
+                if (closed) return
+                closed = true
+                childSessions.toList()
+            }
+            sessions.forEach(PluginRunSession::close)
         }
-        requireProviderVisible(contribution.owner, admitted.owner)
-        if (executionDomain != ExecutionDomain.HOST) throw LocalRunRouteUnavailableException(executionDomain)
-        val configurations = configurationInputs.map { frozen ->
-            val owner = source.modules.ownerOf(frozen.type.type.valueClass.java)
-            FrozenRunConfiguration(
-                ConfigurationSnapshot(frozen.ref, RUN_CONFIGURATION_MEDIA_TYPE, frozen.bytes),
-                PluginTypeId(owner.pluginId, owner.moduleId, frozen.type.type.valueClass.java.name),
-            )
-        }
-        val artifacts = artifactInputs.map(::BorrowedArtifactSnapshot)
-        val snapshot = freezePrepared(
-            kind = PluginRunKind.PREPARATION_CHILD,
-            caller = tool,
-            executionDomain = executionDomain,
-            operation = call.ref,
-            requestType = descriptor.requestType,
-            successValueType = descriptor.successValueType,
-            request = call.request,
-            root = admitted.owner,
-            configurations = configurations,
-            artifacts = artifacts,
-        )
-        return start(snapshot)
     }
 
     private suspend fun freeze(
@@ -444,8 +569,7 @@ private fun closeRunOwner(owner: AutoCloseable, failures: MutableList<Throwable>
     }
 }
 
-private const val BACKEND_POINT = "ghostlock.backend"
-private const val PREPARATION_TOOL_POINT = "ghostlock.preparationTool"
+private const val CONSUMER_POINT = "ghostlock.consumer"
 private const val RUN_CONFIGURATION_MEDIA_TYPE = "application/json"
 
 internal class LocalRunRouteUnavailableException(val executionDomain: ExecutionDomain) :

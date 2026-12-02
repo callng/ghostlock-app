@@ -21,7 +21,6 @@ import java.util.zip.ZipInputStream
 data class MaterializedConfiguration(
     val ref: ConfigurationRef<*>,
     val valueType: com.ghostlock.plugin.api.v2.PluginTypeId,
-    val mediaType: String,
     val path: Path,
 )
 
@@ -95,7 +94,7 @@ class LocalRunMaterializer(private val root: Path) {
             val configurations = snapshot.configurations.mapIndexed { index, frozen ->
                 val target = stagingDirectory.resolve("inputs/configurations/$index.json")
                 Files.createDirectories(target.parent)
-                Files.write(target, frozen.snapshot.jsonBytes, StandardOpenOption.CREATE_NEW)
+                Files.write(target, frozen.snapshot.bytes, StandardOpenOption.CREATE_NEW)
                 require(runSha256(target) == frozen.snapshot.ref.payloadDigest) {
                     "configuration payload digest changed during materialization"
                 }
@@ -103,7 +102,6 @@ class LocalRunMaterializer(private val root: Path) {
                 MaterializedConfiguration(
                     frozen.snapshot.ref,
                     frozen.valueType,
-                    frozen.snapshot.mediaType,
                     target,
                 )
             }

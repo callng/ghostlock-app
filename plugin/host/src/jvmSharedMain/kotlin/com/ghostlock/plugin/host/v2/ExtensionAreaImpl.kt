@@ -7,19 +7,17 @@ import com.ghostlock.plugin.api.v2.PluginContext
 import com.ghostlock.plugin.api.v2.PluginFailure
 import com.ghostlock.plugin.api.v2.PluginFailurePhase
 import com.ghostlock.plugin.core.v2.ExtensionModel
-import com.ghostlock.plugin.core.v2.BackendExtensionBeanModel
-import com.ghostlock.plugin.core.v2.ConfigurationExchangeBeanModel
 import com.ghostlock.plugin.core.v2.ConfigurationResourceBeanModel
-import com.ghostlock.plugin.core.v2.ConfigurationTypeBeanModel
 import com.ghostlock.plugin.core.v2.CoreExtensionPropertiesModel
-import com.ghostlock.plugin.core.v2.CustomExecutorBeanModel
-import com.ghostlock.plugin.core.v2.ExtractorBeanModel
 import com.ghostlock.plugin.core.v2.ExtensionPointCardinalityModel
 import com.ghostlock.plugin.core.v2.ExtensionPointModel
 import com.ghostlock.plugin.core.v2.ModuleLoadingModel
 import com.ghostlock.plugin.core.v2.OperationSurfaceBeanModel
-import com.ghostlock.plugin.core.v2.PreparationToolBeanModel
 import com.ghostlock.plugin.core.v2.ArtifactResourceBeanModel
+import com.ghostlock.plugin.core.v2.ConsumerExtensionBeanModel
+import com.ghostlock.plugin.core.v2.ConfigurationRepositoryBeanModel
+import com.ghostlock.plugin.core.v2.ConfigurationSourceBeanModel
+import com.ghostlock.plugin.core.v2.ExtractionCatalogBeanModel
 import java.lang.reflect.Constructor
 import java.lang.reflect.Modifier
 import java.util.Collections
@@ -352,13 +350,10 @@ private val CONTRIBUTION_ORDER = compareBy<RuntimeContribution>(
 private data class CorePointSchema(val propertiesType: Class<out CoreExtensionPropertiesModel>)
 
 private val CORE_EXTENSION_POINTS = mapOf(
-    "ghostlock.backend" to CorePointSchema(BackendExtensionBeanModel::class.java),
-    "ghostlock.preparationTool" to CorePointSchema(PreparationToolBeanModel::class.java),
-    "ghostlock.extractor" to CorePointSchema(ExtractorBeanModel::class.java),
-    "ghostlock.customExecutor" to CorePointSchema(CustomExecutorBeanModel::class.java),
-    "ghostlock.configurationType" to CorePointSchema(ConfigurationTypeBeanModel::class.java),
-    "ghostlock.configurationImporter" to CorePointSchema(ConfigurationExchangeBeanModel::class.java),
-    "ghostlock.configurationExporter" to CorePointSchema(ConfigurationExchangeBeanModel::class.java),
+    "ghostlock.consumer" to CorePointSchema(ConsumerExtensionBeanModel::class.java),
+    "ghostlock.configurationSource" to CorePointSchema(ConfigurationSourceBeanModel::class.java),
+    "ghostlock.configurationRepository" to CorePointSchema(ConfigurationRepositoryBeanModel::class.java),
+    "ghostlock.extractionCatalog" to CorePointSchema(ExtractionCatalogBeanModel::class.java),
     "ghostlock.configurationResource" to CorePointSchema(ConfigurationResourceBeanModel::class.java),
     "ghostlock.artifactResource" to CorePointSchema(ArtifactResourceBeanModel::class.java),
     "ghostlock.operationSurface" to CorePointSchema(OperationSurfaceBeanModel::class.java),
@@ -368,12 +363,19 @@ private fun coreOwnedClassNames(
     model: ExtensionModel,
     properties: CoreExtensionPropertiesModel,
 ): List<String> = when (properties) {
-    is BackendExtensionBeanModel -> emptyList()
-    is PreparationToolBeanModel -> listOfNotNull(properties.entryClass, properties.requestClass, properties.reportClass)
-    is ExtractorBeanModel -> listOf(properties.catalogClass)
-    ConfigurationTypeBeanModel, is ConfigurationExchangeBeanModel -> listOf(requireNotNull(model.implementationClass))
+    is ConsumerExtensionBeanModel -> listOfNotNull(
+        properties.inputAssemblerClass,
+        properties.optionsFactoryClass,
+        properties.modalContentFactoryClass,
+    )
+    is ConfigurationSourceBeanModel -> listOfNotNull(model.implementationClass)
+    is ConfigurationRepositoryBeanModel -> listOfNotNull(
+        model.implementationClass,
+        properties.documentClass,
+        properties.editorFactoryClass,
+    )
+    ExtractionCatalogBeanModel -> listOf(requireNotNull(model.implementationClass))
     is ConfigurationResourceBeanModel, is ArtifactResourceBeanModel -> emptyList()
-    is CustomExecutorBeanModel -> listOf(properties.runtimeEntryClass)
     is OperationSurfaceBeanModel -> listOf(properties.dispatcherClass, properties.requestEncoderClass)
 }
 

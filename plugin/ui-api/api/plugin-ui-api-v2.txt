@@ -1,95 +1,41 @@
 # GhostLock plugin UI API v2 public JVM ABI
 
-TYPE com.ghostlock.plugin.ui.v2.BackendRunDraft class public final
-  FIELD public static final int $stable=8
-  CTOR public BackendRunDraft(java.lang.Object,java.util.List<? extends com.ghostlock.plugin.api.v2.ConfigurationRef<?>>,java.util.List<com.ghostlock.plugin.api.v2.ArtifactRef>,com.ghostlock.plugin.api.v2.ExecutionDomain)
-  METHOD public final java.lang.Object component1()
-  METHOD public final java.util.List<com.ghostlock.plugin.api.v2.ConfigurationRef<?>> component2()
-  METHOD public final java.util.List<com.ghostlock.plugin.api.v2.ArtifactRef> component3()
-  METHOD public final com.ghostlock.plugin.api.v2.ExecutionDomain component4()
-  METHOD public final com.ghostlock.plugin.ui.v2.BackendRunDraft copy(java.lang.Object,java.util.List<? extends com.ghostlock.plugin.api.v2.ConfigurationRef<?>>,java.util.List<com.ghostlock.plugin.api.v2.ArtifactRef>,com.ghostlock.plugin.api.v2.ExecutionDomain)
-  METHOD public boolean equals(java.lang.Object)
-  METHOD public final java.util.List<com.ghostlock.plugin.api.v2.ArtifactRef> getArtifacts()
-  METHOD public final java.util.List<com.ghostlock.plugin.api.v2.ConfigurationRef<?>> getConfigurations()
-  METHOD public final com.ghostlock.plugin.api.v2.ExecutionDomain getExecutionDomain()
-  METHOD public final java.lang.Object getTypedInput()
-  METHOD public int hashCode()
-  METHOD public java.lang.String toString()
-  KOTLIN_CTOR typedInput:kotlin.Any,configurations:kotlin.collections.List<com.ghostlock.plugin.api.v2.ConfigurationRef<*>>,artifacts:kotlin.collections.List<com.ghostlock.plugin.api.v2.ArtifactRef>,executionDomain:com.ghostlock.plugin.api.v2.ExecutionDomain
-  KOTLIN_PROPERTY artifacts:kotlin.collections.List<com.ghostlock.plugin.api.v2.ArtifactRef>
-  KOTLIN_PROPERTY configurations:kotlin.collections.List<com.ghostlock.plugin.api.v2.ConfigurationRef<*>>
-  KOTLIN_PROPERTY executionDomain:com.ghostlock.plugin.api.v2.ExecutionDomain
-  KOTLIN_PROPERTY typedInput:kotlin.Any
-  KOTLIN_FUNCTION component1():kotlin.Any
-  KOTLIN_FUNCTION component2():kotlin.collections.List<com.ghostlock.plugin.api.v2.ConfigurationRef<*>>
-  KOTLIN_FUNCTION component3():kotlin.collections.List<com.ghostlock.plugin.api.v2.ArtifactRef>
-  KOTLIN_FUNCTION component4():com.ghostlock.plugin.api.v2.ExecutionDomain
-  KOTLIN_FUNCTION copy(typedInput:kotlin.Any,configurations:kotlin.collections.List<com.ghostlock.plugin.api.v2.ConfigurationRef<*>>,artifacts:kotlin.collections.List<com.ghostlock.plugin.api.v2.ArtifactRef>,executionDomain:com.ghostlock.plugin.api.v2.ExecutionDomain):com.ghostlock.plugin.ui.v2.BackendRunDraft
-  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
-  KOTLIN_FUNCTION hashCode():kotlin.Int
-  KOTLIN_FUNCTION toString():kotlin.String
+TYPE com.ghostlock.plugin.ui.v2.ConsumerModalContentFactory interface public abstract
+  METHOD public abstract com.ghostlock.plugin.ui.v2.ConsumerModalContentSession create(com.ghostlock.plugin.ui.v2.ConsumerUiContext)
+  KOTLIN_FUNCTION create(context:com.ghostlock.plugin.ui.v2.ConsumerUiContext):com.ghostlock.plugin.ui.v2.ConsumerModalContentSession
 
-TYPE com.ghostlock.plugin.ui.v2.BackendUiContext interface public abstract
+TYPE com.ghostlock.plugin.ui.v2.ConsumerModalContentSession interface public abstract
+  IMPLEMENTS java.lang.AutoCloseable
+  METHOD public abstract void Content(androidx.compose.runtime.Composer,int)
+  METHOD public abstract void close()
+  KOTLIN_FUNCTION Content():kotlin.Unit
+  KOTLIN_FUNCTION close():kotlin.Unit
+
+TYPE com.ghostlock.plugin.ui.v2.ConsumerOptionsSession interface public abstract
+  IMPLEMENTS java.lang.AutoCloseable
+  METHOD public abstract void Content(androidx.compose.runtime.Composer,int)
+  METHOD public abstract void close()
+  METHOD public abstract com.ghostlock.plugin.api.v2.ConsumerOptions options()
+  KOTLIN_FUNCTION Content():kotlin.Unit
+  KOTLIN_FUNCTION close():kotlin.Unit
+  KOTLIN_FUNCTION options():com.ghostlock.plugin.api.v2.ConsumerOptions
+
+TYPE com.ghostlock.plugin.ui.v2.ConsumerUiContext interface public abstract
   IMPLEMENTS com.ghostlock.plugin.ui.v2.PluginUiContext
 
-TYPE com.ghostlock.plugin.ui.v2.BackendUiFactory interface public abstract
-  METHOD public abstract com.ghostlock.plugin.ui.v2.BackendUiSession create(com.ghostlock.plugin.ui.v2.BackendUiContext)
-  KOTLIN_FUNCTION create(context:com.ghostlock.plugin.ui.v2.BackendUiContext):com.ghostlock.plugin.ui.v2.BackendUiSession
+TYPE com.ghostlock.plugin.ui.v2.ConsumerUiFactory interface public abstract
+  METHOD public abstract com.ghostlock.plugin.ui.v2.ConsumerOptionsSession create(com.ghostlock.plugin.ui.v2.ConsumerUiContext)
+  KOTLIN_FUNCTION create(context:com.ghostlock.plugin.ui.v2.ConsumerUiContext):com.ghostlock.plugin.ui.v2.ConsumerOptionsSession
 
-TYPE com.ghostlock.plugin.ui.v2.BackendUiSession interface public abstract
-  IMPLEMENTS java.lang.AutoCloseable
+TYPE com.ghostlock.plugin.ui.v2.InteractiveConfigurationSource interface public abstract
+  IMPLEMENTS com.ghostlock.plugin.api.v2.ConfigurationSource<T>
   METHOD public abstract void Content(androidx.compose.runtime.Composer,int)
-  METHOD public abstract java.lang.Object buildRunDraft(kotlin.coroutines.Continuation<? super com.ghostlock.plugin.ui.v2.BackendRunDraft>)
-  METHOD public abstract void close()
   KOTLIN_FUNCTION Content():kotlin.Unit
-  KOTLIN_FUNCTION buildRunDraft():com.ghostlock.plugin.ui.v2.BackendRunDraft suspend
-  KOTLIN_FUNCTION close():kotlin.Unit
 
-TYPE com.ghostlock.plugin.ui.v2.CustomRunDraft class public final
-  FIELD public static final int $stable=8
-  CTOR public CustomRunDraft(com.ghostlock.plugin.api.v2.ArtifactRef,com.ghostlock.plugin.ui.v2.SurfaceSelection,java.util.List<? extends com.ghostlock.plugin.api.v2.ConfigurationRef<?>>,java.util.List<com.ghostlock.plugin.api.v2.ArtifactRef>,com.ghostlock.plugin.api.v2.ExecutionDomain)
-  METHOD public final com.ghostlock.plugin.api.v2.ArtifactRef component1()
-  METHOD public final com.ghostlock.plugin.ui.v2.SurfaceSelection component2()
-  METHOD public final java.util.List<com.ghostlock.plugin.api.v2.ConfigurationRef<?>> component3()
-  METHOD public final java.util.List<com.ghostlock.plugin.api.v2.ArtifactRef> component4()
-  METHOD public final com.ghostlock.plugin.api.v2.ExecutionDomain component5()
-  METHOD public final com.ghostlock.plugin.ui.v2.CustomRunDraft copy(com.ghostlock.plugin.api.v2.ArtifactRef,com.ghostlock.plugin.ui.v2.SurfaceSelection,java.util.List<? extends com.ghostlock.plugin.api.v2.ConfigurationRef<?>>,java.util.List<com.ghostlock.plugin.api.v2.ArtifactRef>,com.ghostlock.plugin.api.v2.ExecutionDomain)
-  METHOD public boolean equals(java.lang.Object)
-  METHOD public final java.util.List<com.ghostlock.plugin.api.v2.ArtifactRef> getArtifacts()
-  METHOD public final java.util.List<com.ghostlock.plugin.api.v2.ConfigurationRef<?>> getConfigurations()
-  METHOD public final com.ghostlock.plugin.api.v2.ExecutionDomain getExecutionDomain()
-  METHOD public final com.ghostlock.plugin.api.v2.ArtifactRef getScript()
-  METHOD public final com.ghostlock.plugin.ui.v2.SurfaceSelection getSurfaces()
-  METHOD public int hashCode()
-  METHOD public java.lang.String toString()
-  KOTLIN_CTOR script:com.ghostlock.plugin.api.v2.ArtifactRef,surfaces:com.ghostlock.plugin.ui.v2.SurfaceSelection,configurations:kotlin.collections.List<com.ghostlock.plugin.api.v2.ConfigurationRef<*>>,artifacts:kotlin.collections.List<com.ghostlock.plugin.api.v2.ArtifactRef>,executionDomain:com.ghostlock.plugin.api.v2.ExecutionDomain
-  KOTLIN_PROPERTY artifacts:kotlin.collections.List<com.ghostlock.plugin.api.v2.ArtifactRef>
-  KOTLIN_PROPERTY configurations:kotlin.collections.List<com.ghostlock.plugin.api.v2.ConfigurationRef<*>>
-  KOTLIN_PROPERTY executionDomain:com.ghostlock.plugin.api.v2.ExecutionDomain
-  KOTLIN_PROPERTY script:com.ghostlock.plugin.api.v2.ArtifactRef
-  KOTLIN_PROPERTY surfaces:com.ghostlock.plugin.ui.v2.SurfaceSelection
-  KOTLIN_FUNCTION component1():com.ghostlock.plugin.api.v2.ArtifactRef
-  KOTLIN_FUNCTION component2():com.ghostlock.plugin.ui.v2.SurfaceSelection
-  KOTLIN_FUNCTION component3():kotlin.collections.List<com.ghostlock.plugin.api.v2.ConfigurationRef<*>>
-  KOTLIN_FUNCTION component4():kotlin.collections.List<com.ghostlock.plugin.api.v2.ArtifactRef>
-  KOTLIN_FUNCTION component5():com.ghostlock.plugin.api.v2.ExecutionDomain
-  KOTLIN_FUNCTION copy(script:com.ghostlock.plugin.api.v2.ArtifactRef,surfaces:com.ghostlock.plugin.ui.v2.SurfaceSelection,configurations:kotlin.collections.List<com.ghostlock.plugin.api.v2.ConfigurationRef<*>>,artifacts:kotlin.collections.List<com.ghostlock.plugin.api.v2.ArtifactRef>,executionDomain:com.ghostlock.plugin.api.v2.ExecutionDomain):com.ghostlock.plugin.ui.v2.CustomRunDraft
-  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
-  KOTLIN_FUNCTION hashCode():kotlin.Int
-  KOTLIN_FUNCTION toString():kotlin.String
-
-TYPE com.ghostlock.plugin.ui.v2.CustomUiFactory interface public abstract
-  METHOD public abstract com.ghostlock.plugin.ui.v2.CustomUiSession create(com.ghostlock.plugin.ui.v2.PluginUiContext)
-  KOTLIN_FUNCTION create(context:com.ghostlock.plugin.ui.v2.PluginUiContext):com.ghostlock.plugin.ui.v2.CustomUiSession
-
-TYPE com.ghostlock.plugin.ui.v2.CustomUiSession interface public abstract
-  IMPLEMENTS java.lang.AutoCloseable
-  METHOD public abstract void Content(androidx.compose.runtime.Composer,int)
-  METHOD public abstract java.lang.Object buildRunDraft(kotlin.coroutines.Continuation<? super com.ghostlock.plugin.ui.v2.CustomRunDraft>)
-  METHOD public abstract void close()
-  KOTLIN_FUNCTION Content():kotlin.Unit
-  KOTLIN_FUNCTION buildRunDraft():com.ghostlock.plugin.ui.v2.CustomRunDraft suspend
-  KOTLIN_FUNCTION close():kotlin.Unit
+TYPE com.ghostlock.plugin.ui.v2.InteractiveConfigurationSourceFactory interface public abstract
+  IMPLEMENTS com.ghostlock.plugin.api.v2.ConfigurationSourceFactory<T>
+  METHOD public abstract com.ghostlock.plugin.ui.v2.InteractiveConfigurationSource<T> open(com.ghostlock.plugin.api.v2.SourceOpenInput,com.ghostlock.plugin.api.v2.SourceContext)
+  KOTLIN_FUNCTION open(input:com.ghostlock.plugin.api.v2.SourceOpenInput,context:com.ghostlock.plugin.api.v2.SourceContext):com.ghostlock.plugin.ui.v2.InteractiveConfigurationSource<T>
 
 TYPE com.ghostlock.plugin.ui.v2.PluginNavigation interface public abstract
   METHOD public abstract boolean back()
@@ -97,55 +43,10 @@ TYPE com.ghostlock.plugin.ui.v2.PluginNavigation interface public abstract
   KOTLIN_FUNCTION back():kotlin.Boolean
   KOTLIN_FUNCTION open(route:kotlin.String):kotlin.Unit
 
-TYPE com.ghostlock.plugin.ui.v2.PluginUiApi class public final
-  FIELD public static final int $stable=0
-  FIELD public static final com.ghostlock.plugin.ui.v2.PluginUiApi INSTANCE
-  FIELD public static final int MAJOR=2
-  FIELD public static final int MINOR=0
-  KOTLIN_PROPERTY MAJOR:kotlin.Int
-  KOTLIN_PROPERTY MINOR:kotlin.Int
-
 TYPE com.ghostlock.plugin.ui.v2.PluginUiContext interface public abstract
-  METHOD public abstract com.ghostlock.plugin.api.v2.ArtifactManager getArtifacts()
-  METHOD public abstract com.ghostlock.plugin.api.v2.ConfigurationManager getConfigurations()
   METHOD public abstract com.ghostlock.plugin.api.v2.ExactExtensionRef getExtension()
   METHOD public abstract com.ghostlock.plugin.ui.v2.PluginNavigation getNavigation()
   METHOD public abstract com.ghostlock.plugin.api.v2.PluginContext getPlugin()
-  METHOD public abstract com.ghostlock.plugin.api.v2.PreparationManager getPreparations()
-  KOTLIN_PROPERTY artifacts:com.ghostlock.plugin.api.v2.ArtifactManager
-  KOTLIN_PROPERTY configurations:com.ghostlock.plugin.api.v2.ConfigurationManager
   KOTLIN_PROPERTY extension:com.ghostlock.plugin.api.v2.ExactExtensionRef
   KOTLIN_PROPERTY navigation:com.ghostlock.plugin.ui.v2.PluginNavigation
   KOTLIN_PROPERTY plugin:com.ghostlock.plugin.api.v2.PluginContext
-  KOTLIN_PROPERTY preparations:com.ghostlock.plugin.api.v2.PreparationManager
-
-TYPE com.ghostlock.plugin.ui.v2.SurfaceSelection interface public abstract
-
-TYPE com.ghostlock.plugin.ui.v2.SurfaceSelection$AllCompatible class public static final
-  IMPLEMENTS com.ghostlock.plugin.ui.v2.SurfaceSelection
-  FIELD public static final int $stable=0
-  FIELD public static final com.ghostlock.plugin.ui.v2.SurfaceSelection$AllCompatible INSTANCE
-  METHOD public boolean equals(java.lang.Object)
-  METHOD public int hashCode()
-  METHOD public java.lang.String toString()
-  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
-  KOTLIN_FUNCTION hashCode():kotlin.Int
-  KOTLIN_FUNCTION toString():kotlin.String
-
-TYPE com.ghostlock.plugin.ui.v2.SurfaceSelection$Explicit class public static final
-  IMPLEMENTS com.ghostlock.plugin.ui.v2.SurfaceSelection
-  FIELD public static final int $stable=8
-  CTOR public Explicit(java.util.Set<com.ghostlock.plugin.api.v2.OperationSurfaceId>)
-  METHOD public final java.util.Set<com.ghostlock.plugin.api.v2.OperationSurfaceId> component1()
-  METHOD public final com.ghostlock.plugin.ui.v2.SurfaceSelection$Explicit copy(java.util.Set<com.ghostlock.plugin.api.v2.OperationSurfaceId>)
-  METHOD public boolean equals(java.lang.Object)
-  METHOD public final java.util.Set<com.ghostlock.plugin.api.v2.OperationSurfaceId> getIds()
-  METHOD public int hashCode()
-  METHOD public java.lang.String toString()
-  KOTLIN_CTOR ids:kotlin.collections.Set<com.ghostlock.plugin.api.v2.OperationSurfaceId>
-  KOTLIN_PROPERTY ids:kotlin.collections.Set<com.ghostlock.plugin.api.v2.OperationSurfaceId>
-  KOTLIN_FUNCTION component1():kotlin.collections.Set<com.ghostlock.plugin.api.v2.OperationSurfaceId>
-  KOTLIN_FUNCTION copy(ids:kotlin.collections.Set<com.ghostlock.plugin.api.v2.OperationSurfaceId>):com.ghostlock.plugin.ui.v2.SurfaceSelection.Explicit
-  KOTLIN_FUNCTION equals(other:kotlin.Any?):kotlin.Boolean
-  KOTLIN_FUNCTION hashCode():kotlin.Int
-  KOTLIN_FUNCTION toString():kotlin.String

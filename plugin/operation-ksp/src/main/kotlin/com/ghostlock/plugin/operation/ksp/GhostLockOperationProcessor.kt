@@ -12,6 +12,7 @@ import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
+import com.google.devtools.ksp.symbol.KSPropertyDeclaration
 import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.Nullability
 import com.google.devtools.ksp.symbol.Variance
@@ -144,14 +145,55 @@ private class GhostLockOperationProcessor(
         requireStable(displayNameKey, "operation displayNameKey")
         val domains = annotation.enumArrayArgument("domains")
         if (domains.isEmpty()) fail("operation $owner.$name must declare at least one domain")
+        val requestType = request.type.resolve()
+        val requestNode = typeResolver.resolve(requestType)
         return OperationModel(
             name,
             localId,
             displayNameKey,
             domains.distinct().sorted(),
-            typeResolver.resolve(request.type.resolve()),
+            requestNode,
+            requestSlots(requestType, requestNode),
             typeResolver.resolve(resultArgument.type!!.resolve()),
         )
+    }
+
+    private fun requestSlots(requestType: com.google.devtools.ksp.symbol.KSType, requestNode: TypeNode): List<RequestSlotModel> {
+        val declaration = requestType.declaration as? KSClassDeclaration ?: return emptyList()
+        val properties = declaration.declarations.filterIsInstance<KSPropertyDeclaration>()
+            .associateBy { it.simpleName.asString() }
+        val slots = (requestNode as? TypeNode.Dto)?.fields.orEmpty().mapNotNull { field ->
+            val property = properties[field.name] ?: return@mapNotNull null
+            val annotation = property.annotations.singleOrNull { it.qualifiedName() == REQUEST_SLOT_ANNOTATION }
+                ?: return@mapNotNull null
+            val id = annotation.stringArgument("id")
+            requireStable(id, "request slot id")
+            val required = annotation.arguments.singleOrNull { it.name?.asString() == "required" }?.value as? Boolean ?: true
+            val artifactKind = annotation.arguments.singleOrNull { it.name?.asString() == "artifactKind" }?.value as? String ?: ""
+            val kind = when (field.type) {
+                is TypeNode.ConfigurationRefNode -> {
+                    if (artifactKind.isNotEmpty()) fail("configuration request slot $id must not declare artifactKind")
+                    "CONFIGURATION"
+                }
+                is TypeNode.ArtifactRefNode -> {
+                    if (artifactKind.isBlank()) fail("artifact request slot $id must declare artifactKind")
+                    requireStable(artifactKind, "request slot $id artifactKind")
+                    "ARTIFACT:$artifactKind"
+                }
+                else -> fail("request slot $id must annotate ConfigurationRef or ArtifactRef field")
+            }
+            if (required && field.type.nullable) fail("required request slot $id must be non-null")
+            RequestSlotModel(id, field.name, required, kind, field.type)
+        }
+        val duplicate = slots.groupingBy(RequestSlotModel::id).eachCount().filterValues { it > 1 }.keys
+        if (duplicate.isNotEmpty()) fail("duplicate request slot ids: ${duplicate.sorted().joinToString()}")
+        val annotated = properties.values.flatMap { property ->
+            property.annotations.filter { it.qualifiedName() == REQUEST_SLOT_ANNOTATION }.map { property.simpleName.asString() }
+        }
+        if (annotated.toSet() != slots.map(RequestSlotModel::fieldName).toSet()) {
+            fail("request slot annotations must match root request fields")
+        }
+        return slots
     }
 
     private fun requiredStableOption(name: String): String {
@@ -185,6 +227,7 @@ private class GhostLockOperationProcessor(
     private companion object {
         const val SURFACE_ANNOTATION = "com.ghostlock.plugin.api.v2.GhostLockOperationSurface"
         const val OPERATION_ANNOTATION = "com.ghostlock.plugin.api.v2.GhostLockOperation"
+        const val REQUEST_SLOT_ANNOTATION = "com.ghostlock.plugin.api.v2.RequestSlot"
         const val OUTCOME_TYPE = "com.ghostlock.plugin.api.v2.OperationOutcome"
         const val SURFACE_SIMPLE_NAME = "GhostLockOperationSurface"
         const val PLUGIN_ID_OPTION = "ghostlock.pluginId"

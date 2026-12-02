@@ -4,9 +4,9 @@
 
 > **时间视点**：当前工作树；只描述源码中已经存在的结构与行为。活跃计划完成后的目标见[活跃计划最终目标全局 UML](active-plan-target-uml.md#global-active-plan-target-view)。两份图回答不同问题，不互相替代。
 >
-> **当前截面（2026-11-28）**：`BXP3-B1` production source 已进入工作树，但完整 V1 与具名 ARM64 真机门尚未全部关闭；SDK-v2 当前已有 `:plugin:core` IntelliJ式module descriptor、Operation静态semantic admission及typed configuration/artifact resource声明，`:plugin:api` Java 17 runtime ABI、Decision06 Operation/Configuration/Artifact/Preparation合同，`:plugin:operation-ksp`编译期生成器、接入该生成器并合并Operation fragment的build convention、`:plugin:ui-api` Backend/Custom Compose seam、只用于合同验证的 `:plugin:testkit` fixtures，以及尚未接入App production的`:plugin:host` H1安装生命周期、H2 module runtime、H3 UI runtime、H4 data/preparation runtime和H5进程内Backend Run runtime。H5已经把v2执行身份收口为`HOST`/`SHIZUKU_SHELL`，生成public request encoder，在UI lease内冻结typed request、configuration/artifact及精确module/file closure，经`LocalRunMaterializer`建立独立workspace，再由新的ClassLoader/service scope/ExtensionArea/OperationRegistry执行同一个generated dispatcher；Preparation可同步调用一个相同runtime的child Operation。这里只证明JVM进程内`HOST` fixture；本地`SHIZUKU_SHELL`在materialize/service/native前拒绝。下图因此表示“已存在但仍未接入App production的实现”，不表示 BXP3-B1、Host-v2 全链或 SDK-v2 production integration 已完成。当前唯一production backend package仍是APK builtin、ARM64、单component的`DIAGNOSE`；H6 Android `IRunHost`/AIDL/PFD切换、Diagnose v2迁移、provider生产实现、外部导入UI、Custom生产实现、真实攻击backend、额外ABI、Desktop app与统一KMP i18n尚未实现。
+> **当前截面（2026-12-02）**：`BXP3-B1` production source 已进入工作树，但完整 V1 与具名 ARM64 真机门尚未全部关闭。SDK-R1 H3–H5 replacement source 已按已批准合同落入工作树，独立代码复审已关闭定点 finding；本批适用 JVM/API/KSP/UI ABI 门已通过，尚未提交且尚未接入 App production。`:plugin:api` 现提供 Operation request slot、generated binder、Consumer/source、configuration repository/storage attribution、Artifact ingest 与 run contracts；`:plugin:core` 静态准入 Consumer、interactive configurationSource、configurationRepository 及 Operation descriptor；`:plugin:operation-ksp` 生成 slot descriptor、typed encoder/binder、递归 ref collector/guard/hydrator 与 dispatcher；`:plugin:ui-api` 提供 Consumer options/modal 与单 session interactive source UI；`:plugin:host` 的 H1/H2 基础结构保留，H3 管理 Consumer/source UI session 和 existing/import/fork，H4 管理 type-owner repository admission、staged configuration storage/catalog 与 ArtifactManager，H5 从 Consumer Q 校验、冻结精确 refs 和文件闭包，在独立 RunSession 中由 type-owner decoder 预解码后执行 Operation。新测试覆盖生成链与合同 seam，但 Host package UI→RunCoordinator 的完整真实运行尚未作为本批门禁。SDK-v2 replacement 尚未接入 Android App production；当前唯一 production backend package 仍是 APK builtin、ARM64、单 component 的 `DIAGNOSE`。H6 Android `IRunHost`/AIDL/PFD 切换、Diagnose v2 迁移、真实攻击 backend、AVD 与真机门均未实现或未运行。
 >
-> **本页优先级**：§0 是当前全局 authority。后续 A0–A6、旧 D7 及历次局部图继续保留沿革和子系统细节；其中旧标题即使含“current authority”，也不得覆盖 §0 的 2026-11-28 当前截面。
+> **本页优先级**：§0 是当前全局 authority。后续 A0–A6、旧 D7 及历次局部图继续保留沿革和子系统细节；其中旧标题即使含“current authority”，也不得覆盖 §0 的 2026-12-02 当前截面。
 
 <a id="run-current-views"></a>
 
@@ -17,7 +17,7 @@
 > **本文件是当前时间视点的唯一全局权威 UML**；目标时间视点另见[活跃计划最终目标全局 UML](active-plan-target-uml.md#global-active-plan-target-view)。旧实现 UML 已归档为 [old-full-process-uml.md](old-full-process-uml.md)（**仅历史对照**，结构与本件不同）。
 > 依据：`rewrite-plan-v2`（A0–A6）· `lua-surface-design`（暴露面 7 条）· `lua-surface-annex-document/-target/-route-switch` · ADR-0008/0009/0010 · `A6-baseline-approval`。日期 2026-10-08。
 
-## 0. 2026-11-28 当前工作树全局视图
+## 0. 2026-12-02 当前工作树全局视图
 
 ### 0.1 组件与 owner
 
@@ -25,16 +25,16 @@
 flowchart TB
   subgraph BUILD[Gradle 与 package producer]
     direction LR
-    API[":plugin:api\nJava diagnostic-v1 ABI\n+ isolated v2 Java 17 runtime ABI\n+ Decision06 Operation contracts"]
+    API[":plugin:api\nJava diagnostic-v1 ABI\n+ isolated v2 runtime ABI\n+ Operation slots / Consumer / source / repository / run contracts"]
     CORE[":plugin:core commonMain\nmanifest 1.0 / index / catalog model"]
     SCHEMA["approved manifest 2.0 JSON Schema\nOpenSpec single source"]
-    COREV2[":plugin:core jvmSharedMain\nIntelliJ-style module descriptor / JCS root\nOperation + typed configuration/artifact resource static admission\nconsumed by H1; no class loader or data store"]
-    APIV2["v2 plugin/module/extension identity + scoped runtime\nOperation + Configuration/Artifact exchange + Preparation contracts\ncommitted Java+Kotlin ABI dump; no manager implementation"]
-    OPKSP[":plugin:operation-ksp\ncompile-time signature/type/serializer/owner validation\npublic request encoder + converter + ref guard + dispatcher\nextension fragment + descriptor resource"]
+    COREV2[":plugin:core jvmSharedMain\nmanifest 2 static admission\nConsumer + interactive source + repository + Operation descriptors"]
+    APIV2["v2 plugin/module/extension identity + scoped runtime\nOperation slot / Consumer / source / repository / Artifact / Run contracts\ncommitted Java+Kotlin ABI dump"]
+    OPKSP[":plugin:operation-ksp\ncompile-time signature/type/serializer/owner validation\nrequest slots + encoder/binder + recursive ref guard/hydrator + dispatcher\nextension fragment + descriptor resource"]
     CONVENTION["build-logic plugin-package convention\nselects one production KSP task/output\nmerges generated fragments into one module\nrejects author/orphan/identity/service drift"]
-    UIAPIV2[":plugin:ui-api jvmSharedMain\nAndroid + Desktop Compose ABI\nBackend/Custom factory + session + run draft\ncommon PluginUiContext + DataRuntime managers"]
-    TESTKIT[":plugin:testkit jvmSharedMain\nmetadata/archive / lifecycle / fake RUN_SESSION registry / UI session / classloader / Compose fixtures\nSDK conformance only; no production Host"]
-    HOSTV2[":plugin:host jvmSharedMain + Android/JVM loaders\nH1 install / scan / selection / dependency PluginSet\nH2 ExtensionArea / scoped services / persistent state\nH3 exact Backend/Custom Compose UI sessions\nH4 DataRuntime / catalog / objects / Preparation runner\nH5 frozen run / local materializer / independent runtime / registry"]
+    UIAPIV2[":plugin:ui-api jvmSharedMain\nAndroid + Desktop Compose ABI\nConsumer options/modal + interactive source factory/session\nsource Content + Host-triggered produce"]
+    TESTKIT[":plugin:testkit jvmSharedMain\nmetadata/archive / lifecycle / fake RUN_SESSION / classloader / Compose fixtures\nSDK contract tests only; no production Host"]
+    HOSTV2[":plugin:host jvmSharedMain + Android/JVM loaders\nH1 install / scan / selection / dependency PluginSet\nH2 ExtensionArea / scoped services / persistent state\nH3 Consumer/source Compose sessions + direct input/fork paths\nH4 type-owner repositories / staged storage / catalog / ArtifactManager\nH5 Consumer Q freeze / exact closure / RunSession + decoder + registry"]
     DIAG[":plugin:packages:diagnose\nKotlin + JNA + private native source"]
     ZIP["verified builtin\n.glplugin.zip\nARM64 / one BACKEND component"]
     DIAG --> ZIP
@@ -55,7 +55,7 @@ flowchart TB
 
   subgraph H5LOCAL["H5 JVM进程内 HOST fixture；尚非App production"]
     direction LR
-    RUNCOORD["PluginRunCoordinator\nUI lease内encode + freeze"]
+    RUNCOORD["PluginRunCoordinator\nConsumer session内Q encode + freeze"]
     RUNSNAP["FrozenRunSnapshot\nrequest + exact module/file/input closure"]
     RUNMAT["LocalRunMaterializer\ncopy + size/SHA-256 recheck"]
     RUNRUNTIME["independent PluginRunRuntime\nnew loaders/contexts/services/extensions"]
@@ -65,7 +65,7 @@ flowchart TB
   end
 
   HOSTV2 --> RUNCOORD
-  UIAPIV2 -. "BackendRunDraft" .-> RUNCOORD
+  UIAPIV2 -. "Consumer session + selected slot refs" .-> RUNCOORD
 
   subgraph MAIN[Android main process]
     direction LR
@@ -130,13 +130,13 @@ flowchart TB
 - Binder endpoint在所有prepare出口逆序关闭decode PFD；validated duplicate由同一holder一次性转移，ordinary artifacts只由staging关闭，archive只由loader关闭。
 - RunHost 先重验 archive、manifest、API/ABI/domain，再加载 entry；插件 Kotlin 独占 JNA/native load、call、close。
 - 当前 `PluginBackendFlow` 仍是 Host `Flow` 适配器；是否让旧 Host `Flow/SequentialFlow` 退出是尚未批准的设计差异，不在本当前图中预先实施。
-- `:plugin:core` 的canonical v2 source现已切换为Decision06的Plugin/Content Module descriptor，可在Android/Desktop JVM strict parse并校验module、dependency、point、extension、service、state、native、resource与i18n声明，计算exact semantic root；Operation static admission通过module resource resolver解析KSP descriptor，交叉核对surface/service/module/operation/type/domain以及Backend primary ref。H4.1另以`ghostlock.configurationResource`/`ghostlock.artifactResource`把同module package资源绑定到可见configuration type或artifact kind，并校验资源存在、type可见性及display/media元数据。H1安装/扫描把已验证code-root资源接入Operation resolver；H2再以声明module loader校验class identity、implementation-interface、构造器和generated serializer，并在PluginSet建立ExtensionArea、五种scope service、插件状态持久化和Operation runtime admission。`:plugin:api`现以`PluginIdentity + moduleId + extensionPointId + extensionId`表达exact extension identity，并提供只去掉release字段的stable ref；公开合同包含PluginContext/extension/service/state/failure runtime、Operation identity与封闭type/value/outcome、generated `OperationRequestEncoder`、Configuration/Artifact查询与exchange、closeable artifact snapshot、Preparation同步child Operation及只读`RunResources`。`:plugin:operation-ksp`现生成public request encoder、converter、递归guard、lazy-service dispatcher、extension fragment和descriptor resource；encoder在UI module ClassLoader内精确检查DTO、编码`OperationValue`并枚举全部嵌套ref。`com.ghostlock.plugin-package` convention要求生成fragment同时声明encoder/dispatcher并拒绝作者手写surface、冲突、孤儿或身份漂移。旧package/component role、Document/Object Store、capability、`PluginValueWire`与raw-memory adapter闭包已删除。`:plugin:ui-api`只保留Backend/Custom factory-session-draft与共同`PluginUiContext`；Provider/Tool UI由Backend自己的typed extension point嵌入，不是Host顶层route。H3 `PluginUiHost`从固定PluginSet投影exact Backend/Custom entry，校验factory module/class identity，以每session独占UI_SESSION scope创建scope-bound context；H5的Backend freeze在同一draft lease内完成generated encode与input snapshot，不能在UI session关闭后传递插件对象。既有`FREE_UNKNOWN`语义不变。SDK v2仍未接入Android App production或现有diagnostic-v1 loader。
+- `:plugin:core` 的canonical v2 source保留manifest 2 descriptor与semantic admission；现在还校验Consumer、interactive configurationSource、configurationRepository和generated request-slot descriptor。H1安装/扫描把已验证code-root资源接入Operation resolver；H2以声明module loader校验class identity、implementation interface、构造器与generated serializer，并在PluginSet建立ExtensionArea、scoped services、插件状态与Operation runtime admission。`:plugin:api`公开exact extension identity、Operation request slots与binder、Consumer/source UI、configuration repository与Host per-call attribution、stage/commit storage、streaming ArtifactManager及只读`RunResources`。`:plugin:operation-ksp`为slot ref生成编码、收集、冻结检查和递归`@RunDocument` hydration；`:plugin:ui-api`提供Consumer options/modal与交互式source session。H3 `PluginUiHost`从Consumer root descriptor取得slot，仅以生成的slot id和execution domain管理source、existing、import和fork；source `produce()`由Host触发并由Host attribution后提交给type owner或流式ArtifactManager。H4以type owner repository作为Document语义 authority，以Host storage发布bytes/common envelope/repository metadata并执行previous-ref CAS。H5从单一Q提取ref，拒绝不匹配或不READY配置，冻结输入并在run runtime用repository decoder预解码再调用Operation。SDK v2仍未接入Android App production或现有diagnostic-v1 loader。
 
-- 当前format-2静态准入还会从每个引用声明module的dependency closure校验operation surface、preparation tool、configuration type与自定point的可见性；本包Backend primary request必须是non-null PluginDto。Operation identity/display key在API、KSP、core与canonical schema遵守同一identifier grammar；native声明首批与schema一致，只接受Android与Desktop Linux。这些都是已实现的descriptor-level检查，不代表后继Host/ClassLoader准入已存在。
+- 当前format-2静态准入会从引用声明module的dependency closure校验Operation surface、Consumer root、configurationSource、configurationRepository与自定point的可见性；Consumer root Operation的generated request descriptor包含唯一slot列表，manifest不另存Provider或request slots。Operation identity/display key在API、KSP、core与canonical schema遵守同一identifier grammar；native声明首批与schema一致，只接受Android与Desktop Linux。这些都是已实现的descriptor-level检查，不代表App production或真实Host package运行已接入。
 
 - `:plugin:testkit`现有fake `RUN_SESSION` registry只用于合同验证：它按完整`OperationRef`路由现成dispatcher，为dynamic调用分配run-local单调identity，将合法terminal/effect投影成不含request/result的Host-owned fact，并在并发乱序完成后保留call-order identity；fixture还证明typed/dynamic进入同一service method、取消不重试及owner逆序close。它不解析真实PluginSet、不加载class、不实现`RunResources`物化或APP/Shizuku/Desktop transport，因此不是production Host。
 
-- `:plugin:host`现已实现H1磁盘与解析边界、H2 module runtime、H3 UI runtime、H4 data/preparation runtime及H5本地run runtime。H5的`PluginRunCoordinator`只从Backend core contribution读取primary Operation，在UI draft lease内调用声明的generated encoder，要求draft与encoder枚举的ref集合完全一致，再按surface provider递归冻结dependency-first module/file closure及configuration/artifact snapshots。`LocalRunMaterializer`只接受`HOST`，逐文件拒绝symlink/size/hash漂移，复制到run-local只读workspace并释放source leases；destination按included module closure从本地manifest和本地code-root descriptor重新admit，不携带或复用source `InstalledPluginPackage`/反射对象。`PluginRunRuntime`再由该本地准入结果建立全新的module loaders、module-scoped verified `PluginPaths`、contexts、services、ExtensionArea、Operation admission和RUN_SESSION scope。Host不调用`System.load`或JNA；插件service只能按logical name取得本module已声明native路径。`OperationRegistry`按需构造generated dispatcher与exact service，记录单调invocation fact且不重试；session stop封住新invoke、异步通知已构造stop handler并取消active call，terminal等全部cleanup owner尝试后才发布。Preparation的同步`invokeOperation`只使用父session冻结输入，复用同一runtime/registry，并等child cleanup结束后返回；非Completed child使batch不能发布。该模块仍未被Android App production调用；H6 Diagnose/`IRunHost`迁移仍未实现，Binder/PFD、App UID/Shizuku进程、AVD与真机均为NOT_RUN。
+- `:plugin:host`现保留H1安装与H2 module runtime，并以SDK-R1替换H3–H5业务闭包。H3 `PluginUiHost`管理Consumer/source session及Host existing/import/fork路径；H4 admission type-owner repository，Host `ConfigurationStorage`以stage、envelope、metadata和previous-ref CAS发布记录，ArtifactManager负责流式ingest；H5 `PluginRunCoordinator`从Consumer root Operation生成slot集合，校验selected refs并组装唯一Q，冻结精确module/file/configuration/artifact closure。`LocalRunMaterializer`只接受`HOST`并复制、复验run-local workspace；独立`PluginRunRuntime`创建新loaders、contexts、services、Operation registry与`RUN_SESSION` scope。Host在dispatcher调用前经精确type-owner decoder预解码configuration并hydrate Q；Operation registry记录单调invocation fact、停止新调用并在清理后发布terminal。旧Preparation runner与Backend run draft已清退。这里仍是JVM Host fixture，不表示Android App调用、AIDL/PFD、App UID/Shizuku进程、AVD或真机通过；这些门仍未实现/运行。
 
 ### 0.2 catalog 与一次运行状态
 

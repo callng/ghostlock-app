@@ -35,18 +35,22 @@ internal object OperationDescriptorAdmission {
         }
 
         manifest.modules.filter { it.id in includedModuleIds }.flatMap(ModuleModel::extensions).forEach { extension ->
-            val backend = extension.coreProperties as? BackendExtensionBeanModel ?: return@forEach
-            val primary = backend.primaryRunOperation
-            if (primary.surfaceId.pluginId == manifest.plugin.id) {
-                val surface = admitted[primary.surfaceId]
-                    ?: fail("backend primary operation references an unadmitted surface")
-                val operation = surface.operations.singleOrNull { it.id == primary.operationId }
-                requireNotNull(operation) {
-                    "backend primary operation does not exist in its surface descriptor"
+            val consumer = extension.coreProperties as? ConsumerExtensionBeanModel ?: return@forEach
+            val root = consumer.rootOperation
+            if (root.surfaceId.pluginId == manifest.plugin.id) {
+                val surface = admitted[root.surfaceId]
+                    ?: fail("consumer root operation references an unadmitted surface")
+                val operation = surface.operations.singleOrNull { it.id == root.operationId }
+                requireNotNull(operation) { "consumer root operation does not exist in its surface descriptor" }
+                require(operation.requestType is OperationTypeModel.PluginDto && !operation.requestType.nullable) {
+                    "consumer root operation request must be a non-null PluginDto"
                 }
-                val requestType = operation.requestType
-                require(requestType is OperationTypeModel.PluginDto && !requestType.nullable) {
-                    "backend primary operation request must be a non-null PluginDto"
+                require(consumer.operationSurfaceIds.contains(root.surfaceId)) {
+                    "consumer root operation surface must be listed in operationSurfaceIds"
+                }
+            } else {
+                require(consumer.operationSurfaceIds.contains(root.surfaceId)) {
+                    "consumer root operation surface must be listed in operationSurfaceIds"
                 }
             }
         }
@@ -87,6 +91,7 @@ internal object OperationDescriptorAdmission {
         val reader = value.reader(
             "operation",
             setOf("id", "displayNameKey", "domains", "requestType", "successValueType"),
+            setOf("id", "displayNameKey", "domains", "requestType", "successValueType", "requestSlots"),
         )
         val id = reader.id("id")
         val displayNameKey = requireId(reader.string("displayNameKey"))
@@ -102,6 +107,35 @@ internal object OperationDescriptorAdmission {
         }
         val requestType = operationType(reader.obj("requestType"), manifest, module)
         val successValueType = operationType(reader.obj("successValueType"), manifest, module)
+        val slotArray = value["requestSlots"]?.let {
+            it as? kotlinx.serialization.json.JsonArray ?: fail("operation.requestSlots must be an array")
+        } ?: kotlinx.serialization.json.JsonArray(emptyList())
+        val slots = slotArray.objects("operation.requestSlots")
+            .map { slot ->
+                val slotReader = slot.reader("operation.requestSlot", setOf("id", "required", "type", "artifactKind"))
+                val slotType = operationType(slotReader.obj("type"), manifest, module)
+                val artifactKind = slotReader.string("artifactKind")
+                when (slotType) {
+                    is OperationTypeModel.ConfigurationRefType -> {
+                        require(artifactKind.isEmpty()) { "configuration request slot must not declare artifactKind" }
+                        require(!slotReader.boolean("required") || !slotType.nullable) { "required request slot must be non-null" }
+                    }
+                    is OperationTypeModel.ArtifactRefType -> {
+                        requireId(artifactKind)
+                        require(!slotReader.boolean("required") || !slotType.nullable) { "required request slot must be non-null" }
+                    }
+                    else -> fail("request slot type must be CONFIGURATION_REF or ARTIFACT_REF")
+                }
+                OperationRequestSlotModel(
+                    id = requireId(slotReader.string("id")),
+                    required = slotReader.boolean("required"),
+                    type = slotType,
+                    artifactKind = artifactKind,
+                )
+            }
+        require(slots.map(OperationRequestSlotModel::id).toSet().size == slots.size) {
+            "request slot ids must be unique"
+        }
         require(surfaceId.pluginId == manifest.plugin.id)
         return OperationDeclarationModel(
             id = id,
@@ -109,6 +143,7 @@ internal object OperationDescriptorAdmission {
             domains = domains.toSet(),
             requestType = requestType,
             successValueType = successValueType,
+            requestSlots = slots,
         )
     }
 

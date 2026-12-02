@@ -267,48 +267,58 @@ private object ManifestParser {
     }
 
     private fun coreProperties(point: String, value: JsonObject): CoreExtensionPropertiesModel? = when (point) {
-        "ghostlock.backend" -> value.reader(
+        "ghostlock.consumer" -> value.reader(
             point,
-            setOf("uiFactoryClass", "operationSurfaceIds", "primaryRunOperation"),
+            setOf("rootOperation", "operationSurfaceIds", "inputAssemblerClass", "optionsFactoryClass"),
+            setOf("rootOperation", "operationSurfaceIds", "inputAssemblerClass", "optionsFactoryClass", "modalContentFactoryClass"),
         ).let { reader ->
-            BackendExtensionBeanModel(
-                uiFactoryClass = requireClassName(reader.string("uiFactoryClass")),
-                operationSurfaceIds = reader.array("operationSurfaceIds")
-                    .objects("$point.operationSurfaceIds")
-                    .map(::operationSurfaceId),
-                primaryRunOperation = operationRef(reader.obj("primaryRunOperation")),
+            ConsumerExtensionBeanModel(
+                rootOperation = operationRef(reader.obj("rootOperation")),
+                operationSurfaceIds = reader.array("operationSurfaceIds").objects("$point.operationSurfaceIds").map(::operationSurfaceId),
+                inputAssemblerClass = requireClassName(reader.string("inputAssemblerClass")),
+                optionsFactoryClass = requireClassName(reader.string("optionsFactoryClass")),
+                modalContentFactoryClass = reader.optionalString("modalContentFactoryClass")?.let(::requireClassName),
             )
         }
-        "ghostlock.preparationTool" -> value.reader(
+        "ghostlock.configurationSource" -> value.reader(
             point,
-            setOf("entryClass", "requestClass"),
-            setOf("entryClass", "requestClass", "reportClass"),
+            setOf("outputKind", "domains"),
+            setOf("outputKind", "configurationTypeId", "artifactKind", "domains"),
         ).let { reader ->
-            PreparationToolBeanModel(
-                entryClass = requireClassName(reader.string("entryClass")),
-                requestClass = requireClassName(reader.string("requestClass")),
-                reportClass = reader.optionalString("reportClass")?.let(::requireClassName),
+            val outputKind = reader.string("outputKind")
+            require(outputKind in setOf("CONFIGURATION", "ARTIFACT")) {
+                "configuration source outputKind is unsupported"
+            }
+            val configurationType = reader.optionalObj("configurationTypeId")?.let(::configurationTypeId)
+            val artifactKind = reader.optionalString("artifactKind")?.let(::requireId)
+            require((outputKind == "CONFIGURATION") == (configurationType != null)) { "configuration source output kind/type mismatch" }
+            require((outputKind == "ARTIFACT") == (artifactKind != null)) { "configuration source output kind/artifact mismatch" }
+            val domains = reader.array("domains").strings("$point.domains").map {
+                enumValue<OperationDomainModel>(it, "configuration source domain")
+            }
+            require(domains.isNotEmpty() && domains.size == domains.toSet().size) {
+                "configuration source domains must be non-empty and unique"
+            }
+            ConfigurationSourceBeanModel(
+                outputKind = outputKind,
+                configurationTypeId = configurationType,
+                artifactKind = artifactKind,
+                domains = domains.toSet(),
             )
         }
-        "ghostlock.extractor" -> value.reader(
+        "ghostlock.configurationRepository" -> value.reader(
             point,
-            setOf("catalogClass", "preparationToolExtensionId", "operationSurfaceId"),
+            setOf("documentClass"),
+            setOf("documentClass", "editorFactoryClass"),
         ).let { reader ->
-            ExtractorBeanModel(
-                catalogClass = requireClassName(reader.string("catalogClass")),
-                preparationToolExtensionId = reader.id("preparationToolExtensionId"),
-                operationSurfaceId = operationSurfaceId(reader.obj("operationSurfaceId")),
+            ConfigurationRepositoryBeanModel(
+                documentClass = requireClassName(reader.string("documentClass")),
+                editorFactoryClass = reader.optionalString("editorFactoryClass")?.let(::requireClassName),
             )
         }
-        "ghostlock.configurationType" -> {
+        "ghostlock.extractionCatalog" -> {
             value.reader(point, emptySet())
-            ConfigurationTypeBeanModel
-        }
-        "ghostlock.configurationImporter", "ghostlock.configurationExporter" -> value.reader(
-            point,
-            setOf("configurationTypeId"),
-        ).let { reader ->
-            ConfigurationExchangeBeanModel(configurationTypeId(reader.obj("configurationTypeId")))
+            ExtractionCatalogBeanModel
         }
         "ghostlock.configurationResource" -> value.reader(
             point,
@@ -329,15 +339,6 @@ private object ManifestParser {
                 resourceId = reader.id("resourceId"),
                 mediaType = reader.string("mediaType"),
                 displayNameKey = reader.id("displayNameKey"),
-            )
-        }
-        "ghostlock.customExecutor" -> value.reader(
-            point,
-            setOf("uiFactoryClass", "runtimeEntryClass"),
-        ).let { reader ->
-            CustomExecutorBeanModel(
-                uiFactoryClass = requireClassName(reader.string("uiFactoryClass")),
-                runtimeEntryClass = requireClassName(reader.string("runtimeEntryClass")),
             )
         }
         "ghostlock.operationSurface" -> value.reader(
@@ -362,7 +363,7 @@ private object ManifestParser {
 
     private fun operationRef(value: JsonObject): OperationRefModel {
         val reader = value.reader("operationRef", setOf("surfaceId", "operationId"))
-        val operationId = reader.obj("operationId").reader("operationId", setOf("localId")).id("localId")
+        val operationId = reader.id("operationId")
         return OperationRefModel(operationSurfaceId(reader.obj("surfaceId")), operationId)
     }
 

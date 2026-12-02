@@ -48,13 +48,7 @@ class PluginRuntimeSet private constructor(
         ).also(dataRuntime::bindRunCoordinator)
     }
 
-    fun openDataRuntime(io: PluginDataIo): PluginDataRuntime =
-        openDataRuntime(io, PreparationRuntimeHooks.None)
-
-    internal fun openDataRuntime(
-        io: PluginDataIo,
-        preparationHooks: PreparationRuntimeHooks,
-    ): PluginDataRuntime {
+    fun openDataRuntime(io: PluginDataIo): PluginDataRuntime {
         synchronized(this) {
             requireOpen("open a data runtime")
             check(dataRuntime == null && activeDataRuntimeOpenCalls == 0) {
@@ -72,7 +66,6 @@ class PluginRuntimeSet private constructor(
                 services = services,
                 contexts = contexts,
                 io = io,
-                preparationHooks = preparationHooks,
             )
             synchronized(this) {
                 check(state == RuntimeSetState.OPEN) { "plugin runtime closed while opening a data runtime" }

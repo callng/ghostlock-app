@@ -104,7 +104,7 @@ data class ExtensionModel(
     val coreProperties: CoreExtensionPropertiesModel?,
 )
 
-enum class ServiceScopeModel { HOST, PLUGIN, UI_SESSION, PREPARATION_SESSION, RUN_SESSION }
+enum class ServiceScopeModel { HOST, PLUGIN, UI_SESSION, RUN_SESSION }
 
 data class ServiceModel(
     val interfaceClass: String,
@@ -219,6 +219,14 @@ data class OperationDeclarationModel(
     val domains: Set<OperationDomainModel>,
     val requestType: OperationTypeModel,
     val successValueType: OperationTypeModel,
+    val requestSlots: List<OperationRequestSlotModel> = emptyList(),
+)
+
+data class OperationRequestSlotModel(
+    val id: String,
+    val required: Boolean,
+    val type: OperationTypeModel,
+    val artifactKind: String,
 )
 
 data class OperationSurfaceDeclarationModel(
@@ -235,29 +243,27 @@ data class ConfigurationTypeIdModel(
 
 sealed interface CoreExtensionPropertiesModel
 
-data class BackendExtensionBeanModel(
-    val uiFactoryClass: String,
+data class ConsumerExtensionBeanModel(
+    val rootOperation: OperationRefModel,
     val operationSurfaceIds: List<OperationSurfaceIdModel>,
-    val primaryRunOperation: OperationRefModel,
+    val inputAssemblerClass: String,
+    val optionsFactoryClass: String,
+    val modalContentFactoryClass: String?,
 ) : CoreExtensionPropertiesModel
 
-data class PreparationToolBeanModel(
-    val entryClass: String,
-    val requestClass: String,
-    val reportClass: String?,
+data class ConfigurationSourceBeanModel(
+    val outputKind: String,
+    val configurationTypeId: ConfigurationTypeIdModel?,
+    val artifactKind: String?,
+    val domains: Set<OperationDomainModel>,
 ) : CoreExtensionPropertiesModel
 
-data class ExtractorBeanModel(
-    val catalogClass: String,
-    val preparationToolExtensionId: String,
-    val operationSurfaceId: OperationSurfaceIdModel,
+data class ConfigurationRepositoryBeanModel(
+    val documentClass: String,
+    val editorFactoryClass: String?,
 ) : CoreExtensionPropertiesModel
 
-data object ConfigurationTypeBeanModel : CoreExtensionPropertiesModel
-
-data class ConfigurationExchangeBeanModel(
-    val configurationTypeId: ConfigurationTypeIdModel,
-) : CoreExtensionPropertiesModel
+data object ExtractionCatalogBeanModel : CoreExtensionPropertiesModel
 
 data class ConfigurationResourceBeanModel(
     val configurationTypeId: ConfigurationTypeIdModel,
@@ -270,11 +276,6 @@ data class ArtifactResourceBeanModel(
     val resourceId: String,
     val mediaType: String,
     val displayNameKey: String,
-) : CoreExtensionPropertiesModel
-
-data class CustomExecutorBeanModel(
-    val uiFactoryClass: String,
-    val runtimeEntryClass: String,
 ) : CoreExtensionPropertiesModel
 
 data class OperationSurfaceBeanModel(

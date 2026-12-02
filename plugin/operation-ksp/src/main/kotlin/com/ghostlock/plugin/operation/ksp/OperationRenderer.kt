@@ -59,6 +59,16 @@ internal class OperationRenderer(
             appendLine("    fun encode$index(value: ${operation.result.sourceType}): OperationValue =")
             appendLine("        ${encode(operation.result, "value")}")
             appendLine()
+            appendLine("    fun decodeResult$index(value: OperationValue): ${operation.result.sourceType} =")
+            appendLine("        ${decode(operation.result, "value")}")
+            appendLine()
+            appendLine("    fun hydrate$index(value: ${operation.request.sourceType}, resources: RunResources): ${operation.request.sourceType} =")
+            appendLine("        ${renderHydrate(operation.request, "value", "resources")}")
+            appendLine()
+            appendLine("    fun validateRequest$index(value: ${operation.request.sourceType}) {")
+            append(renderDerivedAssertions(operation.request, "value", "        "))
+            appendLine("    }")
+            appendLine()
             appendLine("    fun guard$index(value: ${operation.request.sourceType}, resources: RunResources): OperationOutcome.Refused? {")
             appendLine("        val guard = RefGuard(resources)")
             append(renderGuard(operation.request, "value", "        "))
@@ -105,6 +115,7 @@ internal class OperationRenderer(
         appendLine("            typeConflict?.let { return it }")
         appendLine("            digestConflict?.let { return it }")
         appendLine("            var membershipTypeMismatch: OperationOutcome.Refused? = null")
+        appendLine("            var membershipRevisionMismatch: OperationOutcome.Refused? = null")
         appendLine("            var membershipDigestMismatch: OperationOutcome.Refused? = null")
         appendLine("            var membershipMissing: OperationOutcome.Refused? = null")
         appendLine("            fun record(status: FrozenRefStatus, kind: String) {")
@@ -115,6 +126,9 @@ internal class OperationRenderer(
         appendLine("                    }")
         appendLine("                    FrozenRefStatus.TYPE_MISMATCH -> if (membershipTypeMismatch == null) {")
         appendLine("                        membershipTypeMismatch = refused(\"resource.${'$'}kind.type-mismatch\")")
+        appendLine("                    }")
+        appendLine("                    FrozenRefStatus.REVISION_MISMATCH -> if (membershipRevisionMismatch == null) {")
+        appendLine("                        membershipRevisionMismatch = refused(\"resource.${'$'}kind.revision-mismatch\")")
         appendLine("                    }")
         appendLine("                    FrozenRefStatus.DIGEST_MISMATCH -> if (membershipDigestMismatch == null) {")
         appendLine("                        membershipDigestMismatch = refused(\"resource.${'$'}kind.digest-mismatch\")")
@@ -127,7 +141,7 @@ internal class OperationRenderer(
         appendLine("            artifacts.values.forEach { ref ->")
         appendLine("                record(resources.checkArtifact(ref), \"artifact\")")
         appendLine("            }")
-        appendLine("            return membershipTypeMismatch ?: membershipDigestMismatch ?: membershipMissing")
+        appendLine("            return membershipTypeMismatch ?: membershipRevisionMismatch ?: membershipDigestMismatch ?: membershipMissing")
         appendLine("        }")
         appendLine()
         appendLine("        private fun recordTypeConflict(code: String) {")
@@ -178,6 +192,12 @@ internal class OperationRenderer(
             appendLine("                ${descriptor(operation.request)},")
             appendLine("                ${descriptor(operation.result)},")
             appendLine("                setOf(${operation.domains.joinToString { "ExecutionDomain.$it" }}),")
+            appendLine("                listOf(")
+            operation.requestSlots.forEach { slot ->
+                val artifactKind = if (slot.kind.startsWith("ARTIFACT:")) quote(slot.kind.substringAfter(':')) else quote("")
+                appendLine("                    RequestSlotDescriptor(${quote(slot.id)}, ${slot.required}, ${descriptor(slot.type)}, $artifactKind),")
+            }
+            appendLine("                ),")
             appendLine("            ),")
         }
         appendLine("        ),")
@@ -196,6 +216,43 @@ internal class OperationRenderer(
         appendLine("            else -> throw IllegalArgumentException(\"operation is not declared\")")
         appendLine("        }")
         appendLine("    }")
+        appendLine()
+        appendLine("    override fun client(operation: OperationRef): OperationClient<*, *>? {")
+        appendLine("        if (operation.surfaceId != descriptor.id) return null")
+        appendLine("        return when (operation.operationId.localId) {")
+        model.operations.forEachIndexed { index, operation ->
+            appendLine("            ${quote(operation.localId)} -> object : OperationClient<${operation.request.sourceType}, ${operation.result.sourceType}> {")
+            appendLine("                override val ref = OperationRef(descriptor.id, OperationId(${quote(operation.localId)}))")
+            appendLine("                override fun encode(request: ${operation.request.sourceType}) = this@${model.generatedStem}RequestEncoder.encode(ref, request)")
+            appendLine("                override fun decode(result: OperationCallResult): OperationOutcome<${operation.result.sourceType}> = when (result) {")
+            appendLine("                    is OperationOutcome.Completed -> try {")
+            appendLine("                        OperationOutcome.Completed(${model.generatedStem}Codec.decodeResult$index(result.value), result.effect)")
+            appendLine("                    } catch (failure: RuntimeException) {")
+            appendLine("                        OperationOutcome.Unknown(\"operation.result.invalid\", \"operation result is invalid\", ExternalEffectState.UNKNOWN)")
+            appendLine("                    }")
+            appendLine("                    is OperationOutcome.Refused -> result")
+            appendLine("                    is OperationOutcome.Failed -> result")
+            appendLine("                    is OperationOutcome.Cancelled -> result")
+            appendLine("                    is OperationOutcome.Unknown -> result")
+            appendLine("                }")
+            appendLine("            }")
+        }
+        appendLine("            else -> null")
+        appendLine("        }")
+        appendLine("    }")
+        appendLine()
+        appendLine("    override fun requestBinder(operation: OperationRef): RootRequestBinder<*>? {")
+        appendLine("        if (operation.surfaceId != descriptor.id) return null")
+        appendLine("        return when (operation.operationId.localId) {")
+        model.operations.forEachIndexed { index, operation ->
+            appendLine("            ${quote(operation.localId)} -> object : RootRequestBinder<${operation.request.sourceType}> {")
+            appendLine("                override fun encode(request: ${operation.request.sourceType}) = this@${model.generatedStem}RequestEncoder.encode(operation, request)")
+            appendLine("                override fun hydrate(request: ${operation.request.sourceType}, resources: RunResources) = ${model.generatedStem}Codec.hydrate$index(request, resources)")
+            appendLine("            }")
+        }
+        appendLine("            else -> null")
+        appendLine("        }")
+        appendLine("    }")
         model.operations.forEachIndexed { index, operation ->
             appendLine()
             appendLine("    private fun encode$index(operation: OperationRef, request: Any): EncodedOperationRequest {")
@@ -207,6 +264,7 @@ internal class OperationRenderer(
                 appendLine("        val typed = request as? ${operation.request.sourceType}")
                 appendLine("            ?: throw IllegalArgumentException(\"operation request class mismatch\")")
             }
+            appendLine("        ${model.generatedStem}Codec.validateRequest$index(typed)")
             appendLine("        val configurations = mutableListOf<ConfigurationRef<*>>();")
             appendLine("        val artifacts = mutableListOf<ArtifactRef>();")
             appendLine("        ${model.generatedStem}Codec.collectRequestRefs$index(typed, configurations, artifacts)")
@@ -249,8 +307,13 @@ internal class OperationRenderer(
             appendLine("            return OperationOutcome.Refused(\"operation.request.invalid\", \"operation request is invalid\")")
             appendLine("        }")
             appendLine("        ${model.generatedStem}Codec.guard$index(request, resources)?.let { return it }")
+            appendLine("        val hydrated = try {")
+            appendLine("            ${model.generatedStem}Codec.hydrate$index(request, resources)")
+            appendLine("        } catch (failure: RuntimeException) {")
+            appendLine("            return OperationOutcome.Refused(\"operation.request.resource-invalid\", \"operation request resources are invalid\")")
+            appendLine("        }")
             appendLine("        return try {")
-            appendLine("            when (val outcome = serviceProvider().`${operation.methodName}`(request)) {")
+            appendLine("            when (val outcome = serviceProvider().`${operation.methodName}`(hydrated)) {")
             appendLine("                is OperationOutcome.Completed -> OperationOutcome.Completed(")
             appendLine("                    ${model.generatedStem}Codec.encode$index(outcome.value),")
             appendLine("                    outcome.effect,")
@@ -299,6 +362,7 @@ internal class OperationRenderer(
         is TypeNode.StringMap -> "objectValue($expression).mapValues { (_, item) -> ${decode(type.value, "item")} }"
         is TypeNode.Dto -> {
             val args = type.fields.joinToString(", ") { field ->
+                if (field.runDocumentFromRef != null) return@joinToString "`${field.name}` = null"
                 val fieldValue = "objectValue($expression).getValue(${quote(field.name)})"
                 "`${field.name}` = ${decode(field.type, fieldValue)}"
             }
@@ -308,7 +372,7 @@ internal class OperationRenderer(
             "objectValue($expression).let { fields -> ConfigurationRef<${type.valueOwner.className}>(" +
                 "ConfigurationRecordId(stringValue(fields.getValue(\"recordId\"))), " +
                 "ConfigurationTypeId(stringValue(fields.getValue(\"ownerPluginId\")), stringValue(fields.getValue(\"typeLocalId\"))), " +
-                "stringValue(fields.getValue(\"payloadDigest\"))) }"
+                "stringValue(fields.getValue(\"payloadDigest\")), signedValue(fields.getValue(\"revision\"))) }"
         is TypeNode.ArtifactRefNode ->
             "objectValue($expression).let { fields -> ArtifactRef(" +
                 "stringValue(fields.getValue(\"id\")), stringValue(fields.getValue(\"kind\")), " +
@@ -319,6 +383,78 @@ internal class OperationRenderer(
         "if ($expression == null) OperationValue.Null else ${encodeNonNull(type, expression)}"
     } else {
         encodeNonNull(type, expression)
+    }
+
+    private fun renderHydrate(type: TypeNode, expression: String, resources: String): String {
+        if (!containsRunDocument(type)) return expression
+        if (type.nullable) {
+            val nonNull = when (type) {
+                is TypeNode.ListNode -> type.copy(nullable = false)
+                is TypeNode.StringMap -> type.copy(nullable = false)
+                is TypeNode.Dto -> type.copy(nullable = false)
+                is TypeNode.Builtin, is TypeNode.ConfigurationRefNode, is TypeNode.ArtifactRefNode -> return expression
+            }
+            return "($expression)?.let { hydrateValue -> ${renderHydrateNonNull(nonNull, "hydrateValue", resources)} }"
+        }
+        return renderHydrateNonNull(type, expression, resources)
+    }
+
+    private fun renderHydrateNonNull(type: TypeNode, expression: String, resources: String): String = when (type) {
+        is TypeNode.Dto -> {
+            val args = type.fields.joinToString(", ") { field ->
+                val value = if (field.runDocumentFromRef == null) {
+                    renderHydrate(field.type, "$expression.`${field.name}`", resources)
+                } else {
+                    val refField = type.fields.single { it.name == field.runDocumentFromRef }
+                    val ref = "$expression.`${refField.name}`"
+                    if (refField.type.nullable) "$ref?.let { $resources.configuration(it) }"
+                    else "$resources.configuration($ref)"
+                }
+                "`${field.name}` = $value"
+            }
+            "${type.owner.className}($args)"
+        }
+        is TypeNode.ListNode -> "$expression.map { hydrateItem -> ${renderHydrate(type.element, "hydrateItem", resources)} }"
+        is TypeNode.StringMap -> "$expression.mapValues { (_, hydrateItem) -> ${renderHydrate(type.value, "hydrateItem", resources)} }"
+        is TypeNode.Builtin, is TypeNode.ConfigurationRefNode, is TypeNode.ArtifactRefNode -> expression
+    }
+
+    private fun containsRunDocument(type: TypeNode): Boolean = when (type) {
+        is TypeNode.Dto -> type.fields.any { field ->
+            if (field.runDocumentFromRef != null) true else containsRunDocument(field.type)
+        }
+        is TypeNode.ListNode -> containsRunDocument(type.element)
+        is TypeNode.StringMap -> containsRunDocument(type.value)
+        is TypeNode.Builtin, is TypeNode.ConfigurationRefNode, is TypeNode.ArtifactRefNode -> false
+    }
+
+    private fun renderDerivedAssertions(type: TypeNode, expression: String, indent: String): String = buildString {
+        if (type is TypeNode.Dto && type.nullable) {
+            appendLine("${indent}$expression?.let { derivedValue ->")
+            append(renderDerivedAssertions(type.copy(nullable = false), "derivedValue", "$indent    "))
+            appendLine("$indent}")
+        } else when (type) {
+            is TypeNode.Dto -> type.fields.forEach { field ->
+                if (field.runDocumentFromRef != null) {
+                    appendLine("${indent}require($expression.`${field.name}` == null) { \"@RunDocument fields are derived at run admission\" }")
+                } else {
+                    append(renderDerivedAssertions(field.type, "$expression.`${field.name}`", indent))
+                }
+            }
+            is TypeNode.ListNode -> {
+                val loop = if (type.nullable) "$expression?.forEach" else "$expression.forEach"
+                appendLine("${indent}$loop { derivedItem ->")
+                append(renderDerivedAssertions(type.element, "derivedItem", "$indent    "))
+                appendLine("$indent}")
+            }
+            is TypeNode.StringMap -> {
+                val loop = if (type.nullable) "$expression?.values?.forEach" else "$expression.values.forEach"
+                appendLine("${indent}$loop { derivedItem ->")
+                append(renderDerivedAssertions(type.value, "derivedItem", "$indent    "))
+                appendLine("$indent}")
+            }
+            is TypeNode.Builtin, is TypeNode.ConfigurationRefNode, is TypeNode.ArtifactRefNode -> Unit
+        }
     }
 
     private fun encodeNonNull(type: TypeNode, expression: String): String = when (type) {
@@ -336,14 +472,15 @@ internal class OperationRenderer(
         is TypeNode.ListNode -> "OperationValue.ListValue($expression.map { item -> ${encode(type.element, "item")} })"
         is TypeNode.StringMap -> "OperationValue.ObjectValue($expression.mapValues { (_, item) -> ${encode(type.value, "item")} })"
         is TypeNode.Dto -> "OperationValue.ObjectValue(linkedMapOf(" +
-            type.fields.joinToString(", ") { field ->
+            type.fields.filter { it.runDocumentFromRef == null }.joinToString(", ") { field ->
                 "${quote(field.name)} to ${encode(field.type, "$expression.`${field.name}`")}"
             } + "))"
         is TypeNode.ConfigurationRefNode -> "OperationValue.ObjectValue(linkedMapOf(" +
             "\"recordId\" to OperationValue.StringValue($expression.recordId.value), " +
             "\"ownerPluginId\" to OperationValue.StringValue($expression.typeId.ownerPluginId), " +
             "\"typeLocalId\" to OperationValue.StringValue($expression.typeId.localId), " +
-            "\"payloadDigest\" to OperationValue.StringValue($expression.payloadDigest)))"
+            "\"payloadDigest\" to OperationValue.StringValue($expression.payloadDigest), " +
+            "\"revision\" to OperationValue.SignedIntegerValue($expression.revision.toString())))"
         is TypeNode.ArtifactRefNode -> "OperationValue.ObjectValue(linkedMapOf(" +
             "\"id\" to OperationValue.StringValue($expression.id), " +
             "\"kind\" to OperationValue.StringValue($expression.kind), " +
@@ -386,7 +523,7 @@ internal class OperationRenderer(
             is TypeNode.Builtin -> Unit
             is TypeNode.ConfigurationRefNode -> output.appendLine("${indent}configurations += $expression")
             is TypeNode.ArtifactRefNode -> output.appendLine("${indent}artifacts += $expression")
-            is TypeNode.Dto -> type.fields.forEach { field ->
+            is TypeNode.Dto -> type.fields.filter { it.runDocumentFromRef == null }.forEach { field ->
                 renderRequestRefsInto(field.type, "$expression.`${field.name}`", indent, output, counter)
             }
             is TypeNode.ListNode -> {
@@ -434,7 +571,7 @@ internal class OperationRenderer(
                 "${indent}guard.configuration($expression, ${pluginTypeId(type.valueOwner)})",
             )
             is TypeNode.ArtifactRefNode -> output.appendLine("${indent}guard.artifact($expression)")
-            is TypeNode.Dto -> type.fields.forEach { field ->
+            is TypeNode.Dto -> type.fields.filter { it.runDocumentFromRef == null }.forEach { field ->
                 renderGuardInto(field.type, "$expression.`${field.name}`", indent, output, counter)
             }
             is TypeNode.ListNode -> {
@@ -493,6 +630,16 @@ internal class OperationRenderer(
             append("\"domains\":[${operation.domains.joinToString { json(it) }}],")
             append("\"requestType\":${jsonType(operation.request)},")
             append("\"successValueType\":${jsonType(operation.result)}")
+            if (operation.requestSlots.isNotEmpty()) {
+                append(',')
+                append("\"requestSlots\":[")
+                operation.requestSlots.forEachIndexed { slotIndex, slot ->
+                    if (slotIndex > 0) append(',')
+                    val artifactKind = if (slot.kind.startsWith("ARTIFACT:")) slot.kind.substringAfter(':') else ""
+                    append("{\"id\":${json(slot.id)},\"required\":${slot.required},\"type\":${jsonType(slot.type)},\"artifactKind\":${json(artifactKind)}}")
+                }
+                append(']')
+            }
             append('}')
         }
         append("]}\n")

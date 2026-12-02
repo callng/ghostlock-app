@@ -94,7 +94,7 @@ class PluginStateAndRecoveryTest {
     @Test
     fun `bundled directory committed before selection is reconciled without overriding disabled`() {
         val root = createTempDirectory("plugin-host-builtin")
-        val archive = PluginPackageFixtures.validModularManifestArchive().writeTo(root.resolve("builtin.glplugin.zip"))
+        val archive = PluginPackageFixtures.validPackageArchive().writeTo(root.resolve("builtin.glplugin.zip"))
         val installed = PluginPackageInstaller(root, ANDROID_ARM64_HOST).install(archive)
         val disabled = DisabledPluginsStore(root).also { it.replace(setOf(installed.identity.pluginId)) }
 

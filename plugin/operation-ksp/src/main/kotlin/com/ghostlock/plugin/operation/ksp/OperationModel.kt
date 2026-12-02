@@ -50,6 +50,7 @@ internal sealed interface TypeNode {
 internal data class DtoField(
     val name: String,
     val type: TypeNode,
+    val runDocumentFromRef: String? = null,
 )
 
 internal data class OperationModel(
@@ -58,7 +59,16 @@ internal data class OperationModel(
     val displayNameKey: String,
     val domains: List<String>,
     val request: TypeNode,
+    val requestSlots: List<RequestSlotModel>,
     val result: TypeNode,
+)
+
+internal data class RequestSlotModel(
+    val id: String,
+    val fieldName: String,
+    val required: Boolean,
+    val kind: String,
+    val type: TypeNode,
 )
 
 internal data class SurfaceModel(

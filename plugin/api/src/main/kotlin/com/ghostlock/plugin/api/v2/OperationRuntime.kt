@@ -9,13 +9,18 @@ class OperationDescriptor(
     val requestType: OperationType,
     val successValueType: OperationType,
     domains: Set<ExecutionDomain>,
+    requestSlots: List<RequestSlotDescriptor> = emptyList(),
 ) {
     val domains: Set<ExecutionDomain> = Collections.unmodifiableSet(LinkedHashSet(domains))
+    val requestSlots: List<RequestSlotDescriptor> = java.util.List.copyOf(requestSlots)
 
     init {
         ApiValidation.manifestId(displayNameKey, "displayNameKey")
         require(this.domains.isNotEmpty()) { "domains must not be empty" }
         this.domains.forEach { java.util.Objects.requireNonNull(it, "domains must not contain null") }
+        require(this.requestSlots.map { it.id }.toSet().size == this.requestSlots.size) {
+            "request slot ids must be unique"
+        }
     }
 
     operator fun component1(): OperationRef = ref
@@ -28,18 +33,22 @@ class OperationDescriptor(
 
     operator fun component5(): Set<ExecutionDomain> = domains
 
+    operator fun component6(): List<RequestSlotDescriptor> = requestSlots
+
     fun copy(
         ref: OperationRef = this.ref,
         displayNameKey: String = this.displayNameKey,
         requestType: OperationType = this.requestType,
         successValueType: OperationType = this.successValueType,
         domains: Set<ExecutionDomain> = this.domains,
+        requestSlots: List<RequestSlotDescriptor> = this.requestSlots,
     ): OperationDescriptor = OperationDescriptor(
         ref,
         displayNameKey,
         requestType,
         successValueType,
         domains,
+        requestSlots,
     )
 
     override fun equals(other: Any?): Boolean = other is OperationDescriptor &&
@@ -47,7 +56,7 @@ class OperationDescriptor(
         displayNameKey == other.displayNameKey &&
         requestType == other.requestType &&
         successValueType == other.successValueType &&
-        domains == other.domains
+        domains == other.domains && requestSlots == other.requestSlots
 
     override fun hashCode(): Int = arrayOf(
         ref,
@@ -55,11 +64,33 @@ class OperationDescriptor(
         requestType,
         successValueType,
         domains,
+        requestSlots,
     ).contentHashCode()
 
     override fun toString(): String =
         "OperationDescriptor(ref=$ref, displayNameKey=$displayNameKey, requestType=$requestType, " +
             "successValueType=$successValueType, domains=$domains)"
+}
+
+class RequestSlotDescriptor(
+    val id: String,
+    val required: Boolean,
+    val type: OperationType,
+    val artifactKind: String = "",
+) {
+    init {
+        ApiValidation.manifestId(id, "request slot id")
+        require(type is OperationType.ConfigurationRefType || type is OperationType.ArtifactRefType) {
+            "request slots must reference a configuration or artifact"
+        }
+        if (type is OperationType.ArtifactRefType) ApiValidation.manifestId(artifactKind, "artifactKind")
+        else require(artifactKind.isEmpty()) { "configuration request slots must not declare artifactKind" }
+        if (required) require(!type.nullable) { "required request slots must not be nullable" }
+    }
+
+    override fun equals(other: Any?): Boolean = other is RequestSlotDescriptor && id == other.id &&
+        required == other.required && type == other.type && artifactKind == other.artifactKind
+    override fun hashCode(): Int = arrayOf(id, required, type, artifactKind).contentHashCode()
 }
 
 class OperationSurfaceDescriptor(
@@ -141,6 +172,10 @@ interface OperationRequestEncoder {
     val descriptor: OperationSurfaceDescriptor
 
     fun encode(operation: OperationRef, request: Any): EncodedOperationRequest
+
+    fun client(operation: OperationRef): OperationClient<*, *>? = null
+
+    fun requestBinder(operation: OperationRef): RootRequestBinder<*>? = null
 }
 
 interface OperationDispatcher {

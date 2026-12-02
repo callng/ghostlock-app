@@ -54,7 +54,6 @@ enum class ServiceScope {
     HOST,
     PLUGIN,
     UI_SESSION,
-    PREPARATION_SESSION,
     RUN_SESSION,
 }
 

@@ -3,14 +3,16 @@ package com.ghostlock.plugin.host.v2
 import com.ghostlock.plugin.api.v2.ArtifactRef
 import com.ghostlock.plugin.api.v2.BuiltinOperationType
 import com.ghostlock.plugin.api.v2.ConfigurationRef
-import com.ghostlock.plugin.api.v2.ConfigurationType
+import com.ghostlock.plugin.api.v2.ConfigurationDocument
 import com.ghostlock.plugin.api.v2.ExecutionDomain
 import com.ghostlock.plugin.api.v2.FrozenRefStatus
 import com.ghostlock.plugin.api.v2.OperationDescriptor
 import com.ghostlock.plugin.api.v2.OperationDispatcher
 import com.ghostlock.plugin.api.v2.OperationId
 import com.ghostlock.plugin.api.v2.OperationRef
+import com.ghostlock.plugin.api.v2.RequestSlotDescriptor
 import com.ghostlock.plugin.api.v2.OperationRequestEncoder
+import com.ghostlock.plugin.api.v2.OperationClient
 import com.ghostlock.plugin.api.v2.OperationSurfaceDescriptor
 import com.ghostlock.plugin.api.v2.OperationSurfaceId
 import com.ghostlock.plugin.api.v2.OperationType
@@ -124,6 +126,15 @@ class OperationRuntimeAdmission internal constructor(
 
     internal fun runtimeOrNull(id: OperationSurfaceId): AdmittedOperationSurfaceRuntime? = admittedById[id]
 
+    internal fun generatedClient(ref: OperationRef): OperationClient<*, *>? {
+        val runtime = runtimeOrNull(ref.surfaceId) ?: return null
+        if (runtime.descriptor.operations.none { it.ref == ref }) return null
+        val encoder = runtime.requestEncoderConstructor.newInstance() as OperationRequestEncoder
+        return encoder.client(ref)?.also { client ->
+            require(client.ref == ref) { "generated OperationClient changed its operation identity" }
+        }
+    }
+
     private fun validateOperationTypes(surface: OperationSurfaceDeclarationModel) {
         surface.operations.forEach { operation ->
             sequenceOf(operation.requestType, operation.successValueType).forEach(::validateType)
@@ -166,7 +177,7 @@ private object AdmissionRunResources : RunResources {
     override fun checkArtifact(ref: ArtifactRef): FrozenRefStatus =
         error("admission resources cannot be queried")
 
-    override fun <T : Any> configuration(ref: ConfigurationRef<T>, type: ConfigurationType<T>): T =
+    override fun <T : ConfigurationDocument> configuration(ref: ConfigurationRef<T>): T =
         error("admission resources cannot be opened")
 
     override fun artifact(ref: ArtifactRef): RunArtifact =
@@ -186,6 +197,14 @@ private fun OperationSurfaceDeclarationModel.toApiDescriptor(): OperationSurface
                 requestType = operation.requestType.toApiType(),
                 successValueType = operation.successValueType.toApiType(),
                 domains = operation.domains.mapTo(linkedSetOf()) { it.toApiDomain() },
+                requestSlots = operation.requestSlots.map { slot ->
+                    RequestSlotDescriptor(
+                        id = slot.id,
+                        required = slot.required,
+                        type = slot.type.toApiType(),
+                        artifactKind = slot.artifactKind,
+                    )
+                },
             )
         },
     )

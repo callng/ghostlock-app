@@ -2,13 +2,10 @@ package com.ghostlock.plugin.core.v2
 
 internal object ManifestSemanticValidator {
     private val corePoints = setOf(
-        "ghostlock.backend",
-        "ghostlock.preparationTool",
-        "ghostlock.extractor",
-        "ghostlock.customExecutor",
-        "ghostlock.configurationType",
-        "ghostlock.configurationImporter",
-        "ghostlock.configurationExporter",
+        "ghostlock.consumer",
+        "ghostlock.configurationSource",
+        "ghostlock.configurationRepository",
+        "ghostlock.extractionCatalog",
         "ghostlock.configurationResource",
         "ghostlock.artifactResource",
         "ghostlock.operationSurface",
@@ -209,30 +206,29 @@ internal object ManifestSemanticValidator {
                             "operation descriptor resource must use $OPERATION_DESCRIPTOR_PREFIX"
                         }
                     }
-                    is BackendExtensionBeanModel -> {
+                    is ConsumerExtensionBeanModel -> {
                         require(extension.implementationClass == null) {
-                            "backend extension must not declare implementationClass"
+                            "consumer extension must declare its assembler through inputAssemblerClass only"
                         }
                         require(properties.operationSurfaceIds.isNotEmpty()) {
-                            "backend must reference at least one operation surface"
+                            "consumer must reference at least one operation surface"
                         }
                         require(properties.operationSurfaceIds.size == properties.operationSurfaceIds.toSet().size) {
-                            "backend operation surface ids must be unique"
+                            "consumer operation surface ids must be unique"
                         }
-                        require(properties.primaryRunOperation.surfaceId in properties.operationSurfaceIds) {
-                            "backend primary operation must belong to a referenced surface"
+                        require(properties.rootOperation.surfaceId in properties.operationSurfaceIds) {
+                            "consumer root operation must belong to a referenced surface"
                         }
                     }
-                    is PreparationToolBeanModel,
-                    is ExtractorBeanModel,
-                    is CustomExecutorBeanModel,
-                    -> require(extension.implementationClass == null) {
-                        "${extension.point} must not declare implementationClass"
-                    }
-                    ConfigurationTypeBeanModel,
-                    is ConfigurationExchangeBeanModel,
+                    is ConfigurationRepositoryBeanModel,
+                    ExtractionCatalogBeanModel,
                     -> require(extension.implementationClass != null) {
                         "${extension.point} must declare implementationClass"
+                    }
+                    is ConfigurationSourceBeanModel -> {
+                        require(extension.implementationClass != null) {
+                            "configuration source must declare implementationClass"
+                        }
                     }
                     is ConfigurationResourceBeanModel,
                     is ArtifactResourceBeanModel,
@@ -240,88 +236,36 @@ internal object ManifestSemanticValidator {
                         "${extension.point} must not declare implementationClass"
                     }
                     null -> Unit
+                    else -> fail("legacy core extension point ${extension.point} is not supported")
                 }
             }
         }
 
         manifest.modules.forEach { module -> module.extensions.forEach { extension ->
             when (val properties = extension.coreProperties) {
-                is BackendExtensionBeanModel -> {
+                is ConsumerExtensionBeanModel -> {
                     properties.operationSurfaceIds.forEach { surfaceId ->
+                        val owner = surfaces[surfaceId]?.first
                         if (surfaceId.pluginId == manifest.plugin.id) {
-                            val owner = surfaces[surfaceId]?.first
-                            requireNotNull(owner) {
-                                "backend references missing operation surface $surfaceId"
-                            }
-                            requireModuleVisible(manifest, modules, module, owner, "backend operation surface $surfaceId")
+                            requireNotNull(owner) { "consumer references missing operation surface $surfaceId" }
+                            requireModuleVisible(manifest, modules, module, owner, "consumer operation surface $surfaceId")
                         } else {
-                            requireExternalDependencyVisible(
-                                manifest,
-                                modules,
-                                module,
-                                surfaceId.pluginId,
-                                "backend operation surface",
-                            )
+                            requireExternalDependencyVisible(manifest, modules, module, surfaceId.pluginId, "consumer operation surface")
                         }
                     }
+                    val surfaceOwner = surfaces[properties.rootOperation.surfaceId]?.first
+                    requireNotNull(surfaceOwner) { "consumer root operation references missing operation surface" }
+                    requireModuleVisible(manifest, modules, module, surfaceOwner, "consumer root operation")
                 }
-                is ExtractorBeanModel -> {
-                    if (properties.operationSurfaceId.pluginId == manifest.plugin.id) {
-                        val owner = surfaces[properties.operationSurfaceId]?.first
-                        requireNotNull(owner) {
-                            "extractor references missing operation surface ${properties.operationSurfaceId}"
-                        }
-                        requireModuleVisible(
-                            manifest,
-                            modules,
-                            module,
-                            owner,
-                            "extractor operation surface ${properties.operationSurfaceId}",
-                        )
-                    } else {
-                        requireExternalDependencyVisible(
-                            manifest,
-                            modules,
-                            module,
-                            properties.operationSurfaceId.pluginId,
-                            "extractor operation surface",
-                        )
-                    }
-                    val preparationOwner = extensions[
-                        "ghostlock.preparationTool" to properties.preparationToolExtensionId
-                    ]?.first
-                    requireNotNull(preparationOwner) {
-                        "extractor references missing preparation tool ${properties.preparationToolExtensionId}"
-                    }
-                    requireModuleVisible(
-                        manifest,
-                        modules,
-                        module,
-                        preparationOwner,
-                        "preparation tool ${properties.preparationToolExtensionId}",
-                    )
+                is ConfigurationSourceBeanModel -> properties.configurationTypeId?.let {
+                    requireConfigurationRepositoryVisible(manifest, modules, extensions, module, it, "configuration source")
                 }
-                is ConfigurationExchangeBeanModel -> {
-                    val typeId = properties.configurationTypeId
-                    if (typeId.ownerPluginId == manifest.plugin.id) {
-                        val owner = extensions["ghostlock.configurationType" to typeId.localId]?.first
-                        requireNotNull(owner) { "configuration exchange references missing type $typeId" }
-                        requireModuleVisible(manifest, modules, module, owner, "configuration type $typeId")
-                    } else {
-                        requireExternalDependencyVisible(
-                            manifest,
-                            modules,
-                            module,
-                            typeId.ownerPluginId,
-                            "configuration type",
-                        )
-                    }
-                }
+                is ConfigurationRepositoryBeanModel, ExtractionCatalogBeanModel -> Unit
                 is ConfigurationResourceBeanModel -> {
                     require(module.resources.any { it.id == properties.resourceId }) {
                         "configuration resource references missing same-module resource ${properties.resourceId}"
                     }
-                    requireConfigurationTypeVisible(
+                    requireConfigurationRepositoryVisible(
                         manifest,
                         modules,
                         extensions,
@@ -343,7 +287,7 @@ internal object ManifestSemanticValidator {
         } }
     }
 
-    private fun requireConfigurationTypeVisible(
+    private fun requireConfigurationRepositoryVisible(
         manifest: PluginPackageManifestV2,
         modules: Map<String, ModuleModel>,
         extensions: Map<Pair<String, String>, Pair<ModuleModel, ExtensionModel>>,
@@ -352,16 +296,16 @@ internal object ManifestSemanticValidator {
         label: String,
     ) {
         if (typeId.ownerPluginId == manifest.plugin.id) {
-            val owner = extensions["ghostlock.configurationType" to typeId.localId]?.first
-            requireNotNull(owner) { "$label references missing type $typeId" }
-            requireModuleVisible(manifest, modules, requester, owner, "configuration type $typeId")
+            val owner = extensions["ghostlock.configurationRepository" to typeId.localId]?.first
+            requireNotNull(owner) { "$label references missing repository $typeId" }
+            requireModuleVisible(manifest, modules, requester, owner, "configuration repository $typeId")
         } else {
             requireExternalDependencyVisible(
                 manifest,
                 modules,
                 requester,
                 typeId.ownerPluginId,
-                "configuration type",
+                "configuration repository",
             )
         }
     }

@@ -48,7 +48,27 @@ internal data class StoredConfiguration(
     val originResource: StoredResourceRef? = null,
     val originRecordId: String? = null,
     val deleted: Boolean = false,
+    val revision: Long = 1,
+    val targetScheme: String? = null,
+    val targetValue: String? = null,
+    val recordState: String = "READY",
+    val available: Boolean = true,
+    val verification: String = "UNVERIFIED",
+    val repositoryMetadata: String? = null,
+    val createdAtEpochMillis: Long = 0,
+    val updatedAtEpochMillis: Long = 0,
+    val lastSuccessfulAtEpochMillis: Long? = null,
 )
+
+internal fun StoredConfiguration.requireRunEligible(ref: com.ghostlock.plugin.api.v2.ConfigurationRef<*>) {
+    require(!deleted && recordId == ref.recordId.value && ownerPluginId == ref.typeId.ownerPluginId &&
+        typeLocalId == ref.typeId.localId && revision == ref.revision && payloadDigest == ref.payloadDigest) {
+        "configuration ref does not match the stored record"
+    }
+    require(available && recordState == com.ghostlock.plugin.api.v2.ConfigurationRecordState.READY.name) {
+        "configuration record is not available for a run"
+    }
+}
 
 @Serializable
 internal data class StoredArtifact(
@@ -76,12 +96,6 @@ internal sealed interface CatalogSelectResult {
     data class RevisionConflict(val current: StoredSelection) : CatalogSelectResult
     data object Unavailable : CatalogSelectResult
 }
-
-internal data class StoredPreparationSelection(
-    val value: StoredSelection,
-    val expectedRevision: Long,
-    val expectedRecordId: String?,
-)
 
 @Serializable
 private data class CatalogEvent(
@@ -145,6 +159,18 @@ internal class PluginDataCatalog(
     )
 
     @Synchronized
+    fun updateConfiguration(value: StoredConfiguration, expectedRevision: Long, expectedDigest: String) = publish(
+        listOf(
+            CatalogEvent(
+                kind = "configuration-update",
+                configuration = value,
+                expectedRevision = expectedRevision,
+                expectedDigest = expectedDigest,
+            ),
+        ),
+    )
+
+    @Synchronized
     fun createArtifact(value: StoredArtifact) = publish(
         listOf(CatalogEvent(kind = "artifact-create", artifact = value)),
     )
@@ -159,26 +185,11 @@ internal class PluginDataCatalog(
     )
 
     @Synchronized
-    fun publishPreparation(
-        configurations: List<StoredConfiguration>,
-        artifacts: List<StoredArtifact>,
-        selections: List<StoredPreparationSelection>,
-    ) = publish(
-        configurations.map { CatalogEvent(kind = "configuration-create", configuration = it) } +
-            artifacts.map { CatalogEvent(kind = "artifact-create", artifact = it) } +
-            selections.map {
-                CatalogEvent(
-                    kind = "selection-update",
-                    selection = it.value,
-                    expectedRevision = it.expectedRevision,
-                    expectedRecordId = it.expectedRecordId,
-                )
-            },
-    )
-
-    @Synchronized
     fun deleteConfiguration(recordId: String, expectedDigest: String): Boolean {
-        if (selections.values.any { it.recordId == recordId }) return false
+        val current = configurations[recordId] ?: return false
+        if (current.deleted || current.payloadDigest != expectedDigest || selections.values.any { it.recordId == recordId }) {
+            return false
+        }
         publish(
             listOf(
                 CatalogEvent(
@@ -286,6 +297,20 @@ internal class PluginDataCatalog(
                     val value = requireNotNull(event.configuration)
                     require(value.recordId !in configurationState) { "configuration record already exists" }
                     require(!value.deleted) { "new configuration record is already deleted" }
+                    validateConfiguration(value)
+                    configurationState[value.recordId] = value
+                }
+                "configuration-update" -> {
+                    val value = requireNotNull(event.configuration)
+                    val current = requireNotNull(configurationState[value.recordId]) { "configuration record is missing" }
+                    require(!current.deleted && current.revision == event.expectedRevision &&
+                        current.payloadDigest == event.expectedDigest) { "configuration revision CAS failed" }
+                    require(value.ownerPluginId == current.ownerPluginId && value.typeLocalId == current.typeLocalId) {
+                        "configuration update cannot change type identity"
+                    }
+                    require(value.revision == current.revision + 1 && !value.deleted) {
+                        "configuration update revision is not monotonic"
+                    }
                     validateConfiguration(value)
                     configurationState[value.recordId] = value
                 }
