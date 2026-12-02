@@ -5,6 +5,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+evaluationDependsOn(":plugin:host-fixture")
+
 kotlin {
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class)
     applyDefaultHierarchyTemplate {
@@ -44,10 +46,18 @@ kotlin {
         getByName("jvmTest") {
             dependencies {
                 implementation(project(":plugin:testkit"))
+                implementation(project(":plugin:host-fixture"))
                 implementation(kotlin("test"))
             }
         }
     }
+}
+
+val hostFixtureJar = project(":plugin:host-fixture").tasks.named<Jar>("jar")
+
+tasks.named<Test>("jvmTest") {
+    dependsOn(hostFixtureJar)
+    systemProperty("ghostlock.host.fixture.jar", hostFixtureJar.get().archiveFile.get().asFile.absolutePath)
 }
 
 tasks.named("check") {

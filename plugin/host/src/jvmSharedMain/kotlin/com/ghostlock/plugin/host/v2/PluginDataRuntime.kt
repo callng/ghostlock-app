@@ -152,7 +152,6 @@ class PluginDataRuntime private constructor(
 
     private fun admitConfigurationRepositories() {
         extensions.coreContributions(CONFIGURATION_REPOSITORY_POINT).forEach { contribution ->
-            var scope: ScopedServiceContainer? = null
             var factory: ConfigurationRepositoryFactory<*>? = null
             var repository: ConfigurationRepository<*>? = null
             try {
@@ -172,8 +171,7 @@ class PluginDataRuntime private constructor(
                 require(constructors.size == 1 && implementation.constructors.size == 1) {
                     "$implementationName must have exactly one public (PluginContext) constructor"
                 }
-                scope = services.openScope(ServiceScope.PLUGIN)
-                val plugin = contexts.context(moduleId, scope.runtimeScope)
+                val plugin = contexts.context(moduleId, null)
                 factory = constructors.single().newInstance(plugin) as ConfigurationRepositoryFactory<*>
                 require(factory.typeId == typeId) { "configuration repository factory type id differs from its contribution" }
                 val exactDocument = modules.requireOwnedClass(moduleId, properties.documentClass)
@@ -195,14 +193,12 @@ class PluginDataRuntime private constructor(
                 require(repository.documentClass.java === exactDocument) {
                     "configuration repository document class differs from its factory"
                 }
-                require(repositories.put(typeId, AdmittedConfigurationRepository(contribution, repository, scope)) == null) {
+                require(repositories.put(typeId, AdmittedConfigurationRepository(contribution, repository)) == null) {
                     "duplicate configuration repository type $typeId"
                 }
                 repository = null
-                scope = null
             } catch (error: Throwable) {
                 try { (repository ?: factory as? AutoCloseable)?.close() } catch (cleanup: Throwable) { error.addSuppressed(cleanup) }
-                try { scope?.close() } catch (cleanup: Throwable) { error.addSuppressed(cleanup) }
                 try {
                     isolateOptional(contribution, error)
                 } catch (requiredFailure: Throwable) {
@@ -219,7 +215,6 @@ class PluginDataRuntime private constructor(
         val failures = ArrayList<Throwable>()
         repositories.values.toList().asReversed().forEach { admitted ->
             try { admitted.repository.close() } catch (error: Throwable) { failures += error }
-            try { admitted.scope.close() } catch (error: Throwable) { failures += error }
         }
         repositories.clear()
         if (failures.isNotEmpty()) {
@@ -348,7 +343,6 @@ class PluginDataRuntime private constructor(
             .toList().forEach { (typeId, admitted) ->
                 repositories.remove(typeId)
                 try { admitted.repository.close() } catch (cleanup: Throwable) { error.addSuppressed(cleanup) }
-                try { admitted.scope.close() } catch (cleanup: Throwable) { error.addSuppressed(cleanup) }
             }
         dataFailures += contexts.failure(moduleId, "h4-fragment", PluginFailurePhase.VALIDATE, error)
         return null
@@ -780,7 +774,6 @@ private enum class DataRuntimeState { OPEN, CLOSING, CLOSED }
 private data class AdmittedConfigurationRepository(
     val contribution: CoreRuntimeContribution,
     val repository: ConfigurationRepository<*>,
-    val scope: ScopedServiceContainer,
 )
 
 private class FileArtifactReader(
