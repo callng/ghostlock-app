@@ -34,7 +34,7 @@ Extension points/extensions, scoped services and persistent state components SHA
 #### Scenario: Consumer extension is declared
 
 - **WHEN** Host parses `ghostlock.consumer`
-- **THEN** it validates the Consumer options/modal factory, root Operation, listed surfaces and generated request binder; no backend runtime-entry class is accepted.
+- **THEN** it validates the `inputAssemblerClass` as the sole Consumer input-assembler owner, options/modal factory, root Operation, listed surfaces and generated request binder; the extension-level `implementationClass` is rejected and no backend runtime-entry class is accepted.
 
 ### Requirement: Business roles reuse extension topology
 

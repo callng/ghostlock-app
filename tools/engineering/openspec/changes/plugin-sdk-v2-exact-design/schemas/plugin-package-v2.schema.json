@@ -230,8 +230,8 @@
         {
           "if": { "properties": { "point": { "const": "ghostlock.consumer" } } },
           "then": {
-            "required": ["implementationClass"],
-            "properties": { "properties": { "$ref": "#/$defs/consumerProperties" } }
+            "properties": { "properties": { "$ref": "#/$defs/consumerProperties" } },
+            "not": { "required": ["implementationClass"] }
           }
         },
         {
@@ -303,29 +303,8 @@
         },
         "inputAssemblerClass": { "$ref": "#/$defs/className" },
         "optionsFactoryClass": { "$ref": "#/$defs/className" },
-        "modalContentFactoryClass": { "$ref": "#/$defs/className" },
-        "requestSlots": {
-          "type": "array",
-          "items": { "$ref": "#/$defs/requestSlot" }
-        }
+        "modalContentFactoryClass": { "$ref": "#/$defs/className" }
       }
-    },
-    "requestSlot": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["slotId", "required", "outputKind", "domains"],
-      "properties": {
-        "slotId": { "$ref": "#/$defs/id" },
-        "required": { "type": "boolean" },
-        "outputKind": { "enum": ["CONFIGURATION", "ARTIFACT"] },
-        "configurationTypeId": { "$ref": "#/$defs/configurationTypeId" },
-        "artifactKind": { "$ref": "#/$defs/id" },
-        "domains": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["HOST", "SHIZUKU_SHELL"] } }
-      },
-      "oneOf": [
-        { "properties": { "outputKind": { "const": "CONFIGURATION" } }, "required": ["configurationTypeId"], "not": { "required": ["artifactKind"] } },
-        { "properties": { "outputKind": { "const": "ARTIFACT" } }, "required": ["artifactKind"], "not": { "required": ["configurationTypeId"] } }
-      ]
     },
     "configurationSourceProperties": {
       "type": "object",
