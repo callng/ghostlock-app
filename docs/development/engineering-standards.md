@@ -100,6 +100,7 @@ L 级改动**必须**先给出设计并获得用户认可，再写代码。计�
 ### 1.5 提交与分支
 
 - **本地提交与对外操作分开**：完成已授权批次并满足下述前提后，主动做本地 commit，不等待用户再次要求；用户明确要求暂不提交时遵守该停止条件。push / 建 PR 按 [AGENTS §10](../../AGENTS.md#agents-submit) 另行触发，分支 `very-not-stable-dev` → `main`；不提交 `build/`、`*.so`、`local.properties`。只暂存本批已核对的路径/差异，不使用全仓暂存夹带其他对话、既有暂存或未完成改动；第三方工具的自动提交也必须满足相同范围要求。
+- **设计与计划单独提交**：每次形成可核对的设计或计划变动，完成该变动的适用验证后即单独做本地 Git 提交，不等实现完成，也不与代码、测试或无关任务混提。同一决定若同时改变 OpenSpec 正文和 Beads 任务、依赖或记录，相关正文与[由 CLI 导出的任务快照](development-environment.md#planning-tools)放在同一提交；只变一侧就只提交该侧。快照含其他人的未交付改动时先协调归属，不手改快照或整库夹带。提交草案不代表批准，提交任务状态不代表验收。
 - **最终树两个前提**：适用门全绿且检查退出码；被提交文件没有活动 writer（[writer 判定方法](#engineering-writer-state)）。中间态假红不据此提交，须等 writer 停手，或隔离 worktree 按提交重跑。
 - **提交表达**：一个提交一个意图，不夹带无关格式化；大改动按批次拆小提交。格式 `type(scope): summary`，type 为 `feat/fix/docs/refactor/test/chore/build/revert`；body 写行为差异、不变量及验证结论。
 - **交付与审查**：作者先按 [自检规则](design-review-principles.md#review-author-self-check) 检查原交付；主库变更应由至少一名非作者复核。L 级设计阶段留计划与验证策略，实现交付留适用测试和门禁证据，不混用阶段准入条件；普通代码评审不额外触发 design-critic，其触发仍由 [AGENTS §7](../../AGENTS.md#agents-review) 定义。
