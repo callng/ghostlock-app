@@ -52,13 +52,13 @@ Host不承担configuration字段语义、bytes与Document转换、插件页面�
 
 ## 3. Plugin接入目标
 
-Host拥有backend选择、Load Configuration行/source picker、existing/import入口、统一Run按钮和大型runtime modal。Consumer只贡献配置类型、CPU/尝试次数等options UI、可选modal内容及带注解root Operation；可选择的外部Provider通常必须在Host Load Configuration流程贡献自己的Compose UI并产出typed Document或受管Artifact，负责输出正确性。仅自动生成/core-hosted和Host builtin source可省自定义UI。Tool无UI。Core不枚举或调用Provider，Host按type/domain在exact PluginSet发现它。UI插件代码在主进程，攻击/native在worker；不跨进程传Compose对象。
+Host拥有任务入口、统一catalog/source picker、受控文件动作、Run提交与大型runtime modal容器；Consumer拥有完整Compose运行页和自己的decision dialog，可嵌入匹配的Middleware/Provider UI以及Host提供的进度、日志视图组件。普通用户按选择/导入/提取/微调/导出/运行操作，不见插件流水线。可选择的外部Provider在Host Load Configuration流程贡献自己的Compose UI并产出typed Document或受管Artifact；仅Host/KSP实际生成的内部入口与Host builtin existing/import可省自定义UI。Tool无UI。Core不枚举或调用Provider，Host按type/domain在exact PluginSet发现它。UI插件代码在主进程，攻击/native在worker；不跨进程传Compose对象。
 
 只有需要耐久结构化配置的type贡献唯一repository，负责CRUD、bytes/Document转换、验证、导入/导出、编辑/fork及metadata。Host提供受控文件、catalog transaction和picker。插件可显式选择SDK简单持久化/序列化默认实现，语义owner仍为type插件；不引入强制StorageCodec插件或Host第二份typed JSON authority。Artifact-only output走ArtifactManager。
 
 ## 4. UI与配置选择
 
-Host在统一页面装配Consumer options与选定Provider source UI。43499 `AUTO`先查同一精确target fingerprint的READY compatible verified/preferred record；无候选才展示兼容source。`PINNED`固定exact ref缺失即阻断。Provider Complete经repository保存，warning先确认、partial只可DRAFT、failed/cancelled零发布。用户导入经Host picker及repository.import保留被接受原bytes；既有配置是Host内置source入口。该选择规则只约束其真实43499 caller，不要求所有Consumer执行43499流程。
+Consumer页面组合自己的options、配置行和匹配的Provider/Middleware UI；Host提供统一catalog查询、picker、source session及提交入口。43499 `AUTO`先查同一精确target fingerprint的READY compatible verified/preferred record；无候选才展示兼容source。`PINNED`固定exact ref缺失即阻断。Provider Complete经repository保存，warning先确认、partial只可DRAFT、failed/cancelled零发布。用户导入经Host picker及repository.import保留被接受原bytes；既有配置是Host内置source入口。该选择规则只约束其真实43499 caller，不要求所有Consumer执行43499流程。
 
 ## 5. Attack run目标
 
@@ -68,7 +68,7 @@ Load Configuration按root request schema中生成的多个source slot选择或�
 
 `RunTransport`只承载取消/终止、correlated typed decision request/response、必要phase/progress和唯一terminal。configuration/artifact大字节走workspace/PFD，日志走logging adapter，不在Transport复制。
 
-Host modal可显示progress、日志组件和retry decision dialog。UI不可用或deadline结束时使用冻结的保守fallback，不让worker无限等待。确切事件集、超时、correlation和Android wire仍待H6 exact design。
+Consumer可在Host modal内组合progress、Host日志组件和自己的retry decision dialog。UI不可用或deadline结束时使用冻结的保守fallback，不让worker无限等待。第9节固定事件与correlation；具体上限值与logging库兼容性是实现前具名未知。
 
 Host在危险entry前持久化`RunAttempt STARTED`。合法terminal只在必要产品事实与cleanup之后持久化；只有同一精确target的durable legal terminal可更新last-known-success/preferred。process death、panic、reboot或缺失terminal恢复为`ABRUPT_END_UNKNOWN`，不得推断配置有效性或自动retry。
 
@@ -86,22 +86,47 @@ Diagnose最终是普通trusted builtin attack Consumer，走同一安装目录�
 
 <a id="host-h6-exact-slice"></a>
 
-## 9. H6重新进入exact design的前置
+## 9. H6 replacement exact slice（CDA EVOLUTION；待critic及用户认可）
 
-H6必须等待：
+### 9.1 约束、假设与仍待回答的问题
 
-1. Tool/Provider/Consumer、适用repository和Host page/Consumer options的SDK exact contract完成作者自检、critic与用户认可；
-2. H3–H5受影响caller迁移设计明确且不留双API/双authority；
-3. RunTransport、Payload/Finish产品终态、RunAttempt和Android request/wire exact design完成；
-4. logging library完成真实兼容性研究并冻结最薄adapter边界；
-5. AUTO/PINNED候选排序、decision timeout/fallback与repository transaction签名冻结；
-6. Diagnose cutover、v1删除、App presentation及回归/AVD/真机矩阵获得单独批准。
+**已定约束**：[SDK-R1 replacement](../plugin-sdk-v2-exact-design/design.md)的单个typed root `Q`、generated binder/ref collector、type-owner repository与Host物理事务；[公共执行合同](../runtime-foundations/design.md)的Host Payload/Finish、一份脚本、产品终态优先级；现有`IRunHost`的App UID/Shizuku物理生命周期。H1–H5的已实现部分仅作迁移资产，不恢复旧业务合同。此处细化上层的运行交接与Android carrier，不批准生产改动。
+
+**暂定假设**：同一run只接受一个攻击Consumer root Operation；Host一次只持有该UI session的一个活跃攻击run；consumer声明的decision类型及fallback能在manifest/admission时验证。若真实caller需要同run多root并发，须先重审单terminal与资源owner，不在实现中临时扩展。
+
+**具名未知 H6-U1**：成熟logging library及其Android、KMP/JVM、Shizuku shell进程、plugin ClassLoader、Compose sink的官方支持和版本兼容性尚未核实。实现前完成依赖/官方文档验证，并冻结library API与最薄adapter；本设计不指定库、不自建LogHub替身。**H6-U2**：typed decision的上限、绝对deadline编码与每种请求的保守fallback须与首个真实Diagnose caller及Host生命周期测试共同冻结；不得无界等待。**H6-U3**：v2 AIDL parcel字段、枚举整数和预算须由对称codec/Parcel边界测试冻结；下述语义为唯一设计权威，不沿用v1整数作为v2承诺。U1–U3在production source gate前阻断对应实现，设计审查可先核准其边界及关闭条件。
+
+### 9.2 真实调用者与冻结事务
+
+现行App `RunSessionCoordinator → AndroidRunHostDispatchAdapter → AppRunHostClient/ShizukuRunHostClient → IRunHost.prepare/start/cancel/requestClose/destroy → RunHostBinderEndpoint → RunHostController → ProductRunPreparer`持有旧`FrozenRunInput`、backendKey/profileArtifactId、LogHub connector和v1 `Flow`结果。H5 `PluginRunRuntime`已有closure/materializer、RUN_SESSION、OperationRegistry、逆序cleanup，却尚未接到这条Android产品链。H6将旧模型的业务字段与Flow/RunReport调用方整体替换，保留bind/prepare/start/cancel/close/destroy/death及PFD所有权；不允许v1/v2并列production路由。
+
+Host在Run提交线性点从选定Consumer的同一`Q`调用assembler、generated binder `encode`/collector并交叉检查owner、slot、type、revision、digest、domain。Host只依据collector冻结exact refs，不能附加第二个配置/Artifact ref列表；Q以冻结编码值成为一次run的请求authority。repository在同一catalog snapshot中解析每个`ConfigurationRef`为不可变file revision、common envelope和type-owner metadata；package-backed记录保持原package lease，Host-owned记录保持文件lease。Host复制精确bytes到只读run snapshot并记录size/digest；`Document`只是worker decode后的内存快照。缺失、DRAFT、unavailable、CAS过期、owner/type/target不匹配在冻结前拒绝，且不写STARTED。ArtifactRef同理冻结受管文件。Host另外冻结Payload/Finish各自独立authority、item顺序/策略与所需文件、canonical locale、executionDomain、exact PluginSet/module closure与loader order；这些是不同owner的输入，不嵌回Q，也不提供配置的第二权威。修改catalog、插件选择或UI session之后不改变已接受run。所有lease由run coordinator持有到terminal或UNKNOWN disposition且destination cleanup/FD关闭，UI detach不提前释放。
+
+目标端`prepare`只做request结构、身份/domain、exact closure与PFD清单复核，私有workspace物化和hash/re-admission；随后worker在RUN_SESSION service/native构造前由同一generated binder核对Q/ref collector、type-owner repository run decoder预解码并填充显式`@RunDocument`。`OperationRegistry`只分派生成的单参数`method(request)`，entered call至多一次。Provider生产/下载、repository写入、catalog选优与UI Compose对象均不进入worker。
+
+### 9.3 攻击执行、产品事实与持久attempt
+
+攻击Consumer root执行点由Host runtime包裹；Consumer的Operation取得root原语后，通过RUN_SESSION提供的只读Host root-script artifact在该root execution point派发一次。公共writer仍只生成一份依次执行Payload→Finish并写结构化状态的脚本；Consumer不得重新解释Payload设置或拼接另一份脚本。插件拥有native/JNA及攻击安全cleanup，Host拥有Payload/Finish设置、renderer、结果codec和产品projector；无`PayloadExecutor`/`FinishExecutor`对象链。普通Custom调用同一公开Operation只得到Operation outcome，不因此产生产品成功。攻击run的primitive、script dispatch、Payload items、Finish items、plugin cleanup、Host cleanup分别保留typed事实；RunTransport phase/progress及日志均不能代替任何事实。按现行[产品终态优先级](../../specs/runhost-wire/spec.md#product-terminal-precedence)合成唯一产品terminal，`SUCCESS`必须含全部required Payload成功及必要cleanup成功；普通/安全关键Finish失败分别按既定DEGRADED/NEEDS_ATTENTION等规则处理，reboot durable handoff按原结果合同处理。
+
+`RunAttempt`由App Host durable store单独持有，key为`runId + generation`，含exact target、所用配置refs/revisions/digests、Consumer/closure身份及状态。所有preflight失败只记录拒绝事实，不写`STARTED`。worker在危险攻击entry之前以identity-bound同步RunTransport控制调用向App Host durable store请求一次性STARTED确认；App只有在事务持久后才返回ACK，确认未落盘则worker禁止进入，且不得靠异步日志或onStart Binder返回推断已经持久。此ACK是attempt门，不是另一种terminal/fact callback。跨进程确认失败使run终结为pre-entry失败/UNKNOWN而不进入攻击；确认成功后即使client死亡或取消，仍保留STARTED。surviving worker完成所有需要的product facts与cleanup，Host先校验run身份、facts完整性与terminal合法性，再以同一attempt CAS持久化唯一终态；只有durable legal terminal可更新相同exact target的last-known-success/preferred，不能凭攻击失败typed reason自动标坏配置。重启reconcile先查询仍可达的同identity worker及持久terminal snapshot；仍运行则保留STARTED并恢复观察，无法确认继续运行且无合法terminal才把遗留STARTED记`ABRUPT_END_UNKNOWN`。后者仅附独立pstore等证据，不猜panic原因、不自动重试或降级配置。reconcile与晚到合法terminal须按同一attempt CAS裁决；UNKNOWN已经落盘后晚到terminal只能作为附加证据，不能覆写用户看过的事实。
+
+### 9.4 RunTransport与Android wire
+
+一次run的`RunTransport`按`runId + generation`认证，唯一Host run controller持有控制和消费端；它不是结果/日志/配置存储。worker→Host只发送有序bounded `Phase`、`Progress`、`DecisionRequest(id,type,typed options,absolute deadline)`和**一个**`Terminal(identity, product facts digest/summary, cleanup disposition)`；Host→worker只发送`Cancel/Terminate`及`DecisionResponse(id,typed choice)`。类型只允许同一已准入Consumer贡献声明的decision schema，Host只验schema/identity/deadline，具体dialog由Consumer Compose UI负责。每个未决id在run内唯一，响应只能匹配本run、已发出且未完成的id；重复、迟到、未知id不触发第二次动作。UI detached、Host失联或deadline到达时，worker使用随冻结请求携带并在admission时验证的保守fallback（停止新增危险重试、转安全cleanup）；Consumer UI不得把未响应当继续。cancel若先于decision resolution，cancel赢并走安全终结；已进入不可安全中断区时只登记请求，等安全点处理。phase/progress可丢/合并，不能推进产品状态；terminal不靠callback送达证明，Host可按identity取唯一持久snapshot，缺失则UNKNOWN。
+
+Android v2 request以一个bounded typed parcel传run identity、Consumer/root operation id、Q encoded metadata、domain/locale、closure manifest、ref/file descriptors、Payload/Finish plan metadata与decision fallback；文件bytes仅以只读PFD传输。两个domain复用同一request codec与`RunHostBinderEndpoint`业务controller：App UID也必须在自己的private workspace复制PFD、比对size/digest并对closure重新admit，不能直接解析App路径；Shizuku shell只能读取传入FD并物化自己的private workspace。所有FD在dup/transfer/失败/close各有唯一owner，prepare失败逆序关未转移FD与半成workspace，start只消费已prepare identity，cancel/terminal竞争沿现有安全线性点，requestClose须等访问者停止与cleanup完成，destroy只在授权关闭后释放进程。Binder callback可承载Transport事件与logging appender的独立IPC适配，但不得建立callback terminal和snapshot两套结果authority；旧`onLog/onTerminal`与逐fact/snapshot双通道在cutover时删除或重写为单一terminal读取/投递机制。Host Binder death只导致App侧UNKNOWN disposition，不能推断worker未执行、重启相同run或提前删除workspace。Desktop仅用`HOST`，其本地线程/子进程是Desktop adapter私事，不进入Android parcel或ExecutionDomain枚举。
+
+### 9.5 UI、日志与Diagnose单线cutover
+
+Host提供runtime modal容器、可嵌入的progress和按plugin/logger/session过滤的Compose日志视图及decision挂载点；Consumer拥有其运行布局、文案与typed dialog，并可嵌入Middleware/Provider UI。UI关闭不关闭run，decision fallback仍可执行。logging library负责logger、session和sink语义；GhostLock仅注入plugin/run/session上下文，提供跨进程appender、native/shell输入转换、Logcat/诊断输出和Compose只读视图。日志不进入RunTransport，不更新RunAttempt，不参与产品terminal；旧LogHub仅作为v1迁移源，不能并行成为v2日志权威。具体库按H6-U1在实现前核定。
+
+Diagnose以format-2 trusted builtin攻击Consumer和声明的repository/Operation/native module进入同一安装目录、descriptor、依赖、UI、RUN_SESSION及Android carrier。诊断行为仍可区分自己事实，不能把`DIAGNOSTIC_ONLY`结果伪装产品Payload成功；若作为攻击Consumer承诺产品run，则它必须经过真实Payload/Finish及产品判据。最终cutover batch同时改App选择/运行/显示caller、builtin seed和service入口，删除v1 `diagnostic-v1` production注册/Flow/DTO路径，且同一构建只有一条可达production authority。任何替换门失败时v1仍唯一production，v2 fixture只用于host/AVD验证，不提供隐蔽第二入口。
 
 ## 10. 串行批次
 
 1. 跨批需求账本、取代矩阵、作者自检、独立critic、用户认可；
 2. SDK business contracts原子替换，更新schema/KSP/API dump/testkit；
-3. H3 Consumer/Middleware UI caller迁移；
+3. H3 Consumer/Middleware UI caller迁移，Consumer拥有完整Compose运行页；
 4. H4 repository/file authority caller迁移；
 5. 选择logging library并实现薄adapter；
 6. H5 frozen run加入configuration files、Payload/Finish、RunAttempt和RunTransport；
@@ -115,7 +140,7 @@ H6必须等待：
 ## 11. 验收矩阵
 
 - Plugin/Module/Dependency/Extension/Service/State、builtin/external同路及活动generation retention；
-- Host统一运行页、Provider source UI、Consumer options/modal slot、Tool无UI和统一i18n；
+- Host统一任务入口与文件动作、Provider source UI、Consumer完整运行页/modal、Tool无UI和统一i18n；
 - repository独占配置语义，Host只提供物理transaction，且无typed JSON第二authority；
 - package/import/extract/fork统一查询，AUTO/PINNED/warning/partial/failure分支符合第4节；
 - exact frozen closure、configuration/artifact files、Payload/Finish、locale/domain与loader order；
@@ -125,3 +150,12 @@ H6必须等待：
 - App UID/Shizuku共用PFD materializer、re-admission与runtime，无direct path或第二production service；
 - Diagnose走普通builtin Consumer路径并一次cutover；
 - OpenSpec/API/KSP/Host unit/fixture/architecture门通过后才进入AVD，攻击成功仍须目标真机。
+
+| 后继验证层 | 具体观察 | 可关闭的范围 |
+| --- | --- | --- |
+| 设计/静态 | OpenSpec strict、交叉链接、SDK-R1 owner/ref/slot一致性、v1可达路径清单与目标UML | 只证明设计自洽；U1–U3、critic及批准仍另记 |
+| SDK/Host JVM | Q collector拒绝缺失/额外ref，repository revision/package lease/file digest、AUTO/PINNED/partial/CAS，单参数binder hydrate，Payload/Finish terminal表，STARTED持久确认/恢复竞争，decision迟到/重复/失联fallback | 纯合同与进程内行为，不证明Binder/设备 |
+| Android AIDL/AVD | App UID和Shizuku同一parcel codec、0/1/limit/limit+1大小与enum、FD转移/半成workspace逆序回收、身份/哈希/re-admission、cancel/terminal/close/death竞争、callback丢失后snapshot、单线Diagnose及UI modal | Android集成，不宣称攻击真机成功 |
+| 目标真机 | 明确设备serial/固件/插件closure/配置revision与产物digest；攻击entry、Host Payload实际效果、Finish、cleanup、唯一durable terminal及重启后attempt恢复的原始记录 | 仅对应设备与运行，按现行真机门归档；未执行保持NOT_RUN |
+
+作者自检反例：若Q选中READY ref后repository更新同一record，worker不能从latest catalog重读；必须持有revision file lease并复核digest。若Shizuku worker在STARTED确认后完成Payload、App在terminal持久前死亡，重启只能从可达worker的合法snapshot恢复，否则记录ABRUPT_END_UNKNOWN，不能用日志或Operation success显示产品成功。若用户在decision弹窗出现时关闭UI，冻结deadline/fallback使worker转安全cleanup，不能隐式继续重试。这些是设计推演，不是运行证据。

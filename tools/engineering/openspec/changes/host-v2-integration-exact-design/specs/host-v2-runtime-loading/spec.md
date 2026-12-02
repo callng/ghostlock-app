@@ -18,6 +18,11 @@ Host SHALL freeze the Consumer request, authoritative configuration/artifact fil
 - **WHEN** a later PluginSet selects a new version
 - **THEN** the active run continues with its retained exact closure and immutable files
 
+#### Scenario: Repository revision changes after Run
+
+- **WHEN** Host has frozen Q and its generated ref collector against one catalog snapshot
+- **THEN** worker consumes only the leased exact file revisions and Host-frozen Payload/Finish; no second ref list or mutable Document becomes an authority
+
 ### Requirement: Existing Android carriers remain transport inputs
 
 Android SHALL map `HOST` and `SHIZUKU_SHELL` to the existing App UID and Shizuku `IRunHost` lifecycles. Both SHALL receive exact metadata and read-only PFD-backed files, build a private digest-checked workspace and run the same plugin runtime. Desktop topology SHALL remain platform-private and SHALL NOT become another execution domain.
@@ -54,6 +59,11 @@ An attack Consumer's public root Operation SHALL remain callable by Custom but S
 - **WHEN** cleanup or Finish cannot establish a legal terminal
 - **THEN** Host does not report product success merely from the operation result
 
+#### Scenario: Custom calls the same public Operation
+
+- **WHEN** Custom invokes the published root Operation outside a Host attack run
+- **THEN** its Operation outcome does not by itself publish a product-success terminal
+
 ### Requirement: RunTransport is a control plane
 
 RunTransport SHALL carry cancellation/termination, correlated typed decision request/response, necessary phase/progress and one terminal. Configuration/artifact payload bytes SHALL use the workspace/PFD path, and logs SHALL use the logging path; neither SHALL be duplicated into RunTransport.
@@ -63,6 +73,25 @@ RunTransport SHALL carry cancellation/termination, correlated typed decision req
 - **WHEN** the worker emits a continue-or-cleanup-stop decision
 - **THEN** the Consumer controller answers one correlated choice or the frozen conservative fallback terminates the wait
 
+#### Scenario: UI disappears during a pending decision
+
+- **WHEN** no matching typed response arrives before the frozen absolute deadline, or the UI/Host is lost
+- **THEN** worker stops additional dangerous retries and enters safe cleanup; duplicate, late or foreign-run responses have no effect
+
+#### Scenario: Progress or callback delivery is lost
+
+- **WHEN** phase/progress or terminal notification cannot be delivered
+- **THEN** progress never becomes product evidence and Host reads the sole identity-bound durable terminal snapshot or records UNKNOWN
+
+### Requirement: STARTED acknowledgment precedes dangerous entry
+
+The worker SHALL obtain an identity-bound synchronous STARTED durability acknowledgment through the control channel before dangerous entry. That acknowledgment SHALL NOT act as a terminal, product fact or log record.
+
+#### Scenario: App cannot commit STARTED
+
+- **WHEN** the Host durable transaction fails or no ACK returns
+- **THEN** the worker does not enter the attack and no log or callback substitutes for the missing marker
+
 ### Requirement: RunAttempt survives abrupt process loss
 
 Host SHALL durably record STARTED before dangerous attack entry and a legal terminal only after all required facts and cleanup survive. Startup SHALL reconcile a STARTED attempt without terminal as `ABRUPT_END_UNKNOWN` without inferring configuration validity.
@@ -71,6 +100,16 @@ Host SHALL durably record STARTED before dangerous attack entry and a legal term
 
 - **WHEN** the next launch finds no legal terminal
 - **THEN** it exposes unknown abrupt end and does not invent success, failure attribution or retry
+
+#### Scenario: STARTED confirmation fails
+
+- **WHEN** worker cannot obtain durable Host confirmation before dangerous entry
+- **THEN** it does not enter the attack, and a callback or log cannot substitute for STARTED
+
+#### Scenario: App restarts while Shizuku worker is still active
+
+- **WHEN** a matching worker and terminal authority remain reachable
+- **THEN** Host retains STARTED and resumes observation before deciding whether the attempt is abrupt
 
 ### Requirement: Runtime cleanup is finite and ordered
 

@@ -4,7 +4,7 @@
 
 > **时间视点**：当前有效活跃计划按依赖顺序完成后的合并目标。当前事实见[当前状态全局 UML](full-process-uml.md#global-current-view)。
 >
-> **状态边界（2026-11-28）**：本图投影[P-BACKEND-X-002/决策06](../../tools/engineering/openspec/changes/plugin-architecture/design.md#p-backend-x-002-decision-06)及同日已获用户认可的跨批修订；本轮Host input-first合同差异的三个独立critic finding均已关闭，SDK-R1原设计已获用户认可；实施发现的source factory/session、package source身份及Host storage/ingest合同修订仍待独立审查与用户认可，SDK-R1实施在该差异上暂停。H1、H2、H2.5、H3、H4与H5进程内runtime已实现，但H3–H5部分目标已成为迁移基线；replacement production source尚未授权，H6 RunTransport/Payload-Finish exact design尚未开始。`diagnostic-v1`仍是唯一production runtime；本图不代表replacement source、Android `IRunHost`/PFD、App UID/Shizuku进程、AVD或真机通过。
+> **状态边界（2026-12-02）**：本图投影[P-BACKEND-X-002/决策06](../../tools/engineering/openspec/changes/plugin-architecture/design.md#p-backend-x-002-decision-06)及已获用户认可的跨批修订；H6 replacement exact design已起草，仍待非作者critic与用户认可，日志库、decision预算及v2 Parcel数值为具名未知。H1–H5进程内runtime已实现，但部分业务目标仅作迁移基线；replacement production source尚未授权。`diagnostic-v1`仍是唯一production runtime；本图不代表replacement source、Android `IRunHost`/PFD、App UID/Shizuku进程、AVD或真机通过。
 
 ## 1. 最终目标
 
@@ -14,10 +14,10 @@ flowchart LR
   SET --> OPS[Generated Operation surfaces]
   SET --> SRC[Typed source Providers: one factory/session]
   SET --> REPO[Configuration type repository]
-  SET --> CON[Consumer root Operation + options/modal slots]
+  SET --> CON[Consumer root Operation + full Compose run UI]
   TOOL[UI-free Tool] --> OPS
   SRC --> TOOL
-  SRC --> HOST[Host run page: backend, Load Configuration, Run, modal]
+  SRC --> HOST[Host task entry, catalog, Run, modal container]
   CON --> HOST
   REPO --> HOST
   HOST --> STORE[Host physical config/artifact storage]
@@ -25,18 +25,18 @@ flowchart LR
   Q --> FREEZE[Frozen files, Payload/Finish, exact closure]
   FREEZE --> WORKER[Worker binder hydrates Q, then method(request)]
   WORKER --> NATIVE[Plugin Kotlin/JNA/native]
-  WORKER --> TRANSPORT[RunTransport control + terminal]
+  WORKER --> TRANSPORT[RunTransport control + typed decision + terminal]
   TRANSPORT --> HOST
 ```
 
-目标不变量：Host拥有统一页面和source flow；Consumer不枚举Provider，只贡献options与可选modal内容。用户可选择的外部Provider由单个factory创建同一session，在Load Configuration显示其Compose UI并由Host触发produce；Host existing/import是直接入口；所有package source都提供交互UI，未来Host/KSP实际生成的内部入口才可省UI，package不自报来源类别。Provider对Document或受管Artifact输出负责；Tool无UI。SDK/Host-owned source point发现Provider；KSP从单个Q中带slot标记的ref字段生成含精确type/kind、required/optional和domain的source-slot descriptors，Host只匹配兼容source。Load Configuration按generated source-slot identity分别完成选择/产出，临时映射交Consumer assembler，组装后的唯一run输入root `Q`仍是ref/options权威，refs由KSP collector提取，Host不复制列表。Provider生产、提取、下载与发布在Run之前完成；source UI只得到Host持有的child Tool OperationExecutor，不能直接dispatch或启动Consumer root Operation；Run只组装、校验、冻结已完成refs和options，不调用Provider。worker在单参数调用前由生成binder预解码并注入Document。需要耐久结构化配置的type owner贡献repository，可显式选择SDK简单默认实现；Host以一次stage发布不可变bytes、common envelope、opaque repository metadata；preferred仍由独立的selection CAS维护，失败零发布。Provider Artifact经Host ArtifactManager流式ingest后才取得ref。43284当前build-time `.incbin` KO仍嵌在native，Host不冻结为外部ArtifactRef；仅未来单独批准外部KO选择迁移使用ArtifactRef/file ref，均不强制ByteArray/Document。UI插件代码在主进程，攻击/native在worker；UI session与已接受run的lease独立。`IRunHost.prepare`保留物理意义；RunTransport、Payload/Finish、UNKNOWN和真机判据保持后继H6及实际caller边界。
+目标不变量：Host拥有任务入口、catalog/source flow与modal容器；Consumer拥有完整Compose运行页，可通过Host组合Provider/Middleware UI，不自行枚举Provider。用户可选择的外部Provider由单个factory创建同一session，在Load Configuration显示其Compose UI并由Host触发produce；Host existing/import是直接入口；所有package source都提供交互UI，未来Host/KSP实际生成的内部入口才可省UI，package不自报来源类别。Provider对Document或受管Artifact输出负责；Tool无UI。SDK/Host-owned source point发现Provider；KSP从单个Q中带slot标记的ref字段生成含精确type/kind、required/optional和domain的source-slot descriptors，Host只匹配兼容source。Load Configuration按generated source-slot identity分别完成选择/产出，临时映射交Consumer assembler，组装后的唯一run输入root `Q`仍是ref/options权威，refs由KSP collector提取，Host不复制列表。Provider生产、提取、下载与发布在Run之前完成；source UI只得到Host持有的child Tool OperationExecutor，不能直接dispatch或启动Consumer root Operation；Run只组装、校验、冻结已完成refs和options，不调用Provider。worker在单参数调用前由生成binder预解码并注入Document。需要耐久结构化配置的type owner贡献repository，可显式选择SDK简单默认实现；Host以一次stage发布不可变bytes、common envelope、opaque repository metadata；preferred仍由独立的selection CAS维护，失败零发布。Provider Artifact经Host ArtifactManager流式ingest后才取得ref。43284当前build-time `.incbin` KO仍嵌在native，Host不冻结为外部ArtifactRef；仅未来单独批准外部KO选择迁移使用ArtifactRef/file ref，均不强制ByteArray/Document。UI插件代码在主进程，攻击/native在worker；UI session与已接受run的lease独立。`IRunHost.prepare`保留物理意义；H6细化见Host exact design §9，具名未知、独立审查、批准与真机判据仍保持原门。
 
 ## 2. 43499输入到运行
 
 ```mermaid
 sequenceDiagram
   actor User
-  participant Host as Host run page / source picker
+  participant Host as Host task entry / Consumer page
   participant Provider as Extractor Provider UI
   participant Tool as Generic Extractor Tool
   participant Repo as 43499 type repository
@@ -100,7 +100,7 @@ flowchart LR
 ```mermaid
 sequenceDiagram
   actor User
-  participant Host as Host Run page and modal
+  participant Host as Host container and Consumer UI
   participant Freeze as Host run coordinator
   participant Binder as Existing IRunHost carrier
   participant Worker as PluginRunSession
@@ -120,4 +120,4 @@ sequenceDiagram
   Freeze-->>Host: terminal or abrupt UNKNOWN disposition
 ```
 
-`RunTransport`不是第二日志或配置传输权威。它的exact事件、AIDL映射、交互超时及terminal结构待H6定稿；物理`IRunHost.prepare`与插件业务source准备不同。
+`RunTransport`只承载控制、typed decision、phase/progress与唯一terminal；配置文件经PFD，日志经选定library的薄adapter。decision上限、v2 AIDL数值与logging依赖仍是H6具名未知；物理`IRunHost.prepare`与插件业务source准备不同。

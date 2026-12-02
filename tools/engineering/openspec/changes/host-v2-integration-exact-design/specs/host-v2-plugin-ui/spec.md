@@ -2,7 +2,7 @@
 
 ### Requirement: Host composes plugin-owned responsive UI
 
-Host SHALL provide the shared Compose theme, navigation, platform services, MessageRegistry and session controller. Host SHALL own the responsive run page, backend selection, Load Configuration source picker, existing/import entries, one Run button and large runtime modal. Consumers SHALL contribute options and optional modal content; Providers MAY contribute source UI. Host SHALL not interpret plugin fields.
+Host SHALL provide the shared Compose theme, navigation, platform services, MessageRegistry, session controller, task entry, catalog/source picker, controlled file actions, Run submission and large runtime modal container. Consumer SHALL own its responsive Compose run page and decision dialogs, and MAY embed Host progress/log components and compatible Middleware/Provider UI. Selectable external Providers SHALL contribute source UI. Host SHALL not interpret plugin fields.
 
 #### Scenario: Consumer supports Android and Desktop
 
@@ -11,7 +11,7 @@ Host SHALL provide the shared Compose theme, navigation, platform services, Mess
 
 ### Requirement: Host displays compatible source UI
 
-Host SHALL filter admitted source Providers by selected backend output type and domain. A selectable external source Provider SHALL normally contribute its own Compose UI to the Host Load Configuration flow; only auto-generated, core-hosted and Host builtin sources MAY omit custom UI. Consumer core SHALL not enumerate or embed Providers. Tool SHALL expose no UI.
+Host SHALL filter admitted source Providers by selected Consumer slot output type and domain. A selectable external source Provider SHALL contribute its own Compose UI to the Host Load Configuration flow; only actual Host/KSP generated internal and Host builtin existing/import sources MAY omit custom UI. Consumer page MAY embed the compatible Provider/Middleware UI through Host composition; Consumer core SHALL not enumerate Providers. Tool SHALL expose no UI.
 
 #### Scenario: 43499 chooses Extractor
 
@@ -20,7 +20,7 @@ Host SHALL filter admitted source Providers by selected backend output type and 
 
 ### Requirement: Host modal observes run state and decisions
 
-Host SHALL expose typed observable run phase/progress, one terminal, filtered log access and pending correlated decision requests to the Host runtime modal. The modal MAY render progress, log components and retry dialogs; log text SHALL not drive control flow.
+Host SHALL expose typed observable run phase/progress, one terminal, filtered log access and pending correlated decision requests to the runtime modal. Consumer SHALL compose its own layout and typed retry dialogs inside the Host modal, using Host progress and log view components as needed; log text SHALL not drive control flow.
 
 #### Scenario: User does not answer a retry prompt
 
@@ -47,9 +47,9 @@ Plugins SHALL own setting type, defaults, validation and Compose controls while 
 
 ### Requirement: H3 UI contracts are migration facts only
 
-The implemented H3 KMP shell, session owner, PluginContext and i18n mechanisms SHALL remain reusable. Backend/Custom top-level enumeration, Tool pages and fixed Host attack-result layout SHALL be atomically replaced by Host-owned run page, Consumer options and Provider source UI before production H6.
+The implemented H3 KMP shell, session owner, PluginContext and i18n mechanisms SHALL remain reusable. Backend/Custom top-level enumeration, Tool pages and fixed Host attack-result layout SHALL be atomically replaced by Host task entry, Consumer-owned full run page and Provider/Middleware source UI before production H6.
 
-#### Scenario: H6 opens the Host run page
+#### Scenario: H6 opens a Consumer run page
 
 - **WHEN** production integration is requested
 - **THEN** it is blocked until the replacement UI exact design is approved

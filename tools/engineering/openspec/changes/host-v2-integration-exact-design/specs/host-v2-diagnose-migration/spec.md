@@ -2,7 +2,7 @@
 
 ### Requirement: Diagnose waits for the revised H6 contract
 
-The old H6 Diagnose migration target SHALL remain withdrawn. Diagnose SHALL migrate only after Host run page/Consumer options, applicable configuration repository, RunTransport, Payload/Finish, RunAttempt and logging adapters receive exact design, critic closure and user approval.
+The old H6 Diagnose migration target SHALL remain withdrawn. Diagnose SHALL migrate only after Host task entry/Consumer run page, applicable configuration repository, RunTransport, Payload/Finish, RunAttempt and logging adapters receive exact design, critic closure and user approval.
 
 #### Scenario: Existing v1 remains production
 
@@ -11,7 +11,7 @@ The old H6 Diagnose migration target SHALL remain withdrawn. Diagnose SHALL migr
 
 ### Requirement: Diagnose is an ordinary trusted builtin Consumer
 
-Diagnose SHALL use the same installed-plugin directory, descriptor, dependency resolution, Content Module, ExtensionArea, services, configuration repository, OperationRegistry, native ownership and Host run page/Consumer options paths as imported trusted plugins. Builtin status SHALL change seed/update/removal policy only.
+Diagnose SHALL use the same installed-plugin directory, descriptor, dependency resolution, Content Module, ExtensionArea, services, configuration repository, OperationRegistry, native ownership and Host task entry/Consumer run page paths as imported trusted plugins. Builtin status SHALL change seed/update/removal policy only.
 
 #### Scenario: Diagnose needs plugin native code
 
@@ -35,3 +35,8 @@ After all replacement contracts and gates pass, one production cutover SHALL rou
 
 - **WHEN** cutover readiness is evaluated
 - **THEN** v1 stays authoritative and the v2 Diagnose path remains non-production
+
+#### Scenario: Cutover build is inspected
+
+- **WHEN** Diagnose v2 becomes selectable in the App production task list
+- **THEN** the same build has no reachable diagnostic-v1 production registration, Flow/DTO route or second result authority
