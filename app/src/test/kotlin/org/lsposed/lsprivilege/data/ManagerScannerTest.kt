@@ -28,6 +28,8 @@ class ManagerScannerTest {
                 "me.weishu.kernelsu.pr",
                 "com.sukisu.ultra.pr",
                 "com.sukisu.ultra",
+                "com.sukisu.nova.pr",
+                "com.sukisu.nova",
                 "com.resukisu.resukisu",
                 "org.bakasu.bakasu",
                 "com.kowx712.supermanager",
@@ -38,9 +40,11 @@ class ManagerScannerTest {
     }
 
     @Test
-    fun `builtin list covers SukiSU Ultra, its PR build, and APatch`() {
+    fun `builtin list covers SukiSU Ultra, its PR build, Nova, and APatch`() {
         assertTrue("com.sukisu.ultra" in ManagerScanner.BUILTIN)
         assertTrue("com.sukisu.ultra.pr" in ManagerScanner.BUILTIN)
+        assertTrue("com.sukisu.nova" in ManagerScanner.BUILTIN)
+        assertTrue("com.sukisu.nova.pr" in ManagerScanner.BUILTIN)
         assertTrue("me.bmax.apatch" in ManagerScanner.BUILTIN)
     }
 
