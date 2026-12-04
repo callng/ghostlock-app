@@ -21,11 +21,13 @@ int32_t main(void) {
     assert(!runtime::frontend_available(FrontendKind::UmhForward));
     assert(runtime::backend_available(BackendKind::Cve2026_43499));
     assert(!runtime::backend_available(BackendKind::Cve2026_64560));
+    assert(runtime::backend_available(BackendKind::Cve2026_98260));
 
     for (MiddlewareKind kind : {MiddlewareKind::TcpZerocopy, MiddlewareKind::SelectStack,
                                 MiddlewareKind::MulticastWaiter}) {
         assert(runtime::middleware_available(kind));
     }
+    assert(runtime::middleware_available(MiddlewareKind::PosixTimerUaf));
     assert(!runtime::middleware_available(MiddlewareKind::Auto));
 
     /* Only fully-available combinations are supported. */
@@ -42,9 +44,12 @@ int32_t main(void) {
      * must also pass the per-id pre-check, and the current catalogue admits
      * exactly root_child x cve_2026_43499 x {tcp, select, multicast}. */
     const FrontendKind frontends[] = {FrontendKind::RootChild, FrontendKind::UmhForward};
-    const BackendKind backends[] = {BackendKind::Cve2026_43499, BackendKind::Cve2026_64560};
+    const BackendKind backends[] = {BackendKind::Cve2026_43499, BackendKind::Cve2026_64560,
+                                    BackendKind::Cve2026_98260};
     const MiddlewareKind middlewares[] = {MiddlewareKind::TcpZerocopy, MiddlewareKind::SelectStack,
-                                          MiddlewareKind::MulticastWaiter, MiddlewareKind::Auto};
+                                          MiddlewareKind::MulticastWaiter,
+                                          MiddlewareKind::PosixTimerUaf,
+                                          MiddlewareKind::Auto};
     int32_t catalogued = 0;
     for (FrontendKind f : frontends) {
         for (BackendKind b : backends) {
@@ -57,7 +62,7 @@ int32_t main(void) {
             }
         }
     }
-    assert(catalogued == 3);
+    assert(catalogued == 4);
     assert(runtime::combination_supported(
         {FrontendKind::RootChild, BackendKind::Cve2026_43499, MiddlewareKind::TcpZerocopy}));
     assert(runtime::combination_supported(
@@ -70,6 +75,15 @@ int32_t main(void) {
         {FrontendKind::UmhForward, BackendKind::Cve2026_43499, MiddlewareKind::TcpZerocopy}));
     assert(!runtime::combination_supported(
         {FrontendKind::RootChild, BackendKind::Cve2026_64560, MiddlewareKind::TcpZerocopy}));
+    assert(runtime::combination_supported(
+        {FrontendKind::RootChild, BackendKind::Cve2026_98260,
+         MiddlewareKind::PosixTimerUaf}));
+    assert(!runtime::combination_supported(
+        {FrontendKind::RootChild, BackendKind::Cve2026_98260,
+         MiddlewareKind::SelectStack}));
+    assert(!runtime::combination_supported(
+        {FrontendKind::RootChild, BackendKind::Cve2026_43499,
+         MiddlewareKind::PosixTimerUaf}));
 
     /* dispatch_target() is the exact value the orchestrator switch enumerates;
      * it must agree with the catalogue for every triple (P2 review), so the
@@ -95,6 +109,10 @@ int32_t main(void) {
                {FrontendKind::RootChild, BackendKind::Cve2026_43499,
                 MiddlewareKind::MulticastWaiter}) ==
            runtime::DispatchTarget::RootChild_Cve43499_MulticastWaiter);
+    assert(runtime::dispatch_target(
+               {FrontendKind::RootChild, BackendKind::Cve2026_98260,
+                MiddlewareKind::PosixTimerUaf}) ==
+           runtime::DispatchTarget::RootChild_Cve98260_PosixTimer);
     assert(runtime::dispatch_target(
                {FrontendKind::RootChild, BackendKind::Cve2026_43499,
                 MiddlewareKind::Auto}) == runtime::DispatchTarget::None);
@@ -132,6 +150,7 @@ int32_t main(void) {
     /* Names are stable for diagnostics. */
     assert(runtime::frontend_name(FrontendKind::RootChild) == "root_child");
     assert(runtime::backend_name(BackendKind::Cve2026_43499) == "cve_2026_43499");
+    assert(runtime::backend_name(BackendKind::Cve2026_98260) == "cve_2026_98260");
     assert(runtime::middleware_name(MiddlewareKind::MulticastWaiter) == "multicast_waiter");
     assert(runtime::middleware_name(MiddlewareKind::Auto) == "auto");
 

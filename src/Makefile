@@ -17,7 +17,10 @@ else
   NDK_CXX := $(NDK_ROOT)/toolchains/llvm/prebuilt/$(PREBUILT)/bin/aarch64-linux-android$(API)-clang++
 endif
 
-C_SRCS :=
+C_SRCS := \
+  core/route/posix_timer/posix_timer_trace.c \
+  core/route/posix_timer/posix_timer_spray.c \
+  core/route/posix_timer/posix_timer_cred.c
 
 CXX_SRCS := \
   core/main.cpp \
@@ -32,6 +35,7 @@ CXX_SRCS := \
   core/route/tcp_zerocopy_route.cpp \
   core/route/select_stack_route.cpp \
   core/route/multicast_waiter_route.cpp \
+  core/route/posix_timer_route.cpp \
   core/memory/payload_builder.cpp \
   core/session/runtime_config.cpp \
   core/profile/binary.cpp \
@@ -39,6 +43,8 @@ CXX_SRCS := \
   core/session/exploit_session.cpp \
   core/session/root_child_frontend.cpp \
   core/session/backend/cve_2026_43499_backend.cpp \
+  core/session/backend/cve_2026_98260_backend.cpp \
+  core/session/manager_handoff.cpp \
   core/session/handoff_probe.cpp \
   core/session/victim_process.cpp \
   core/session/victim_context.cpp \
@@ -54,7 +60,8 @@ CXX_OBJS := $(patsubst %.cpp,$(NATIVE_BUILD_DIR)/%.o,$(CXX_SRCS))
 OBJS := $(C_OBJS) $(CXX_OBJS)
 
 # Native interface and target headers also trigger a rebuild.
-HDRS := $(wildcard core/*.h core/*.hpp core/*/*.h core/*/*.hpp)
+HDRS := $(wildcard core/*.h core/*.hpp core/*/*.h core/*/*.hpp) \
+  core/route/posix_timer/posix_timer_internal.h
 
 # Device offsets are selected at runtime from uname -r.
 TARGET_CONFIG ?= kernel/target.h

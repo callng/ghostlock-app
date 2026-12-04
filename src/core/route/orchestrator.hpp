@@ -5,6 +5,7 @@
 #include "route/pipeline.hpp"
 #include "route/route_policy.hpp"
 #include "session/backend/cve_2026_43499_backend.hpp"
+#include "session/backend/cve_2026_98260_backend.hpp"
 #include "session/exploit_session.hpp"
 #include "session/root_child_frontend.hpp"
 
@@ -32,6 +33,14 @@ namespace lsprivilege::runtime {
                                    session::backend::Cve2026_43499Policy,
                                    route::TcpPolicy>;
                 static_assert(P::target == DispatchTarget::RootChild_Cve43499_TcpZerocopy,
+                              "dispatch case must match the pipeline's target");
+                return P::run(exploit_session, decoded, debug_dir, force_attack);
+            }
+            case DispatchTarget::RootChild_Cve98260_PosixTimer: {
+                using P = Pipeline<session::frontend::RootChildPolicy,
+                                   session::backend::Cve2026_98260Policy,
+                                   route::PosixTimerPolicy>;
+                static_assert(P::target == DispatchTarget::RootChild_Cve98260_PosixTimer,
                               "dispatch case must match the pipeline's target");
                 return P::run(exploit_session, decoded, debug_dir, force_attack);
             }

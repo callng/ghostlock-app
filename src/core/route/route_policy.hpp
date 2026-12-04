@@ -23,6 +23,8 @@ namespace lsprivilege::route {
 
     RouteStatus do_kernel5_fake_lock_route(const memory::WriteRequest *request);
 
+    RouteStatus do_posix_timer_write_route(const memory::WriteRequest *request);
+
     using RouteKind = lsprivilege::profile::RouteKind;
 
     /* Native middleware catalog (Batch 3): each policy is one selectable
@@ -139,41 +141,74 @@ namespace lsprivilege::route {
             { P::w2_fast_repair_activate(exploit_session) } -> std::same_as<bool>;
         };
 
+    /* The tick-timer write is a route, but it is not part of the PI-window
+     * dispatch set: 43499 only instantiates PiRoutePolicyList, while the full
+     * registry below includes this policy for generic consumers and tests. */
+    struct PosixTimerPolicy : RoutePolicyDefaults {
+        static constexpr RouteKind kind = RouteKind::PosixTimerUaf;
+
+        static bool supported(const profile::TargetProfile &profile) noexcept {
+            return profile.supports(kind);
+        }
+
+        static RouteStatus run(const memory::WriteRequest *request) {
+            return do_posix_timer_write_route(request);
+        }
+    };
+
     static_assert(MiddlewarePolicy<SelectPolicy>);
     static_assert(MiddlewarePolicy<TcpPolicy>);
     static_assert(MiddlewarePolicy<MulticastPolicy>);
+    static_assert(MiddlewarePolicy<PosixTimerPolicy>);
 
-    /* The single registry. Appending a policy here wires every generic loop
-     * below (variant, selection, fallback lookup, capabilities). */
-    using RoutePolicyList = std::tuple<SelectPolicy, TcpPolicy, MulticastPolicy>;
+    /* Canonical registry: every route lives here so generic consumers and
+     * agreement tests see the complete catalogue. The PI attack window uses the
+     * explicit subset below; instantiating a non-PI route there changes the
+     * race functions' LTO shape and fails cmp_disasm. */
+    using RoutePolicyList =
+            std::tuple<SelectPolicy, TcpPolicy, MulticastPolicy, PosixTimerPolicy>;
+    using PiRoutePolicyList = std::tuple<SelectPolicy, TcpPolicy, MulticastPolicy>;
+
+    template<class... Ps>
+    using PolicyVariant = std::variant<Ps...>;
 
     template<class T>
     struct variant_of;
     template<class... Ps>
     struct variant_of<std::tuple<Ps...>> {
-        using type = std::variant<Ps...>;
+        using type = PolicyVariant<Ps...>;
     };
+
+    template<class Policies, class Fn>
+    constexpr void for_each_policy(Fn &&fn);
 
     template<class Fn, class... Ps>
     constexpr void for_each_policy(Fn &&fn, std::tuple<Ps...> *) {
         (fn.template operator()<Ps>(), ...);
     }
 
-    template<class Fn>
+    template<class Policies, class Fn>
     constexpr void for_each_policy(Fn &&fn) {
-        for_each_policy(std::forward<Fn>(fn),
-                        static_cast<RoutePolicyList *>(nullptr));
+        for_each_policy(std::forward<Fn>(fn), static_cast<Policies *>(nullptr));
     }
 
-    /* Derived from RoutePolicyList, so a new route touches one list only. */
-    using RoutePolicyVariant = typename variant_of<RoutePolicyList>::type;
+    /* PI-window default: keep 43499's instantiations isolated from new routes. */
+    template<class Fn>
+    constexpr void for_each_policy(Fn &&fn) {
+        for_each_policy<PiRoutePolicyList>(std::forward<Fn>(fn));
+    }
 
-    /* Single route->policy mapping; for_each_policy keeps it automatic when the
-     * registry grows. */
-    [[nodiscard]] inline RoutePolicyVariant make_route_policy(
+    template<class Policies = PiRoutePolicyList>
+    using RouteVariant = typename variant_of<Policies>::type;
+
+    using RoutePolicyVariant = RouteVariant<PiRoutePolicyList>;
+
+    /* Single route->policy mapping; the policy set is the only axis. */
+    template<class Policies = PiRoutePolicyList>
+    [[nodiscard]] inline RouteVariant<Policies> make_route_policy(
         const profile::TargetProfile &profile) noexcept {
-        RoutePolicyVariant selected = SelectPolicy{};
-        for_each_policy([&]<class P>() {
+        RouteVariant<Policies> selected = SelectPolicy{};
+        for_each_policy<Policies>([&]<class P>() {
             if (P::supported(profile)) selected = P{};
         });
         return selected;
@@ -182,20 +217,20 @@ namespace lsprivilege::route {
     /* Visit the resolved policy so a call site can branch on compile-time
      * capabilities with `if constexpr` instead of on the route kind. Used by
      * the stage hooks, which run outside the PI window. */
-    template<class Fn>
+    template<class Policies = PiRoutePolicyList, class Fn>
     constexpr decltype(auto) with_route_policy(
         const profile::TargetProfile &profile, Fn &&fn) {
-        return std::visit(std::forward<Fn>(fn), make_route_policy(profile));
+        return std::visit(std::forward<Fn>(fn), make_route_policy<Policies>(profile));
     }
 
     /* Read one compile-time capability of the resolved policy using a direct
      * compare/branch chain (no std::visit), safe for the PI window where an
      * indirect dispatch must not enter (route_lifecycle.hpp). */
-    template<class Projection>
+    template<class Policies = PiRoutePolicyList, class Projection>
     bool route_capability(const profile::TargetProfile &profile,
                           Projection projection) noexcept {
         bool result = false;
-        for_each_policy([&]<class P>() {
+        for_each_policy<Policies>([&]<class P>() {
             if (!result && P::supported(profile)) result = projection(P{});
         });
         return result;
@@ -209,11 +244,12 @@ namespace lsprivilege::route {
         return true;
     }
 
+    template<class Policies = PiRoutePolicyList>
     [[nodiscard]] inline RouteStatus run_policy_by_kind(
         RouteKind kind, const memory::WriteRequest *request) {
         RouteStatus status{.code = ROUTE_UNSUPPORTED};
         bool matched = false;
-        for_each_policy([&]<class P>() {
+        for_each_policy<Policies>([&]<class P>() {
             if (!matched) matched = run_policy_matching<P>(status, kind, request);
         });
         return status;
@@ -224,7 +260,7 @@ namespace lsprivilege::route {
         bool fallback_used = false;
     };
 
-    template<RoutePolicy Policy>
+    template<class Policies, RoutePolicy Policy>
     RouteRunResult run_route_policy(const profile::TargetProfile &profile,
                                     const memory::WriteRequest *request,
                                     int32_t allow_fallback) {
@@ -239,7 +275,8 @@ namespace lsprivilege::route {
                 result.status.can_fallback()) {
                 const RouteKind fallback = profile.fallback_route();
                 if (fallback != RouteKind::Auto && fallback != Policy::kind) {
-                    const RouteStatus next = run_policy_by_kind(fallback, request);
+                    const RouteStatus next =
+                            run_policy_by_kind<Policies>(fallback, request);
                     if (next.code != ROUTE_UNSUPPORTED) {
                         result.status = next;
                         result.fallback_used = true;
@@ -252,14 +289,15 @@ namespace lsprivilege::route {
 
     /* Select and run the resolved policy with a direct dispatch chain (no
      * std::visit), for the PI-window caller. */
+    template<class Policies = PiRoutePolicyList>
     [[nodiscard]] inline RouteRunResult run_route(
         const profile::TargetProfile &profile,
         const memory::WriteRequest *request, int32_t allow_fallback) {
         RouteRunResult result{};
         bool handled = false;
-        for_each_policy([&]<class P>() {
+        for_each_policy<Policies>([&]<class P>() {
             if (!handled && P::supported(profile)) {
-                result = run_route_policy<P>(profile, request, allow_fallback);
+                result = run_route_policy<Policies, P>(profile, request, allow_fallback);
                 handled = true;
             }
         });
@@ -268,9 +306,10 @@ namespace lsprivilege::route {
     }
 
     /* True when the resolved policy needs the post-race ghost disarm. */
+    template<class Policies = PiRoutePolicyList>
     [[nodiscard]] inline bool route_needs_ghost_disarm(
         const profile::TargetProfile &profile) noexcept {
-        return route_capability(profile, [](auto policy) {
+        return route_capability<Policies>(profile, [](auto policy) {
             return std::decay_t<decltype(policy)>::multicast;
         });
     }

@@ -97,6 +97,7 @@ Sorted by kernel version (major.minor.patch), ascending. Rows with the same vers
 | `6.6.118-android15-8-o-ga031df45165f-4k`               | OPPO A78 5G                                                      |
 | `6.6.118-android15-8-o-g178752722809-4k`               | OPPO A78 5G                                                      |
 | `6.6.127-android15-8-gb947b5758b2a-ab15580855-4k`      | Motorola Edge 40                                                 |
+| `6.6.127-android15-8-gf0987337fa35-ab15756704-4k`      | Nothing Phone (3) (A024) · Shizuku recommended                   |
 | `6.12.23-android16-5-g16e473de48a3-abogki462654244-4k` | REDMI K90 Pro Max                                                |
 | `6.12.23-android16-5-g75e9b1c7ae7c-abogki463945075-4k` | Xiaomi 17 / 17 Pro / 17 Pro Max / 17 Ultra                       |
 | `6.12.23-android16-5-g82efd98459a2-ab14457512-4k`      | OPPO Find X9 / Find X9 Pro                                       |

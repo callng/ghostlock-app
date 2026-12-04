@@ -667,6 +667,9 @@ class AndroidLSPrivilegeRepository(context: Context) : LSPrivilegeRepository {
             if (!debugDir.isNullOrEmpty()) {
                 argv += listOf("--dump-kernel-log", debugDir)
             }
+            selectedManagerPackage()?.takeIf { it.isNotEmpty() }?.let {
+                argv += listOf("--manager-package", it)
+            }
             val command = ProcessBuilder(argv)
                 .directory(workDir)
                 .redirectErrorStream(true)
@@ -697,6 +700,9 @@ class AndroidLSPrivilegeRepository(context: Context) : LSPrivilegeRepository {
                     tailer.join(1000)
                     tailKsuLog(nativeLog, nativeOffset, onLog)
                     tailKsuLog(ksuLog, ksuOffset, ksuSink)
+                    if (!RunArtifacts.cleanupHome(workDir)) {
+                        onLog("<k> warning: cannot remove run artifacts in ${workDir.absolutePath}")
+                    }
                 }
             }
         } catch (error: CancellationException) {

@@ -188,6 +188,21 @@ namespace lsprivilege::binary_profile {
             OPT("lock_offset", geometry.mcast_lock_offset),
         };
 
+        constexpr Field kRoutePosixTimer[] = {
+            OPT("timer_create_low", geometry.ptimer_create_low),
+            OPT("timer_site_offset", geometry.ptimer_timer_site_offset),
+            OPT("timer_alloc_size", geometry.ptimer_alloc_size),
+            OPT("cred_req_size", geometry.ptimer_cred_req_size),
+            OPT("cred_alloc_size", geometry.ptimer_cred_alloc_size),
+            OPT("task_alloc_size", geometry.ptimer_task_alloc_size),
+            OPT("copy_process_low", geometry.ptimer_copy_process_low),
+            OPT("panic_on_warn", geometry.ptimer_panic_on_warn),
+            OPT("root_user", geometry.ptimer_root_user),
+            OPT("init_user_ns", geometry.ptimer_init_user_ns),
+            OPT("init_ucounts", geometry.ptimer_init_ucounts),
+            OPT("init_groups", geometry.ptimer_init_groups),
+        };
+
         struct Section {
             std::string_view name;
             const Field *fields;
@@ -209,6 +224,7 @@ namespace lsprivilege::binary_profile {
             {"route.tcp_zerocopy", kRouteTcp, std::size(kRouteTcp)},
             {"route.select_stack", kRouteSelect, std::size(kRouteSelect)},
             {"route.multicast_waiter", kRouteMulticast, std::size(kRouteMulticast)},
+            {"route.posix_timer_uaf", kRoutePosixTimer, std::size(kRoutePosixTimer)},
         };
 #undef PLAIN
 #undef OPT
@@ -223,6 +239,8 @@ namespace lsprivilege::binary_profile {
                     return "route.select_stack";
                 case profile::kRouteMulticastWaiter:
                     return "route.multicast_waiter";
+                case profile::kRoutePosixTimerUaf:
+                    return "route.posix_timer_uaf";
                 default:
                     return {};
             }
@@ -277,7 +295,8 @@ namespace lsprivilege::binary_profile {
              * is rejected instead of being inferred. */
             if (out->route != profile::kRouteTcpZerocopy &&
                 out->route != profile::kRouteSelectStack &&
-                out->route != profile::kRouteMulticastWaiter) {
+                out->route != profile::kRouteMulticastWaiter &&
+                out->route != profile::kRoutePosixTimerUaf) {
                 return -1;
             }
 

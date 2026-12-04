@@ -17,8 +17,11 @@ import org.junit.Test
 class NativeProfileDocumentTest {
     private val release = "6.1.0-layout-test"
 
-    private fun doc(route: String?, values: Map<String, Long> = emptyMap()) =
-        NativeProfileDocument.from(release, route, null) { values[it] }
+    private fun doc(
+        route: String?,
+        values: Map<String, Long> = emptyMap(),
+        backend: String? = null,
+    ) = NativeProfileDocument.from(release, route, null, backend) { values[it] }
 
     private fun readU16(bytes: ByteArray, offset: Int): Int =
         (bytes[offset].toInt() and 0xff) or ((bytes[offset + 1].toInt() and 0xff) shl 8)
@@ -76,6 +79,43 @@ class NativeProfileDocumentTest {
         assertEquals(2, readU16(bytes, 10)) // select_stack
         assertEquals(release.length, releaseLength(bytes))
         assertEquals(release, String(bytes, 16, releaseLength(bytes), Charsets.UTF_8))
+    }
+
+    @Test
+    fun `known backend ids survive binary round trips`() {
+        for (backend in listOf(1u, 2u, 3u)) {
+            val original = doc("select_stack").copy(backendKind = backend)
+            val bytes = original.toBinary()
+            assertEquals(backend.toInt(), readU16(bytes, 8))
+            assertEquals(original, NativeProfileDocument.fromBinary(bytes))
+        }
+    }
+
+    @Test
+    fun `posix timer fields and backend 3 round trip in the existing header layout`() {
+        val fields = linkedMapOf(
+            "timer_create_low" to -1L,
+            "timer_alloc_size" to 0L,
+            "cred_alloc_size" to 0xFFFFFFFFL,
+            "task_alloc_size" to 4096L,
+            "copy_process_low" to Long.MIN_VALUE,
+            "panic_on_warn" to 0L,
+            "root_user" to 0x1000L,
+            "init_user_ns" to 0x2000L,
+            "init_ucounts" to 0x3000L,
+            "init_groups" to 0x4000L,
+        )
+        val original = doc(
+            "posix_timer_uaf",
+            fields.mapKeys { "route.posix_timer_uaf.${it.key}" },
+            backend = "cve_2026_98260",
+        )
+        val bytes = original.toBinary()
+        assertEquals(3, readU16(bytes, 8))
+        assertEquals(4, readU16(bytes, 10))
+        assertEquals(release, String(bytes, 16, releaseLength(bytes), Charsets.UTF_8))
+        assertEquals(fields.toList(), entriesOf(bytes, "route.posix_timer_uaf"))
+        assertEquals(original, NativeProfileDocument.fromBinary(bytes))
     }
 
     @Test
@@ -145,6 +185,25 @@ class NativeProfileDocumentTest {
     }
 
     @Test
+    fun `absent posix timer fields do not emit a route section`() {
+        val original = doc("posix_timer_uaf")
+        assertTrue(sections(original.toBinary()).none { it.name.startsWith("route.") })
+        assertEquals(original, NativeProfileDocument.fromBinary(original.toBinary()))
+    }
+
+    @Test
+    fun `decoder rejects posix timer allocation sizes above UInt max`() {
+        for (key in listOf("timer_alloc_size", "cred_alloc_size", "task_alloc_size")) {
+            val bytes = doc("posix_timer_uaf", mapOf("route.posix_timer_uaf.$key" to 0L)).toBinary()
+            val marker = key.toByteArray(Charsets.UTF_8)
+            val at = bytes.lastIndexOfSubsequence(marker)
+            assertTrue(at > 0)
+            bytes[at + marker.size + 4] = 1 // u64 value becomes UInt.MAX_VALUE + 1
+            assertNull(NativeProfileDocument.fromBinary(bytes))
+        }
+    }
+
+    @Test
     fun `signed values keep their two's complement bits`() {
         val bytes = doc("select_stack", mapOf("pselect_waiter_shift" to -2L)).toBinary()
         assertEquals(-2L, entriesOf(bytes, "route.select_stack").toMap()["waiter_shift"]!!)
@@ -209,6 +268,16 @@ class NativeProfileDocumentTest {
         val bytes = doc("select_stack").toBinary()
         val badRoute = bytes.copyOf().also { it[10] = 99 }
         assertNull(NativeProfileDocument.fromBinary(badRoute))
+    }
+
+    @Test
+    fun `decoder rejects unknown backend ids`() {
+        for (backend in listOf(0, 4, 0xffff)) {
+            val bytes = doc("select_stack").toBinary()
+            bytes[8] = backend.toByte()
+            bytes[9] = (backend shr 8).toByte()
+            assertNull(NativeProfileDocument.fromBinary(bytes))
+        }
     }
 
     @Test

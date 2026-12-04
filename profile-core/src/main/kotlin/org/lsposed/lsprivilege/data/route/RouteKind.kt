@@ -16,6 +16,7 @@ enum class RouteKind(
     MULTICAST_WAITER(3u, "multicast_waiter", MulticastConfig.EMPTY, { value ->
         MulticastConfig.from(value)
     }),
+    POSIX_TIMER(4u, "posix_timer_uaf", PosixTimerConfig.EMPTY, { value -> PosixTimerConfig.from(value) }),
     ;
 
     fun emptyConfig(): RouteConfig = empty

@@ -93,6 +93,7 @@ offset { init_task = 34464384, init_cred = 34538824 }
 | `release` | string | Must match the device's `uname -r` exactly (case and suffix). Template files never participate in matching |
 | `schema_version` | int | Always `1` |
 | `kernel_major` | int | `5` or `6`; used for address resolution and sanity checks, not route selection |
+| `backend` | string | Optional backend selection: `cve_2026_43499` when omitted, or `cve_2026_98260` paired with `route.posix_timer_uaf`. Unknown tokens are rejected |
 | `route` | object | Explicit route parent with exactly one branch; see section 3 |
 | `fallback` | object | Fallback declaration (`to` plus an optional `route` branch); see section 3 |
 | geometry | object/int | Grouped by namespace: `task_struct` / `cred` / `offset` / `kernelsnitch`. Include every field of the active route and the shared geometry; use explicit `null` for unavailable values, never `0` as a placeholder. Omit unused route branches except a declared fallback |
@@ -108,6 +109,7 @@ branch**:
 route { tcp_zerocopy { compact_waiter = 1 } }
 route { select_stack { waiter_shift = -2 } }
 route { multicast_waiter { waiter_off = 96, buffer_size = 264 } }
+route { posix_timer_uaf { timer_create_low = 0x195bac, timer_alloc_size = 0x108 } }
 ```
 
 - Each route needs only its own branch. Write no other branch and never leave
@@ -128,14 +130,15 @@ route { multicast_waiter { waiter_off = 96, buffer_size = 264 } }
 
 ### Required-field matrix
 
-| Field group | tcp_zerocopy | select_stack | multicast_waiter |
-|---|:---:|:---:|:---:|
-| `offset.init_task` / `offset.init_cred` / `offset.root_task_group` / `offset.selinux_enforcing` | required | required | required |
-| `task_struct.prio` / `task_struct.pi_lock` / `task_struct.pi_waiters` / `task_struct.pi_blocked_on` / `task_struct.cred` / `task_struct.seccomp` | required | required | required |
-| `kernel_major` ∈ {5,6}, `cred.copy_size`, `cred.caps_count`, and the credential-template bounds | required | required | required |
-| `route.tcp_zerocopy.compact_waiter` / `route.multicast_waiter.compact_waiter` | required | | required |
-| `route.select_stack.waiter_shift` | | required (0 is valid) | |
-| `route.multicast_waiter.waiter_off` (>0), `route.multicast_waiter.buffer_size`, `route.multicast_waiter.task_offset`, `route.multicast_waiter.lock_offset`, `offset.empty_zero_page`, `kernelsnitch.mm_struct_sz`, `cred.ref_count` (>0) | | | required |
+| Field group | tcp_zerocopy | select_stack | multicast_waiter | posix_timer_uaf |
+|---|:---:|:---:|:---:|:---:|
+| `offset.init_task` / `offset.init_cred` / `offset.root_task_group` / `offset.selinux_enforcing` | required | required | required | required |
+| `task_struct.prio` / `task_struct.pi_lock` / `task_struct.pi_waiters` / `task_struct.pi_blocked_on` / `task_struct.cred` / `task_struct.seccomp` | required | required | required | required |
+| `kernel_major` ∈ {5,6}, `cred.copy_size`, `cred.caps_count`, and the credential-template bounds | required | required | required | required |
+| `route.tcp_zerocopy.compact_waiter` / `route.multicast_waiter.compact_waiter` | required | | required | |
+| `route.select_stack.waiter_shift` | | required (0 is valid) | | |
+| `route.multicast_waiter.waiter_off` (>0), `route.multicast_waiter.buffer_size`, `route.multicast_waiter.task_offset`, `route.multicast_waiter.lock_offset`, `offset.empty_zero_page`, `kernelsnitch.mm_struct_sz`, `cred.ref_count` (>0) | | | required | |
+| `route.posix_timer_uaf.timer_create_low`, `.timer_site_offset`, `.timer_alloc_size`, `.cred_req_size`, `.cred_alloc_size`, `.task_alloc_size`, `.copy_process_low`, `.panic_on_warn`, `.root_user`, `.init_user_ns`, `.init_ucounts`, `.init_groups` | | | | required |
 
 Credential-template bounds (general): `cred.usage_offset + 4 ≤ cred.copy_size`;
 `cred.caps_offset + cred.caps_count × 8 ≤ cred.copy_size`; `cred.ref_count ≤ 4`;
@@ -205,7 +208,24 @@ addresses into runtime addresses.
 | `route.multicast_waiter.task_offset` / `route.multicast_waiter.lock_offset` | Task / lock field offsets in the buffer |
 | `offset.empty_zero_page` | `empty_zero_page` offset |
 
-### 4.6 KernelSnitch values (`kernelsnitch`)
+### 4.6 posix_timer_uaf route fields (`route.posix_timer_uaf`)
+
+The CVE-2026-98260 route performs one 8-byte kernel write per trigger. These
+values are per-build facts; the extractor does not derive them yet.
+
+| Field | Meaning |
+|---|---|
+| `timer_create_low` | Low 21 bits of the static `do_timer_create` call site used to match the trace event |
+| `timer_site_offset` | Image-relative offset of that call site; used to derive the KASLR slide |
+| `timer_alloc_size` | `posix_timer` slab allocation size |
+| `cred_req_size` | `cred_jar` request size |
+| `cred_alloc_size` | `cred_jar` allocation size |
+| `task_alloc_size` | `task_struct` allocation size |
+| `copy_process_low` | Low bits of the `copy_process` call site used by the task leak |
+| `panic_on_warn` | Image-relative `panic_on_warn` symbol offset |
+| `root_user` / `init_user_ns` / `init_ucounts` / `init_groups` | Image-relative symbol offsets referenced by the fake credential |
+
+### 4.7 KernelSnitch values (`kernelsnitch`)
 
 Shared by every route (KernelSnitch drives the `mm_struct` leak search):
 
@@ -306,7 +326,9 @@ version-bound and there is no legacy decode.
   values are raw u64 bit patterns (signed values use two's complement) and are never
   clamped, only the active route's `route.*` section is written or accepted, unknown
   sections/keys are ignored and duplicate keys are last-wins. `middleware` carries the
-  route. The authoritative section/key tables are `profile/binary.cpp` (`kSections`);
+  route; `backend` carries the vulnerability primitive (1 = `cve_2026_43499`,
+  2 = `cve_2026_64560`, 3 = `cve_2026_98260`). The authoritative section/key tables
+  are `profile/binary.cpp` (`kSections`);
   the Kotlin object sections in `NativeProfile.kt` must follow them exactly.
 - App invocation: direct and Shizuku both pass the profile on **stdin** with
   `--lsprivilege-app-call`. The app does not write `active-profile.bin`.

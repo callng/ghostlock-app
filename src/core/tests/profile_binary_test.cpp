@@ -270,10 +270,33 @@ int32_t main(void) {
             doc[5] = static_cast<char>(version >> 8);
             assert(parse_doc(doc, &parsed, release, sizeof(release)) == -1);
         }
-        for (int route : {0, 4, 99}) {
+        for (int route : {0, 99}) {
             const std::string doc = build_doc(static_cast<uint8_t>(route), "r", {});
             assert(parse_doc(doc, &parsed, release, sizeof(release)) == -1);
         }
+
+        /* The posix_timer_uaf route decodes its own section. */
+        const std::string ptimer = build_doc(
+            lsprivilege::profile::kRoutePosixTimerUaf, "ptimer",
+            {{"route.posix_timer_uaf",
+              {{"timer_create_low", 0x195bac}, {"timer_alloc_size", 0x108},
+               {"cred_alloc_size", 0xc0}, {"panic_on_warn", 0x212ac0c}}}});
+        assert(parse_doc(ptimer, &parsed, release, sizeof(release)) == 0);
+        assert(parsed.route == lsprivilege::profile::kRoutePosixTimerUaf);
+        assert(parsed.geometry.ptimer_create_low.value_or(0) == 0x195bac);
+        assert(parsed.geometry.ptimer_alloc_size.value_or(0) == 0x108);
+        assert(parsed.geometry.ptimer_cred_alloc_size.value_or(0) == 0xc0);
+        assert(parsed.geometry.ptimer_panic_on_warn.value_or(0) == 0x212ac0c);
+        assert(!parsed.geometry.ptimer_root_user.has_value());
+
+        /* cve_2026_98260 is a known backend id: it decodes and is rejected
+         * only by component selection. */
+        assert(parse_doc(build_doc(lsprivilege::profile::kRoutePosixTimerUaf, "b3", {},
+                                   binary_profile::kFrontendRootChild,
+                                   binary_profile::kBackendCve202698260),
+                         &parsed, release, sizeof(release)) == 0);
+
+        /* Unknown backend ids still fail at decode time. */
         assert(parse_doc(build_doc(lsprivilege::profile::kRouteSelectStack, "f", {}, 9,
                                    binary_profile::kBackendCve202643499),
                          &parsed, release, sizeof(release)) == -1);

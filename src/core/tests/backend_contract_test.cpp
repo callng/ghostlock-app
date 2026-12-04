@@ -6,6 +6,7 @@
 #include "route/route_policy.hpp"
 #include "session/backend/cve_2026_43499_backend.hpp"
 #include "session/backend/cve_2026_64560_backend.hpp"
+#include "session/backend/cve_2026_98260_backend.hpp"
 #include "session/root_child_frontend.hpp"
 
 #include <cassert>
@@ -20,6 +21,7 @@ int32_t main(void) {
     /* Identity: both declared backends carry a stable id. */
     static_assert(BackendIdentity<runtime::backend::Cve2026_43499>);
     static_assert(BackendIdentity<runtime::backend::Cve2026_64560>);
+    static_assert(BackendIdentity<runtime::backend::Cve2026_98260>);
 
     /* Execution: the available backend provides steps for every catalogued
      * middleware; the placeholder provides none. */
@@ -29,12 +31,16 @@ int32_t main(void) {
     static_assert(!BackendExecution<session::backend::Cve2026_64560Policy, route::SelectPolicy>);
     static_assert(!BackendExecution<session::backend::Cve2026_64560Policy, route::TcpPolicy>);
     static_assert(!BackendExecution<session::backend::Cve2026_64560Policy, route::MulticastPolicy>);
+    static_assert(BackendExecution<session::backend::Cve2026_98260Policy,
+                                    route::PosixTimerPolicy>);
 
     /* Identity and execution policy name the same backend. */
     static_assert(session::backend::Cve2026_43499Policy::kind ==
                   runtime::backend::Cve2026_43499::kind);
     static_assert(session::backend::Cve2026_64560Policy::kind ==
                   runtime::backend::Cve2026_64560::kind);
+    static_assert(session::backend::Cve2026_98260Policy::kind ==
+                  runtime::backend::Cve2026_98260::kind);
 
     /* Pipeline is the composition entry: it enforces the backend execution
      * contract and wires the middleware policy to its dispatch target. */
@@ -55,6 +61,12 @@ int32_t main(void) {
                   runtime::DispatchTarget::RootChild_Cve43499_TcpZerocopy);
     static_assert(MulticastPipeline::target ==
                   runtime::DispatchTarget::RootChild_Cve43499_MulticastWaiter);
+    using PosixTimerPipeline = runtime::Pipeline<session::frontend::RootChildPolicy,
+                                                 session::backend::Cve2026_98260Policy,
+                                                 route::PosixTimerPolicy>;
+    static_assert(PosixTimerPipeline::catalogued);
+    static_assert(PosixTimerPipeline::target ==
+                  runtime::DispatchTarget::RootChild_Cve98260_PosixTimer);
 
     /* The frontend contract is symmetric with the backend one: identity plus
      * the terminal step for an available frontend. */
@@ -70,7 +82,7 @@ int32_t main(void) {
         known++;
         assert(runtime::backend_name(B::kind) != "");
     });
-    assert(known == 2);
+    assert(known == 3);
     int32_t frontends = 0;
     runtime::for_each_frontend([&]<class F>() {
         frontends++;

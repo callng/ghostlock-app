@@ -19,6 +19,7 @@ namespace lsprivilege::runtime {
     enum class BackendKind : std::uint8_t {
         Cve2026_43499 = 1,
         Cve2026_64560 = 2,
+        Cve2026_98260 = 3,
     };
 
     /* Middleware reuses the profile route enum: the three tactics are exactly
@@ -37,13 +38,15 @@ namespace lsprivilege::runtime {
     }
 
     [[nodiscard]] constexpr bool backend_available(BackendKind kind) noexcept {
-        return kind == BackendKind::Cve2026_43499;
+        return kind == BackendKind::Cve2026_43499 ||
+               kind == BackendKind::Cve2026_98260;
     }
 
     [[nodiscard]] constexpr bool middleware_available(MiddlewareKind kind) noexcept {
         return kind == MiddlewareKind::TcpZerocopy ||
                kind == MiddlewareKind::SelectStack ||
-               kind == MiddlewareKind::MulticastWaiter;
+               kind == MiddlewareKind::MulticastWaiter ||
+               kind == MiddlewareKind::PosixTimerUaf;
     }
 
     /* Per-id availability pre-check: the three ids are each selectable. This
@@ -63,9 +66,18 @@ namespace lsprivilege::runtime {
      * together; the host test asserts the two never diverge. */
     [[nodiscard]] constexpr bool combination_supported(
         const ComponentSelection &selection) noexcept {
-        return selection.frontend == FrontendKind::RootChild &&
-               selection.backend == BackendKind::Cve2026_43499 &&
-               middleware_available(selection.middleware);
+        if (selection.frontend != FrontendKind::RootChild) return false;
+        if (selection.backend == BackendKind::Cve2026_43499) {
+            return selection.middleware == MiddlewareKind::TcpZerocopy ||
+                   selection.middleware == MiddlewareKind::SelectStack ||
+                   selection.middleware == MiddlewareKind::MulticastWaiter;
+        }
+        if (selection.backend == BackendKind::Cve2026_98260) {
+            /* The tick-timer write primitive is the only middleware the
+             * 98260 backend can drive. */
+            return selection.middleware == MiddlewareKind::PosixTimerUaf;
+        }
+        return false;
     }
 
     /* Dispatch target for one catalogued combination. It names the FULL triple,
@@ -80,15 +92,19 @@ namespace lsprivilege::runtime {
         RootChild_Cve43499_SelectStack,
         RootChild_Cve43499_TcpZerocopy,
         RootChild_Cve43499_MulticastWaiter,
+        RootChild_Cve98260_PosixTimer,
     };
 
     [[nodiscard]] constexpr DispatchTarget dispatch_target_of(
         FrontendKind frontend, BackendKind backend,
         MiddlewareKind middleware) noexcept {
-        if (frontend != FrontendKind::RootChild ||
-            backend != BackendKind::Cve2026_43499) {
-            return DispatchTarget::None;
+        if (frontend != FrontendKind::RootChild) return DispatchTarget::None;
+        if (backend == BackendKind::Cve2026_98260) {
+            return middleware == MiddlewareKind::PosixTimerUaf
+                       ? DispatchTarget::RootChild_Cve98260_PosixTimer
+                       : DispatchTarget::None;
         }
+        if (backend != BackendKind::Cve2026_43499) return DispatchTarget::None;
         switch (middleware) {
             case MiddlewareKind::SelectStack:
                 return DispatchTarget::RootChild_Cve43499_SelectStack;
@@ -113,7 +129,12 @@ namespace lsprivilege::runtime {
     }
 
     [[nodiscard]] constexpr std::string_view backend_name(BackendKind kind) noexcept {
-        return kind == BackendKind::Cve2026_43499 ? "cve_2026_43499" : "cve_2026_64560";
+        switch (kind) {
+            case BackendKind::Cve2026_43499: return "cve_2026_43499";
+            case BackendKind::Cve2026_64560: return "cve_2026_64560";
+            case BackendKind::Cve2026_98260: return "cve_2026_98260";
+        }
+        return "unknown";
     }
 
     [[nodiscard]] constexpr std::string_view middleware_name(MiddlewareKind kind) noexcept {

@@ -81,6 +81,7 @@ static void runtime_config_init_paths(config::RuntimeConfig *config) {
      * escape ' so a quote in the path cannot break the script. */
     const char *ksud = getenv("LSPRIVILEGE_KSUD");
     if (ksud && ksud[0]) {
+        config->ksud_path_raw = ksud;
         std::string escaped;
         for (const char *p = ksud; *p; p++) {
             if (*p == '\'') escaped += "'\\''";

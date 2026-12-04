@@ -19,8 +19,15 @@ namespace lsprivilege::runtime::backend {
         static constexpr BackendKind kind = BackendKind::Cve2026_64560;
     };
 
+    /* CVE-2026-98260 (POSIX CPU timer UAF). Available for the
+     * posix_timer_uaf middleware only (see component_catalog). */
+    struct Cve2026_98260 final {
+        static constexpr BackendKind kind = BackendKind::Cve2026_98260;
+    };
+
     static_assert(backend_available(Cve2026_43499::kind));
     static_assert(!backend_available(Cve2026_64560::kind));
+    static_assert(backend_available(Cve2026_98260::kind));
 } // namespace lsprivilege::runtime::backend
 
 #endif

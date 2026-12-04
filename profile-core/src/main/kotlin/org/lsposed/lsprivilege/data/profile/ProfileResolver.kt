@@ -1,5 +1,6 @@
 package org.lsposed.lsprivilege.data.profile
 
+import org.lsposed.lsprivilege.data.component.BackendKind
 import org.lsposed.lsprivilege.data.getLongAt
 import org.lsposed.lsprivilege.data.route.RouteKind
 
@@ -11,7 +12,7 @@ import org.lsposed.lsprivilege.data.route.RouteKind
 object ProfileResolver {
     private val KnownTopLevel = setOf(
         "release", "schema_version", "kernel_major", "recommend_shizuku",
-        "route", "fallback", "kernelsnitch", "task_struct", "cred", "offset",
+        "backend", "route", "fallback", "kernelsnitch", "task_struct", "cred", "offset",
         "kernel_phys_load", "kernel_phys_offset", "execution",
     )
     private val RequiredTopLevel = setOf(
@@ -90,6 +91,11 @@ object ProfileResolver {
         }
         if (route == null || route !in RouteNames) {
             errors += ConfigError("route", "missing or unknown route")
+        }
+        if (profile.containsKey("backend") &&
+            BackendKind.entries.none { it.token == profile["backend"] }
+        ) {
+            errors += ConfigError("backend", "unknown backend token")
         }
         if (fallbackTo != null && fallbackTo != "none" && fallbackTo !in RouteNames) {
             errors += ConfigError("fallback.to", "unknown fallback route")

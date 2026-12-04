@@ -141,4 +141,19 @@ class ProfileRoundTripTest {
         assertNull(profile.fallback)
         assertArrayEquals(document("tcp_zerocopy", null, tcpValues).toBinary(), profile.toBinary())
     }
+
+    @Test
+    fun `fromValueMap forwards the selected backend and posix timer fields`() {
+        val profile = Profile.fromValueMap(
+            release = "6.1.0-test",
+            route = RouteKind.POSIX_TIMER,
+            fallbackTo = null,
+            backend = "cve_2026_98260",
+            value = { path -> if (path == "route.posix_timer_uaf.timer_alloc_size") 256L else null },
+        )!!
+        assertEquals(RouteKind.POSIX_TIMER, profile.route)
+        assertEquals(3u, profile.document.backendKind)
+        assertEquals(listOf("timer_alloc_size" to 256uL), profile.document.routeConfig.entries())
+        assertEquals(profile, Profile.fromBinary(profile.toBinary()))
+    }
 }

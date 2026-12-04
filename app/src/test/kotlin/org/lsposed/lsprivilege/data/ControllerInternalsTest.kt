@@ -88,6 +88,17 @@ class ControllerInternalsTest {
         }
 
     @Test
+    fun `resolved backend token reaches the native document`() =
+        withController("controller-backend-token") { controller ->
+            controller.replaceOverrides(release, valueMapOf("backend" to "cve_2026_98260"))
+            val config = controller.load(release, pair)
+            val document = requireNotNull(
+                NativeProfileDocument.fromBinary(requireNotNull(controller.nativeDocument(config))),
+            )
+            assertEquals(3u, document.backendKind)
+        }
+
+    @Test
     fun `switching routes prunes the previous branch from the override`() =
         withController("controller-tree-prune") { controller ->
             controller.updateRoute(release, pair, "multicast_waiter")

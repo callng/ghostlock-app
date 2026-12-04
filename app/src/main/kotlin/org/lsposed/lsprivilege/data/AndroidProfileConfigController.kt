@@ -7,6 +7,7 @@ import androidx.core.net.toUri
 import org.lsposed.lsprivilege.data.profile.CpuPairView
 import org.lsposed.lsprivilege.data.profile.ProfileMerger
 import org.lsposed.lsprivilege.data.profile.ProfileResolver
+import org.lsposed.lsprivilege.data.route.PosixTimerConfig
 import org.lsposed.lsprivilege.data.route.RouteKind
 import org.lsposed.lsprivilege.domain.model.CpuPair
 import org.lsposed.lsprivilege.domain.model.ExecutionFieldValue
@@ -157,6 +158,18 @@ internal class AndroidProfileConfigController(
                     shift < Int.MIN_VALUE.toLong() || shift > Int.MAX_VALUE.toLong()
                 ) {
                     invalid += "$routePrefix.waiter_shift"
+                }
+            }
+
+            "posix_timer_uaf" -> {
+                for (field in PosixTimerConfig.Fields) {
+                    val path = "$routePrefix.${field.name}"
+                    val current = value(path)
+                    if (current == null || current < 0L ||
+                        (!field.wide && (current == 0L || current > UInt.MAX_VALUE.toLong()))
+                    ) {
+                        invalid += path
+                    }
                 }
             }
 
@@ -514,6 +527,7 @@ internal class AndroidProfileConfigController(
             release = release,
             route = RouteKind.fromToken(route),
             fallbackTo = RouteKind.fromToken(fallbackTo),
+            backend = profile["backend"] as? String,
         ) { path -> ProfileResolver.nativeValue(profile, route, fallbackTo, path) }
     }
 
@@ -879,6 +893,7 @@ internal class AndroidProfileConfigController(
                 "waiter_off", "buffer_size", "task_offset", "lock_offset",
                 "compact_waiter",
             ),
+            "posix_timer_uaf" to PosixTimerConfig.Fields.map { it.name },
         )
         private val RouteMulticastFields = listOf(
             "buffer_size", "task_offset", "lock_offset",

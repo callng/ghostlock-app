@@ -45,6 +45,17 @@ class ProfileResolverTest {
     }
 
     @Test
+    fun `nativeValue reads posix timer fields from the route branch`() {
+        val profile = valueMapOf(
+            "route" to valueMapOf("posix_timer_uaf" to valueMapOf("timer_alloc_size" to 256)),
+        )
+        assertEquals(
+            256L,
+            ProfileResolver.nativeValue(profile, "posix_timer_uaf", "none", "route.posix_timer_uaf.timer_alloc_size"),
+        )
+    }
+
+    @Test
     fun `validateMerged rejects an unknown top level key`() {
         val errors = ProfileResolver.validateMerged(validProfile() + ("bogus" to 1L), "select_stack", "none")
         assertTrue(errors.any { it.fieldPath == "bogus" })
@@ -69,6 +80,28 @@ class ProfileResolverTest {
     @Test
     fun `validateMerged accepts a minimal valid profile`() {
         assertEquals(emptyList<ConfigError>(), ProfileResolver.validateMerged(validProfile(), "select_stack", "none"))
+    }
+
+    @Test
+    fun `validateMerged accepts known backend tokens`() {
+        for (backend in listOf("cve_2026_43499", "cve_2026_64560", "cve_2026_98260")) {
+            assertEquals(
+                emptyList<ConfigError>(),
+                ProfileResolver.validateMerged(validProfile() + ("backend" to backend), "select_stack", "none"),
+            )
+        }
+    }
+
+    @Test
+    fun `validateMerged rejects an unknown or non-string backend token`() {
+        for (backend in listOf("unknown_backend", "", 3, null)) {
+            val errors = ProfileResolver.validateMerged(
+                validProfile() + ("backend" to backend),
+                "select_stack",
+                "none",
+            )
+            assertEquals(listOf(ConfigError("backend", "unknown backend token")), errors)
+        }
     }
 
     @Test

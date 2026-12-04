@@ -79,6 +79,7 @@ object ProfileExporter {
                 release = actualRelease,
                 route = RouteKind.fromToken(route)?.token,
                 fallbackTo = RouteKind.fromToken(fallbackTo)?.token,
+                backend = merged["backend"] as? String,
             ) { path -> ProfileResolver.nativeValue(merged, route, fallbackTo, path) }.toBinary()
             File(staging, "$actualRelease.bin").writeBytes(bytes)
             count++

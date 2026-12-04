@@ -87,12 +87,14 @@ internal data class Profile(
             route: RouteKind?,
             fallbackTo: RouteKind?,
             invalidPaths: Set<String> = emptySet(),
+            backend: String? = null,
             value: (String) -> Long?,
         ): Profile? = fromNativeDocument(
             document = NativeProfileDocument.from(
                 release = release,
                 route = route?.token,
                 fallbackTo = fallbackTo?.token,
+                backend = backend,
                 value = value,
             ),
             invalidPaths = invalidPaths,

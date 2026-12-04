@@ -1,6 +1,7 @@
 package org.lsposed.lsprivilege.data
 
 import org.lsposed.lsprivilege.data.NativeProfileDocument.Companion.fromBinary
+import org.lsposed.lsprivilege.data.component.BackendKind
 import org.lsposed.lsprivilege.data.route.NoRouteConfig
 import org.lsposed.lsprivilege.data.route.RouteConfig
 import org.lsposed.lsprivilege.data.route.RouteKind
@@ -34,6 +35,7 @@ data class NativeProfileDocument(
     val safeMode: UInt,
     /** Route-specific configuration; never part of the shared schema. */
     val routeConfig: RouteConfig,
+    val backendKind: UInt = BackendCve202643499,
 ) {
     fun toBinary(): ByteArray {
         val releaseBytes = release.toByteArray(Charsets.UTF_8)
@@ -50,7 +52,7 @@ data class NativeProfileDocument(
         buffer.putInt(Magic.toInt())
         buffer.putShort(Version.toShort())
         buffer.putShort(FrontendRootChild.toShort())
-        buffer.putShort(BackendCve202643499.toShort())
+        buffer.putShort(backendKind.toShort())
         buffer.putShort(routeKind.toShort())
         buffer.putShort(releaseBytes.size.toShort())
         buffer.putShort(Reserved.toShort())
@@ -230,8 +232,7 @@ data class NativeProfileDocument(
 
         private const val FrontendRootChild: UShort = 1u
         private const val FrontendUmhForward: UShort = 2u
-        private const val BackendCve202643499: UShort = 1u
-        private const val BackendCve20264560: UShort = 2u
+        private const val BackendCve202643499: UInt = 1u
         private const val HeaderSize = 16
         private const val Reserved: UShort = 0u
 
@@ -292,12 +293,12 @@ data class NativeProfileDocument(
             if (buffer.int.toUInt() != Magic) return null
             if (buffer.short.toUShort() != Version) return null
             val frontend = buffer.short.toUShort()
-            val backend = buffer.short.toUShort()
+            val backend = buffer.short.toUShort().toUInt()
             val middleware = buffer.short.toUShort()
-            /* Unknown ids are rejected here; known-but-unavailable ids (UMH,
-             * cve_2026_64560) decode and are rejected by the orchestrator. */
+            /* Unknown ids are rejected here; known-but-unavailable components
+             * decode and are rejected by the orchestrator. */
             if (frontend != FrontendRootChild && frontend != FrontendUmhForward) return null
-            if (backend != BackendCve202643499 && backend != BackendCve20264560) return null
+            if (BackendKind.entries.none { it.wire.toUInt() == backend }) return null
             val kind = RouteKind.fromWire(middleware.toUInt()) ?: return null
             val releaseLength = buffer.short.toInt() and 0xffff
             buffer.short // reserved
@@ -306,7 +307,7 @@ data class NativeProfileDocument(
             buffer.get(releaseBytes)
             val release = String(releaseBytes, Charsets.UTF_8)
 
-            val builder = Builder(release, kind)
+            val builder = Builder(release, kind, backend)
             val activeRoute = routeSectionName(kind.wire)
             val sectionCount = buffer.short.toInt() and 0xffff
             repeat(sectionCount) {
@@ -328,7 +329,11 @@ data class NativeProfileDocument(
                     /* A route section only applies to the document's own route;
                      * other-route sections are consumed but never merged. */
                     if (!name.startsWith("route.") || name == activeRoute) {
-                        builder.apply(name, String(keyBytes, Charsets.UTF_8), raw)
+                        try {
+                            builder.apply(name, String(keyBytes, Charsets.UTF_8), raw)
+                        } catch (_: IllegalArgumentException) {
+                            return null
+                        }
                     }
                     entry++
                 }
@@ -336,11 +341,16 @@ data class NativeProfileDocument(
             return builder.build()
         }
 
-        /** Builds the document from resolved profile values by dotted path. */
+        /**
+         * Builds the document from resolved profile values by dotted path.
+         * Profiles predating backend selection are normalized once here:
+         * an absent token selects `cve_2026_43499`.
+         */
         fun from(
             release: String,
             route: String?,
             fallbackTo: String?,
+            backend: String? = null,
             value: (String) -> Long?,
         ): NativeProfileDocument {
             fun vu(path: String): UInt = value(path)?.toUInt() ?: 0u
@@ -348,6 +358,11 @@ data class NativeProfileDocument(
             fun vuOrNull(path: String): UInt? = value(path)?.toUInt()
             fun vulOrNull(path: String): ULong? = value(path)?.toULong()
             fun vbOrNull(path: String): UByte? = value(path)?.toUByte()
+            val backendKind = backend?.let { token ->
+                requireNotNull(BackendKind.entries.firstOrNull { it.token == token }) {
+                    "unknown backend token: $token"
+                }.wire.toUInt()
+            } ?: BackendCve202643499
             val routeConfig = RouteKind.fromToken(route)?.buildConfig(value) ?: NoRouteConfig
             return NativeProfileDocument(
                 release = release,
@@ -434,6 +449,7 @@ data class NativeProfileDocument(
                 ),
                 safeMode = 0u,
                 routeConfig = routeConfig,
+                backendKind = backendKind,
             )
         }
 
@@ -441,6 +457,7 @@ data class NativeProfileDocument(
         private class Builder(
             private val release: String,
             private val routeKind: RouteKind,
+            private val backendKind: UInt,
         ) {
             private var metaKernelMajor = 0u
             private var metaRecommendShizuku = 0u
@@ -617,6 +634,7 @@ data class NativeProfileDocument(
                 execution = execution,
                 safeMode = metaSafeMode,
                 routeConfig = routeConfig,
+                backendKind = backendKind,
             )
         }
     }
@@ -628,6 +646,7 @@ private fun routeSectionName(route: UInt): String = when (RouteKind.fromWire(rou
     RouteKind.TCP_ZEROCOPY -> "route.tcp_zerocopy"
     RouteKind.SELECT_STACK -> "route.select_stack"
     RouteKind.MULTICAST_WAITER -> "route.multicast_waiter"
+    RouteKind.POSIX_TIMER -> "route.posix_timer_uaf"
     null -> ""
 }
 

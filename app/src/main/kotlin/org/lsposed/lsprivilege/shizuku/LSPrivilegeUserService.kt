@@ -5,6 +5,7 @@ import android.os.Process
 import androidx.annotation.Keep
 import org.lsposed.lsprivilege.data.ManagerScanner
 import org.lsposed.lsprivilege.data.NativeProfileDocument
+import org.lsposed.lsprivilege.data.RunArtifacts
 import java.io.File
 import java.io.RandomAccessFile
 import java.util.concurrent.atomic.AtomicBoolean
@@ -67,7 +68,7 @@ class LSPrivilegeUserService(private val context: Context) : ILSPrivilegeUserSer
                 val binary = File(context.applicationInfo.nativeLibraryDir, "liblsprivilege.so")
                 require(binary.isFile) { "missing LSPrivilege binary: ${binary.absolutePath}" }
 
-                val workDir = File("/data/local/tmp/lsprivilege").apply {
+                val workDir = File(RunArtifacts.ShizukuWorkDir).apply {
                     require(isDirectory || mkdirs()) { "cannot create $absolutePath" }
                 }
                 callback.onLog("<s> Shizuku ready: uid=${Process.myUid()} Seccomp=0")
@@ -104,6 +105,9 @@ class LSPrivilegeUserService(private val context: Context) : ILSPrivilegeUserSer
                 }
                 if (!debugDir.isNullOrEmpty()) {
                     argv += listOf("--dump-kernel-log", debugDir)
+                }
+                if (!managerPackage.isNullOrEmpty()) {
+                    argv += listOf("--manager-package", managerPackage)
                 }
                 callback.onLog("<b> starting native: ${binary.absolutePath}")
                 ProcessBuilder(argv)
@@ -152,6 +156,12 @@ class LSPrivilegeUserService(private val context: Context) : ILSPrivilegeUserSer
                         Thread.sleep(200)
                         tailer.interrupt()
                         tailer.join(1000)
+                        /* The app already archived/streamed the log; keep no
+                         * run artifacts in /data/local/tmp. */
+                        if (!RunArtifacts.cleanupWorkDir(workDir)) {
+                            callback.onLog("<s> warning: cannot remove ${workDir.absolutePath}")
+                        }
+                        runCatching { File("/data/local/tmp/.lsprivilege_kpatch.ko").delete() }
                         exitCode
                     }
             }.getOrElse { error ->

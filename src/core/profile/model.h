@@ -42,6 +42,7 @@ namespace lsprivilege::profile {
         TcpZerocopy = 1,
         SelectStack = 2,
         MulticastWaiter = 3,
+        PosixTimerUaf = 4,
     };
 
     /* Wire values for the v2 binary transport and the v1 JSON converter. */
@@ -52,6 +53,8 @@ namespace lsprivilege::profile {
             std::to_underlying(RouteKind::SelectStack);
     inline constexpr uint8_t kRouteMulticastWaiter =
             std::to_underlying(RouteKind::MulticastWaiter);
+    inline constexpr uint8_t kRoutePosixTimerUaf =
+            std::to_underlying(RouteKind::PosixTimerUaf);
 
     /* Single native route catalog: token <-> wire value. Adding a route means
      * one entry here plus its RoutePolicy / procedure. */
@@ -64,6 +67,7 @@ namespace lsprivilege::profile {
         {"tcp_zerocopy", kRouteTcpZerocopy},
         {"select_stack", kRouteSelectStack},
         {"multicast_waiter", kRouteMulticastWaiter},
+        {"posix_timer_uaf", kRoutePosixTimerUaf},
     };
 
     [[nodiscard]] inline uint8_t route_kind_from_string(std::string_view name) {
@@ -126,6 +130,21 @@ namespace lsprivilege::profile {
         std::optional<uint32_t> mcast_buffer_size;
         std::optional<uint32_t> mcast_task_offset;
         std::optional<uint32_t> mcast_lock_offset;
+        /* posix_timer_uaf route: per-build trace call sites and allocation
+         * sizes plus the image-relative symbols the fake credential needs.
+         * Absent values mean "not provided", never 0. */
+        std::optional<uint64_t> ptimer_create_low;
+        std::optional<uint64_t> ptimer_timer_site_offset;
+        std::optional<uint32_t> ptimer_alloc_size;
+        std::optional<uint32_t> ptimer_cred_req_size;
+        std::optional<uint32_t> ptimer_cred_alloc_size;
+        std::optional<uint32_t> ptimer_task_alloc_size;
+        std::optional<uint64_t> ptimer_copy_process_low;
+        std::optional<uint64_t> ptimer_panic_on_warn;
+        std::optional<uint64_t> ptimer_root_user;
+        std::optional<uint64_t> ptimer_init_user_ns;
+        std::optional<uint64_t> ptimer_init_ucounts;
+        std::optional<uint64_t> ptimer_init_groups;
     };
 
     /* Native transport representation of one Kotlin-resolved profile. */

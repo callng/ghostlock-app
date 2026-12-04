@@ -81,6 +81,7 @@ offset { init_task = 34464384, init_cred = 34538824 }
 | `release` | string | 必须与设备 `uname -r` 完全一致（区分大小写/后缀）。模板文件不参与匹配 |
 | `schema_version` | int | 固定为 `1` |
 | `kernel_major` | int | `5` 或 `6`；用于地址解析与合法性检查，不决定路由 |
+| `backend` | string | 可选 backend 选择：省略时为 `cve_2026_43499`；`cve_2026_98260` 需配 `route.posix_timer_uaf`。未知 token 会被拒绝 |
 | `route` | object | 显式路由父项，只含一个分支，见第 3 节 |
 | `fallback` | object | 回退声明（`to` + 可选 `route` 分支），见第 3 节 |
 | 几何字段 | object/int | 按命名空间分组：`task_struct` / `cred` / `offset` / `kernelsnitch`。当前路由的全字段与公共几何必须全部出现；无法提供的值写显式 `null`（不要用 `0` 占位）；非当前路由的分支省略，声明的 fallback 除外 |
@@ -95,6 +96,7 @@ offset { init_task = 34464384, init_cred = 34538824 }
 route { tcp_zerocopy { compact_waiter = 1 } }
 route { select_stack { waiter_shift = -2 } }
 route { multicast_waiter { waiter_off = 96, buffer_size = 264 } }
+route { posix_timer_uaf { timer_create_low = 0x195bac, timer_alloc_size = 0x108 } }
 ```
 
 - 每个路由只要求自己的分支。未采用的路由分支完全不写，分支之间不得并存
@@ -113,14 +115,15 @@ route { multicast_waiter { waiter_off = 96, buffer_size = 264 } }
 
 ### 必填矩阵
 
-| 字段组 | tcp_zerocopy | select_stack | multicast_waiter |
-|---|:---:|:---:|:---:|
-| `offset.init_task` / `offset.init_cred` / `offset.root_task_group` / `offset.selinux_enforcing` | 必填 | 必填 | 必填 |
-| `task_struct.prio` / `task_struct.pi_lock` / `task_struct.pi_waiters` / `task_struct.pi_blocked_on` / `task_struct.cred` / `task_struct.seccomp` | 必填 | 必填 | 必填 |
-| `kernel_major` ∈ {5,6}、`cred.copy_size`、`cred.caps_count` 及凭据模板边界 | 必填 | 必填 | 必填 |
-| `route.tcp_zerocopy.compact_waiter` / `route.multicast_waiter.compact_waiter` | 必填 | | 必填 |
-| `route.select_stack.waiter_shift` | | 必填（0 合法） | |
-| `route.multicast_waiter.waiter_off`（>0）、`route.multicast_waiter.buffer_size`、`route.multicast_waiter.task_offset`、`route.multicast_waiter.lock_offset`、`offset.empty_zero_page`、`kernelsnitch.mm_struct_sz`、`cred.ref_count`（>0） | | | 必填 |
+| 字段组 | tcp_zerocopy | select_stack | multicast_waiter | posix_timer_uaf |
+|---|:---:|:---:|:---:|:---:|
+| `offset.init_task` / `offset.init_cred` / `offset.root_task_group` / `offset.selinux_enforcing` | 必填 | 必填 | 必填 | 必填 |
+| `task_struct.prio` / `task_struct.pi_lock` / `task_struct.pi_waiters` / `task_struct.pi_blocked_on` / `task_struct.cred` / `task_struct.seccomp` | 必填 | 必填 | 必填 | 必填 |
+| `kernel_major` ∈ {5,6}、`cred.copy_size`、`cred.caps_count` 及凭据模板边界 | 必填 | 必填 | 必填 | 必填 |
+| `route.tcp_zerocopy.compact_waiter` / `route.multicast_waiter.compact_waiter` | 必填 | | 必填 | |
+| `route.select_stack.waiter_shift` | | 必填（0 合法） | | |
+| `route.multicast_waiter.waiter_off`（>0）、`route.multicast_waiter.buffer_size`、`route.multicast_waiter.task_offset`、`route.multicast_waiter.lock_offset`、`offset.empty_zero_page`、`kernelsnitch.mm_struct_sz`、`cred.ref_count`（>0） | | | 必填 | |
+| `route.posix_timer_uaf.timer_create_low`、`.timer_site_offset`、`.timer_alloc_size`、`.cred_req_size`、`.cred_alloc_size`、`.task_alloc_size`、`.copy_process_low`、`.panic_on_warn`、`.root_user`、`.init_user_ns`、`.init_ucounts`、`.init_groups` | | | | 必填 |
 
 凭据模板边界（通用）：`cred.usage_offset + 4 ≤ cred.copy_size`；
 `cred.caps_offset + cred.caps_count × 8 ≤ cred.copy_size`；`cred.ref_count ≤ 4`；
@@ -187,7 +190,24 @@ route { multicast_waiter { waiter_off = 96, buffer_size = 264 } }
 | `route.multicast_waiter.task_offset` / `route.multicast_waiter.lock_offset` | 缓冲区中任务 / 锁字段偏移 |
 | `offset.empty_zero_page` | `empty_zero_page` 偏移 |
 
-### 4.6 KernelSnitch 参数（`kernelsnitch`）
+### 4.6 posix_timer_uaf 路由字段（`route.posix_timer_uaf`）
+
+CVE-2026-98260 路由每次触发执行一次 8 字节内核写入。以下值为每构建事实；
+extractor 目前不推导它们。
+
+| 字段 | 含义 |
+|---|---|
+| `timer_create_low` | 静态 `do_timer_create` 调用点的低 21 位，用于匹配 trace 事件 |
+| `timer_site_offset` | 该调用点的镜像内偏移，用于推导 KASLR slide |
+| `timer_alloc_size` | `posix_timer` slab 分配大小 |
+| `cred_req_size` | `cred_jar` 请求大小 |
+| `cred_alloc_size` | `cred_jar` 分配大小 |
+| `task_alloc_size` | `task_struct` 分配大小 |
+| `copy_process_low` | 任务泄露使用的 `copy_process` 调用点低位 |
+| `panic_on_warn` | 镜像内 `panic_on_warn` 符号偏移 |
+| `root_user` / `init_user_ns` / `init_ucounts` / `init_groups` | 假凭据引用的镜像内符号偏移 |
+
+### 4.7 KernelSnitch 参数（`kernelsnitch`）
 
 所有路由通用（KernelSnitch 用于 `mm_struct` 泄漏搜索）：
 
@@ -270,7 +290,9 @@ v2 是唯一版本：Kotlin 与 native 版本绑定，不做旧版本兼容解�
   `u8 key_len + key + u64 value`。
   presence 由键是否出现表达（缺席 ≠ 提供的 0）；值为 u64 原始位型（有符号为
   二补数），不做 clamp；只写/接受**当前 route** 的 `route.*` section；未知
-  section/键忽略；重复键 last-wins。`middleware` 承载 route。权威 section/键表在
+  section/键忽略；重复键 last-wins。`middleware` 承载 route；`backend` 承载漏洞
+  原语（1 = `cve_2026_43499`，2 = `cve_2026_64560`，3 = `cve_2026_98260`）。权威
+  section/键表在
   `profile/binary.cpp`（`kSections`），`NativeProfile.kt` 的对象 section 必须
   逐字对齐。
 - App 调用：direct 与 Shizuku 均通过 `--lsprivilege-app-call` 从 **stdin** 传入
